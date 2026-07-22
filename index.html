@@ -2541,8 +2541,8 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="callAddressSuggest" class="addr-suggest" style="display:none;"></div>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
-      <button type="button" onclick="pasteMapsLink()" style="padding:11px;background:transparent;border:1.5px dashed var(--gold,#d4a93a);border-radius:10px;color:var(--gold-deep,#b8902a);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;">📋 Paste Maps link</button>
-      <button type="button" id="i911Btn" onclick="requestViaI911()" style="padding:11px;background:transparent;border:1.5px dashed var(--blue,#2563eb);border-radius:10px;color:var(--blue,#2563eb);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;">➤ Request via i911</button>
+      <button type="button" id="i911Btn" onclick="requestViaI911()" style="grid-column:1/3;padding:11px;background:transparent;border:1.5px dashed var(--blue,#2563eb);border-radius:10px;color:var(--blue,#2563eb);font-size:13px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;">➤ Request via i911</button>
+      <button type="button" id="i911ResendBtn" onclick="requestViaI911()" style="display:none;grid-column:1/3;padding:11px;background:transparent;border:1.5px dashed var(--gold,#d4a93a);border-radius:10px;color:var(--gold-deep,#b8902a);font-size:13px;font-weight:700;cursor:pointer;align-items:center;justify-content:center;gap:7px;font-family:inherit;">🔁 Resend i911 text</button>
     </div>
     <!-- Town is auto-detected from the address; hidden from the UI but still stored for color-coding, maps & ETA -->
     <div style="display:none;">
@@ -4286,6 +4286,7 @@ let _addrTimer=null, _addrCache={}, _sessionToken=null;
 // interstate zone dispatched only if requested. Coordinates are [lng,lat].
 const ZONE_PRIMARY=[[-74.0344763,40.9038942],[-74.0373013,40.9030386],[-74.0387022,40.9011974],[-74.0372547,40.8973529],[-74.0417404,40.8938154],[-74.0436928,40.8909594],[-74.0423515,40.8887529],[-74.0399214,40.8881364],[-74.0418889,40.884543],[-74.0442855,40.8817932],[-74.0111374,40.8698672],[-73.9871874,40.9005629],[-73.9835002,40.9304979],[-74.0361936,40.9305771],[-74.0390168,40.9236826],[-74.0399411,40.9196857],[-74.0363158,40.9144894],[-74.034632,40.9139019],[-74.033635,40.9140278],[-74.0313704,40.9082575],[-74.0335359,40.9070627],[-74.0344763,40.9038942]];
 const ZONE_SECONDARY=[[-74.0291089,41.0376667],[-74.1219972,41.0423333],[-74.1727379,41.1160838],[-74.234309,41.1428502],[-74.3015898,40.9851222],[-74.2703464,40.9119992],[-74.174704,40.9536278],[-74.147373,40.9493056],[-74.1477267,40.9426809],[-74.1429933,40.9414829],[-74.1380456,40.9341255],[-74.1410543,40.9295969],[-74.1405229,40.9255398],[-74.13846,40.9239759],[-74.1357105,40.9242926],[-74.1297317,40.9226961],[-74.1289322,40.9199123],[-74.1293344,40.9172582],[-74.1322669,40.9135901],[-74.1325427,40.9121643],[-74.1301353,40.9062249],[-74.1293344,40.9028581],[-74.11583,40.9055696],[-74.0935995,40.904989],[-74.0721446,40.8974147],[-74.0484876,40.8714289],[-74.0425641,40.870096],[-74.0322484,40.8582694],[-74.023837,40.8463236],[-74.0210049,40.8413818],[-74.0272965,40.8175847],[-73.9883497,40.8011421],[-73.969129,40.8301545],[-73.968569,40.8399332],[-73.9586825,40.8523749],[-73.9630543,40.8532758],[-73.9627322,40.854339],[-73.9584188,40.85341],[-73.930558,40.9052],[-73.8997328,40.9961672],[-74.0291089,41.0376667]];
+const INTERSTATE_AREAS=[];
 function _pointInRing(lng,lat,ring){
   let inside=false;
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -4297,10 +4298,22 @@ function _pointInRing(lng,lat,ring){
 // Core in-territory towns — always treated as In Territory even if the drawn polygon
 // clips them (e.g. Bergenfield). Lowercase; matched against town field or address text.
 const CORE_TOWNS=['bergenfield','teaneck','new milford','dumont','tenafly','englewood','bogota','river edge','oradell','haworth','cresskill','demarest','closter','leonia','palisades park','ridgefield park','maywood','hackensack','fair lawn','paramus','elmwood park','fort lee','englewood cliffs','emerson','harrington park','northvale','norwood','old tappan','rockleigh','alpine'];
+// Find which Interstate Chaverim chapter covers a point (for out-of-area calls).
+function _chaverimAreaFor(lat,lng){
+  if(typeof INTERSTATE_AREAS==='undefined') return null;
+  for(const a of INTERSTATE_AREAS){ if(_pointInRing(lng,lat,a.r)) return a; }
+  return null;
+}
 // Classify by geocoded coords. Returns {level,label,note,bg,fg}.
 function classifyZoneByLatLng(lat,lng){
   if(_pointInRing(lng,lat,ZONE_PRIMARY)) return {level:'primary',label:'✓ In Territory',note:'',bg:'rgba(22,163,74,.15)',fg:'#16a34a'};
   if(_pointInRing(lng,lat,ZONE_SECONDARY)) return {level:'secondary',label:'● Secondary — request only',note:'',bg:'rgba(212,169,58,.18)',fg:'#b8902a'};
+  // Outside COBC coverage — is it another Chaverim's area?
+  const ch=_chaverimAreaFor(lat,lng);
+  if(ch){
+    if(ch.app) return {level:'outside',label:"✕ Out of Bergen area — "+ch.n,note:'we can dispatch here',bg:'rgba(37,99,235,.14)',fg:'#2563eb'};
+    return {level:'outside',label:"✕ Out of Bergen area",note:ch.n+(ch.p?' · '+ch.p:''),bg:'rgba(220,38,38,.14)',fg:'#dc2626'};
+  }
   return {level:'outside',label:'✕ Out of Bergen Coverage area',note:'',bg:'rgba(220,38,38,.14)',fg:'#dc2626'};
 }
 let _lastCallLatLng=null;
@@ -4468,6 +4481,7 @@ async function requestViaI911(){
   if(phone.length<10){ showToast('Enter the caller phone number first'); return; }
   const e164='+'+(phone.length===10?'1'+phone:phone);
   try{ if(_i911Socket){ _i911Socket.disconnect(); _i911Socket=null; } }catch(e){}
+  try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='flex'; }catch(e){}
   _setI911Btn('⏳ Requesting…', true);
   try{
     const r=await fetch(I911_PROXY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phonenumber:e164})});
@@ -4476,14 +4490,14 @@ async function requestViaI911(){
     const wsUrl=d.webSocketURL||d.websocketURL||d.url;
     if(!wsUrl) throw new Error('no socket URL returned');
     await _loadSocketIO();
-    _setI911Btn('📲 Waiting for caller…', true);
+    _setI911Btn('📲 Waiting for caller to share location…', true);
     // The token is embedded in the returned wss URL (…?token=…) — connect directly.
     _i911Socket=io(wsUrl,{transports:['websocket'],reconnection:true});
     let _got=false;
     // DIAGNOSTIC: log every event i911 emits so we can confirm the exact event
     // name + payload shape (some accounts send 'location' not 'location-update').
     try{ _i911Socket.onAny((ev,...args)=>{ console.log('[i911 socket event]', ev, JSON.stringify(args)); }); }catch(e){}
-    const _timeout=setTimeout(()=>{ if(!_got){ _setI911Btn('➤ Request via i911', false); showToast('No location yet — caller hasn\'t shared'); try{_i911Socket.disconnect();}catch(e){} } }, 120000);
+    const _timeout=setTimeout(()=>{ if(!_got){ _setI911Btn('➤ Request via i911', false); showToast('No location yet — resend or ask them to tap the text'); try{_i911Socket.disconnect();}catch(e){} } }, 120000);
     _i911Socket.on('connect_error',()=>{ if(!_got){ _setI911Btn('➤ Request via i911', false); showToast('i911 connection error'); } });
     _i911Socket.on('location-update', async (data)=>{
       if(!data) return;
@@ -4944,6 +4958,53 @@ const DEFAULT_NUMBERS = [
   {id:'N6',label:'AAA Roadside',phone:'800-222-4357',category:'Roadside',memberVisible:true,dispatchOnly:false},
   {id:'N7',label:'Englewood Hospital',phone:'201-894-3000',category:'Hospital',memberVisible:true,dispatchOnly:false},
   {id:'N8',label:'Hackensack UMC',phone:'551-996-2000',category:'Hospital',memberVisible:true,dispatchOnly:false},
+{id:'ICH1',label:"Interstate Chaverim (main)",phone:"845-425-4357",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH2',label:"Chaverim — Baltimore, MD",phone:"410-486-9000",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH3',label:"Chaverim — Boston, MA",phone:"617-870-4550",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH4',label:"Chaverim — Brooklyn NY",phone:"718-431-8181",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH5',label:"Chaverim — Centerville IN",phone:"765-530-1212",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH6',label:"Chaverim — Central Jersey (Lakewood) NJ",phone:"732-370-2229",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH7',label:"Chaverim — Cherry Hill NJ",phone:"856-295-1939",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH8',label:"Chaverim — Chicago IL",phone:"773-556-4357",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH9',label:"Chaverim — Cincinnati OH",phone:"513-239-6922",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH10',label:"Chaverim — Cleveland OH",phone:"216-455-0202",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH11',label:"Chaverim — Columbus OH",phone:"614-349-1436",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH12',label:"Chaverim — Crown Heights NY",phone:"718-222-1800",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH13',label:"Chaverim — Dallas TX",phone:"214-814-0109",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH14',label:"Chaverim — Denver CO",phone:"303-591-5794",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH15',label:"Chaverim — Detroit MI",phone:"248-658-8111",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH16',label:"Chaverim — Five Towns NY",phone:"718-337-1800",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH17',label:"Chaverim — Fleischmanns NY - (Seasonal)",phone:"845-444-2666",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH18',label:"Chaverim — Greater Washington MD",phone:"301-250-1400",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH19',label:"Chaverim — Houston TX",phone:"281-800-8235",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH20',label:"Chaverim — Hudson County NJ",phone:"201-472-3608",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH21',label:"Chaverim — Jersey Shore NJ",phone:"732-903-5867",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH22',label:"Chaverim — Kentucky",phone:"214-675-6413",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH23',label:"Chaverim — Linden NJ",phone:"908-777-1119",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH24',label:"Chaverim — Los Angeles CA",phone:"323-903-7613",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH25',label:"Chaverim — Middlesex County NJ",phone:"732-844-3577",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH26',label:"Chaverim — Minneapolis MN",phone:"612-930-3901",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH27',label:"Chaverim — Montreal Tosh QC",phone:"514-990-4263",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH28',label:"Chaverim — New Square NY",phone:"845-354-0222",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH29',label:"Chaverim — North Eastern PA",phone:"570-995-1470",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH30',label:"Chaverim — Orange County NY",phone:"845-782-3111",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH31',label:"Chaverim — Orlando FL",phone:"407-308-5857",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH32',label:"Chaverim — Passaic NJ",phone:"973-447-4811",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH33',label:"Chaverim — Philadelphia PA",phone:"855-742-4876",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH34',label:"Chaverim — Phoenix AZ",phone:"480-470-1200",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH35',label:"Chaverim — Postville IA",phone:"563-503-6664",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH36',label:"Chaverim — Queens, NY",phone:"718-441-0505",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH37',label:"Chaverim — Rockland County NY",phone:"845-371-6333",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH38',label:"Chaverim — Sea Gate NY",phone:"212-732-4283",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH39',label:"Chaverim — South FL - (Miami)",phone:"305-330-4030",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH40',label:"Chaverim — St Louis MO",phone:"636-299-0606",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH41',label:"Chaverim — Staten Island NY",phone:"718-761-2428",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH42',label:"Chaverim — Sussex County NJ (Seasonal)",phone:"973-348-9955",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH43',label:"Chaverim — Tannersville NY - (Seasonal)",phone:"848-224-5360",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH44',label:"Chaverim — Toronto ON",phone:"416-831-4583",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH45',label:"Chaverim — Union County NJ",phone:"908-866-6166",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH46',label:"Chaverim — Waterbury CT",phone:"203-465-2125",category:'Chaverim',memberVisible:true,dispatchOnly:false},
+  {id:'ICH47',label:"Chaverim — Westchester County NY",phone:"914-222-0405",category:'Chaverim',memberVisible:true,dispatchOnly:false}
 ];
 
 // ── State ──
@@ -7606,6 +7667,7 @@ function populateModels() {
 
 function clearNewCallForm() {
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
   const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Select make first</option>';_md.disabled=true;}
@@ -7966,6 +8028,7 @@ async function createCall() {
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
   hideModal('newCallModal');
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
   const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Select make first</option>';_md.disabled=true;}
@@ -13117,13 +13180,31 @@ function subscribeNumbersFromFirestore() {
       if(!data || !Array.isArray(data.numbers)) return;
       STATE.numbers = data.numbers;
       _numbersRemoteApplied = true;
+      try{ _seedChaverimNumbersOnce(); }catch(e){}
       try { save&&save(); } catch(e){}
       try { if(typeof renderNumbers==='function' && document.getElementById('numbersList')) renderNumbers(); } catch(e){}
     }, err => console.warn('numbers snapshot error:', err));
   } catch(e) { console.warn('subscribeNumbersFromFirestore failed:', e); }
 }
 
-// ── Equipment + COBC 4 activity history (written by the Apps Script into Firestore) ──
+// One-time (per device) merge: add any missing Interstate Chaverim numbers to the
+// shared Important-Numbers list. Admin only; matches by phone digits so it's a no-op
+// on re-runs and never duplicates. Pushes the merged list to Firestore for everyone.
+function _seedChaverimNumbersOnce(){
+  try{
+    if(localStorage.getItem('cobc_chaverim_seeded')==='1') return;
+    if(!SESSION || SESSION.role!=='admin') return;
+    if(typeof DEFAULT_NUMBERS==='undefined') return;
+    const want=DEFAULT_NUMBERS.filter(n=>n.category==='Chaverim');
+    if(!want.length){ localStorage.setItem('cobc_chaverim_seeded','1'); return; }
+    STATE.numbers=STATE.numbers||[];
+    const have=new Set(STATE.numbers.map(n=>String(n.phone||'').replace(/\D/g,'')));
+    let added=0;
+    want.forEach(n=>{ const d=String(n.phone||'').replace(/\D/g,''); if(d&&!have.has(d)){ STATE.numbers.push({...n}); have.add(d); added++; } });
+    localStorage.setItem('cobc_chaverim_seeded','1');
+    if(added){ save&&save(); pushNumbersToFirestore&&pushNumbersToFirestore(); if(typeof renderNumbers==='function'&&document.getElementById('numbersList')) renderNumbers(); console.log('Seeded '+added+' Chaverim numbers'); }
+  }catch(e){ console.warn('_seedChaverimNumbersOnce:', e); }
+}
 let _eqActHistSubscribed=false, _cobc4HistSubscribed=false, _checklistHistSubscribed=false, _reportHistSubscribed=false;
 function _ensureEqActivityHistorySub(){ if(_eqActHistSubscribed) return; _eqActHistSubscribed=true; try{ subscribeEquipmentHistoryFromFirestore(); }catch(e){ console.warn('subscribeEqHist:', e); } }
 function _ensureCobc4HistorySub(){ if(_cobc4HistSubscribed) return; _cobc4HistSubscribed=true; try{ subscribeCobc4HistoryFromFirestore(); }catch(e){ console.warn('subscribeCobc4Hist:', e); } }
