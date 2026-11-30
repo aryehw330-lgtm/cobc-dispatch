@@ -17184,11 +17184,13 @@ function _offerSchedUndo(msg, restoreFn){
   if(!bar){ bar=document.createElement('div'); bar.id='schedUndoBar';
     bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:10050;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:92vw;font-size:14px;font-weight:700;';
     document.body.appendChild(bar); }
-  bar.innerHTML='<span style="flex:1;min-width:0;">'+String(msg).replace(/</g,'&lt;')+'</span><button onclick="_schedUndoNow()" style="background:#e6c463;color:#1a1306;border:none;border-radius:10px;padding:9px 16px;font-weight:900;font-size:14px;cursor:pointer;">Undo</button>';
+  bar.innerHTML='<span style="flex:1;min-width:0;">'+String(msg).replace(/</g,'&lt;')+'</span><button onclick="_schedUndoNow()" style="background:#e6c463;color:#1a1306;border:none;border-radius:10px;padding:9px 16px;font-weight:900;font-size:14px;cursor:pointer;">Undo</button><button onclick="_schedUndoClose()" aria-label="Close" style="background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:18px;line-height:1;cursor:pointer;flex-shrink:0;">×</button>';
   bar.style.display='flex';
   clearTimeout(_schedUndoTimer);
-  _schedUndoTimer=setTimeout(()=>{ _schedUndoFn=null; const b=document.getElementById('schedUndoBar'); if(b) b.style.display='none'; }, 20000);
+  _schedUndoTimer=setTimeout(()=>{ _schedUndoFn=null; const b=document.getElementById('schedUndoBar'); if(b) b.style.display='none'; }, 8000);   // 8 s (was 20 s — owner: stayed too long)
 }
+// × on the Undo bar: hide it now, keep the change (owner, Nov 30)
+function _schedUndoClose(){ _schedUndoFn=null; clearTimeout(_schedUndoTimer); const b=document.getElementById('schedUndoBar'); if(b) b.style.display='none'; }
 function _schedUndoNow(){
   const f=_schedUndoFn; _schedUndoFn=null; clearTimeout(_schedUndoTimer);
   const b=document.getElementById('schedUndoBar'); if(b) b.style.display='none';
