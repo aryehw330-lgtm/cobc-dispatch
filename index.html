@@ -14595,6 +14595,32 @@ function _shareDonate(){
   if(navigator.share){ navigator.share(d).catch(()=>{}); return; }
   try{ navigator.clipboard.writeText(DONATE_URL); showToast('📋 Donate link copied'); }catch(e){ showToast(DONATE_URL); }
 }
+// ── Android: first-time "please read the instructions" pop-up (owner, Nov 30 2026) ──────────
+// Shows on Android until the member taps "Show me the instructions" (then never again on that phone).
+// "Later" just closes it — it comes back the next time the app opens.
+function _goToSettingsCard(id){
+  try{ showTab('more'); }catch(e){}
+  setTimeout(()=>{
+    try{ const st=[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings')); setMoreTab('settings',st); }catch(e){}
+    setTimeout(()=>{ const c=document.getElementById(id); if(c){ c.style.display=''; const d=c.querySelector('details'); if(d) d.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },250);
+  },200);
+}
+function _androidSetupPrompt(){
+  if(!/Android/i.test(navigator.userAgent)) return;
+  try{ if(localStorage.getItem('cobc_android_setup_seen')==='1') return; }catch(e){}
+  if(document.getElementById('androidSetupAsk')) return;
+  const ov=document.createElement('div'); ov.id='androidSetupAsk';
+  ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+  ov.innerHTML=`<div style="background:#16140d;border:1px solid rgba(230,196,99,.45);border-radius:18px;width:100%;max-width:420px;padding:20px 18px;box-shadow:0 10px 34px rgba(0,0,0,.55);color:#fff;">
+    <div style="font-size:19px;font-weight:800;color:#e6c463;margin-bottom:8px;">📳 Important — please read</div>
+    <div style="font-size:14px;line-height:1.5;color:rgba(255,255,255,.85);margin-bottom:16px;">Android phones can put COBC to sleep and <b>stop your call alerts</b>. Please read the short instructions and set up your phone — it takes about a minute.</div>
+    <button onclick="try{localStorage.setItem('cobc_android_setup_seen','1')}catch(e){};document.getElementById('androidSetupAsk').remove();_goToSettingsCard('settings-and-buzz')" style="width:100%;background:linear-gradient(180deg,#e6c463,#c9a640);color:#1a1306;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;margin-bottom:8px;">Show me the instructions</button>
+    <button onclick="document.getElementById('androidSetupAsk').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Later</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+// Ask once per app open, after the member is signed in (not on the login screen).
+(function _andPromptTick(){ setTimeout(function(){ try{ if(typeof SESSION!=='undefined' && SESSION && SESSION.unit){ _androidSetupPrompt(); return; } }catch(e){} _andPromptTick(); }, 5000); })();
 function setMoreTab(tab,el) {
   ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
