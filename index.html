@@ -8314,16 +8314,35 @@ function _renderMpBanner(){
     el.style.cssText='position:fixed;left:0;right:0;z-index:905;padding:0 12px;bottom:calc('+(goldOn?136:70)+'px + env(safe-area-inset-bottom));';
     const isPend=!!pend[0], n=isPend?pend.length:ready.length;
     const where=[c.address,c.town].filter(Boolean).join(', ');
-    el.innerHTML=`<div onclick="openCallDetail('${c.id}')" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:${isPend?'linear-gradient(135deg,#b91c1c,#7f1d1d)':'linear-gradient(135deg,#15803d,#14532d)'};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);">
+    el.innerHTML=`<div onclick="${n>1?`_mpPickList(${isPend?'true':'false'})`:`openCallDetail('${c.id}')`}" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:${isPend?'linear-gradient(135deg,#b91c1c,#7f1d1d)':'linear-gradient(135deg,#15803d,#14532d)'};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);">
       <div style="font-size:20px;">${isPend?'🔍':'✅'}</div>
       <div style="flex:1;min-width:0;">
         <div style="font-size:13.5px;font-weight:900;">${isPend?'Missing Person — waiting for your approval':'Missing Person approved — Acknowledge & Dispatch'}${n>1?' ('+n+')':''}</div>
-        <div style="font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(where||'Tap to open')}${c.isTest?' · 🧪 TEST':''} · Tap to ${isPend?'review':'dispatch'}</div>
+        <div style="font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHTML(where||'Tap to open')}${c.isTest?' · 🧪 TEST':''} · ${n>1?'Tap to choose one':'Tap to '+(isPend?'review':'dispatch')}</div>
       </div>
       <div style="font-size:18px;">›</div>
     </div>`;
     el.style.display='block';
   }catch(e){}
+}
+// More than one Missing Person waiting → tap the banner to pick which one (owner, Nov 30).
+function _mpPickList(pendMode){
+  const calls=(STATE.calls||[]).filter(c=>c && c.type==='missing_person' && c.status==='draft'
+    && (pendMode ? c.needsApproval : (!c.needsApproval && c.mpApprovedAt)));
+  const old=document.getElementById('mpPickSheet'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='mpPickSheet';
+  ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  const age=t=>{ const m=Math.max(0,Math.round((Date.now()-(t||Date.now()))/60000)); return m<60?m+' min ago':Math.floor(m/60)+'h '+(m%60)+'m ago'; };
+  ov.innerHTML=`<div style="background:#16140d;border:1px solid rgba(230,196,99,.4);border-radius:18px 18px 0 0;width:100%;max-width:480px;max-height:70vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));color:#fff;">
+    <div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:10px;">${pendMode?'🔍 Missing Person — waiting for approval':'✅ Approved — ready to dispatch'} (${calls.length})</div>
+    ${calls.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)).map(c=>`<button onclick="document.getElementById('mpPickSheet').remove();openCallDetail('${c.id}')" style="width:100%;text-align:left;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:12px 14px;margin-bottom:8px;cursor:pointer;color:#fff;font-family:inherit;">
+      <div style="font-size:15px;font-weight:800;">${escapeHTML([c.address,c.town].filter(Boolean).join(', ')||'No address')}${c.isTest?' · 🧪 TEST':''}</div>
+      <div style="font-size:12px;opacity:.7;margin-top:2px;">Intake by ${escapeHTML(String(c.mpIntakeBy||c.createdBy||'?'))} · ${age(c.createdAt)}</div>
+    </button>`).join('')}
+    <button onclick="document.getElementById('mpPickSheet').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Close</button>
+  </div>`;
+  document.body.appendChild(ov);
 }
 function renderPendingRespondersBanner(targetEl) {
   try{ setTimeout(_renderMpBanner,0); }catch(e){}
