@@ -1707,6 +1707,18 @@ textarea.input{min-height:80px;resize:vertical;}
           </details>
         </div>
 
+        <!-- 📅 Dispatch shifts in my calendar (owner, Nov 30 2026) — dispatchers & admins only.
+             A private subscription link (push server Calendar.gs): Apple / Google Calendar keep it updated. -->
+        <div class="card" id="settings-cal" style="margin-bottom:10px;display:none;">
+          <details id="settingsCalDetails">
+            <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;">
+              <span><span class="card-title">📅 My dispatch shifts in my calendar</span><br><span class="card-desc">Your Primary / Secondary shifts in Apple or Google Calendar — updates by itself.</span></span>
+              <span style="font-size:13px;opacity:.6;">▾</span>
+            </summary>
+            <div id="settingsCalBody" style="margin-top:10px;font-size:13px;color:var(--text3);">Loading your link…</div>
+          </details>
+        </div>
+
         <!-- Call notification choices (owner, Nov 26 2026 — modeled on the Queens app, no areas) -->
         <div class="card" id="settings-notif-types" style="margin-bottom:10px;">
           <div class="card-title">📣 Call Notifications</div>
@@ -14842,10 +14854,34 @@ async function _saveNotifPrefs(){
 async function _loadNotifPrefs(){
   try{ const j=await _notifPrefsCall('getPrefs'); if(j&&j.ok&&j.prefs){ localStorage.setItem('cobc_notif_prefs',JSON.stringify(j.prefs)); renderNotifTypes(); } }catch(e){}
 }
+// ── 📅 Calendar subscription links (owner, Nov 30 2026) ──
+function _calBtn(label, href, bg){ return `<a href="${href}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:${bg};color:#fff;border-radius:10px;padding:12px;font-size:14px;font-weight:800;margin-bottom:8px;">${label}</a>`; }
+function _calBlock(title, url){
+  const webcal=url.replace(/^https:/,'webcal:');
+  const google='https://calendar.google.com/calendar/render?cid='+encodeURIComponent(webcal);
+  return `<div style="font-size:14px;font-weight:800;color:var(--text,inherit);margin:4px 0 8px;">${title}</div>`
+    + _calBtn('Add to Apple Calendar (iPhone / Mac)', webcal, '#111')
+    + _calBtn('Add to Google Calendar', google, '#1a73e8')
+    + `<button onclick="navigator.clipboard&&navigator.clipboard.writeText('${url}').then(()=>showToast('📋 Link copied'))" style="width:100%;background:transparent;border:1px solid var(--border2,rgba(128,128,128,.35));border-radius:10px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;color:inherit;font-family:inherit;">Copy link (other calendar apps)</button>`;
+}
+async function _renderCalCard(){
+  const body=document.getElementById('settingsCalBody'); if(!body) return;
+  body.textContent='Loading your link…';
+  try{
+    const j=await _notifPrefsCall('calLink');
+    if(!j||!j.ok||!j.k) throw new Error((j&&j.error)||'failed');
+    const base=PUSH_SEND_URL+'?cal=';
+    let h=_calBlock('My shifts (BC-'+j.unit+')', base+encodeURIComponent(j.unit)+'&k='+encodeURIComponent(j.k));
+    if(j.kAll) h+='<div style="height:14px"></div>'+_calBlock('Admins: the whole schedule (everyone)', base+'all&k='+encodeURIComponent(j.kAll));
+    h+=`<div style="margin-top:10px;font-size:12px;line-height:1.5;">Each shift shows <b>🟡 PRIMARY</b> or <b>SECONDARY</b>, with a reminder 30 min before. Apple Calendar checks for changes often; <b>Google Calendar can take several hours</b> to show a change — the app is always the live schedule. Keep this link private.</div>`;
+    body.innerHTML=h;
+  }catch(e){ body.textContent='⚠️ Could not load your link — check your connection and open this again.'; }
+}
 function renderSettingsTab() {
   try{ renderSecurityCard(); }catch(e){}
   try{ renderNotifTypes(); _loadNotifPrefs(); }catch(e){}
   try{ const _ios=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1); const _b=document.getElementById('settings-ios-buzz'); if(_b) _b.style.display=_ios?'':'none'; const _a=document.getElementById('settings-and-buzz'); if(_a) _a.style.display=/Android/i.test(navigator.userAgent)?'':'none'; }catch(e){}
+  try{ const _c=document.getElementById('settings-cal'); if(_c){ _c.style.display=_isRealDispatchRole()?'':'none'; const d=document.getElementById('settingsCalDetails'); if(d && !d._wired){ d._wired=true; d.addEventListener('toggle',()=>{ if(d.open) _renderCalCard(); }); } } }catch(e){}
   const settings = JSON.parse(localStorage.getItem('cobc_settings')||'{}');
   // Notification state
   const notifDesc = document.getElementById('settings-notif-desc');
