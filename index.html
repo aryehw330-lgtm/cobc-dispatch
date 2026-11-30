@@ -14596,8 +14596,7 @@ function _shareDonate(){
   try{ navigator.clipboard.writeText(DONATE_URL); showToast('📋 Donate link copied'); }catch(e){ showToast(DONATE_URL); }
 }
 // ── Android: first-time "please read the instructions" pop-up (owner, Nov 30 2026) ──────────
-// Shows on Android until the member taps "Show me the instructions" (then never again on that phone).
-// "Later" just closes it — it comes back the next time the app opens.
+// Shows ONCE per Android phone, after sign-in (owner, Nov 30). Either button ends it; the checklist stays in Settings.
 function _goToSettingsCard(id){
   try{ showTab('more'); }catch(e){}
   setTimeout(()=>{
@@ -14615,7 +14614,7 @@ function _androidSetupPrompt(){
     <div style="font-size:19px;font-weight:800;color:#e6c463;margin-bottom:8px;">📳 Important — please read</div>
     <div style="font-size:14px;line-height:1.5;color:rgba(255,255,255,.85);margin-bottom:16px;">Android phones can put COBC to sleep and <b>stop your call alerts</b>. Please read the short instructions and set up your phone — it takes about a minute.</div>
     <button onclick="try{localStorage.setItem('cobc_android_setup_seen','1')}catch(e){};document.getElementById('androidSetupAsk').remove();_goToSettingsCard('settings-and-buzz')" style="width:100%;background:linear-gradient(180deg,#e6c463,#c9a640);color:#1a1306;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit;margin-bottom:8px;">Show me the instructions</button>
-    <button onclick="document.getElementById('androidSetupAsk').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Later</button>
+    <button onclick="try{localStorage.setItem('cobc_android_setup_seen','1')}catch(e){};document.getElementById('androidSetupAsk').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Later — it's in Settings</button>
   </div>`;
   document.body.appendChild(ov);
 }
