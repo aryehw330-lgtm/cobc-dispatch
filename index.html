@@ -1900,6 +1900,14 @@ textarea.input{min-height:80px;resize:vertical;}
               <div id="alertsStatusBox" style="margin-top:10px;font-size:13px;">Loading…</div>
             </div>
           </div>
+          <!-- TEST APP ONLY: simulate push server down (shown only at the test address) -->
+          <div id="testPushDownCard" class="card" style="margin-bottom:12px;display:none;border:2px dashed #dc2626;">
+            <div class="card-title" style="margin:0 0 6px;">🧪 Test: push server down</div>
+            <div class="card-desc" style="margin-bottom:8px;">Test app only. For 10 minutes this phone skips the push server, so its alerts go through the backup path.</div>
+            <button class="btn-sm" style="background:#dc2626;color:#fff;" onclick="try{localStorage.setItem('cobc_test_push_down',String(Date.now()+600000));}catch(e){} _renderTestPushDown()">Simulate for 10 min</button>
+            <button class="btn-sm btn-ghost" onclick="try{localStorage.removeItem('cobc_test_push_down');}catch(e){} _renderTestPushDown()">Back to normal</button>
+            <div id="testPushDownState" style="font-size:12px;margin-top:6px;"></div>
+          </div>
           <!-- WHO'S USING THE APP (admins only, Dec 2026) -->
           <div class="card" style="margin-bottom:12px;">
             <div onclick="_admAcc('presenceBody','presenceCaret',function(){renderPresenceList();})" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
@@ -3884,6 +3892,40 @@ function _showOldPwaBanner(){
   }catch(e){}
 }
 setTimeout(()=>{ try{ if(localStorage.getItem('cobc_has_android_app') && !_isNativeApp()) _showOldPwaBanner(); }catch(e){} }, 4000);
+// ── Backup alert path (owner, Dec 2026) ──────────────────────────────────────────────────
+// Normal alerts: app → push server → phones. If the push server can't be reached (all retries
+// failed), the app sends the alert to the Firebase function backupPush instead, which sends it
+// straight to the phones listed here. Each phone keeps its OWN alert address in pushTokens/{token}
+// (only the backup function can read the list). Members' choices / personal wording / WhatsApp
+// are not part of the backup - it only matters during a push-server outage.
+const BACKUP_PUSH_URL = IS_TEST_APP ? 'https://us-east1-cobc-dispatch-test.cloudfunctions.net/backupPush'
+                                    : 'https://us-east1-cobc-dispatch.cloudfunctions.net/backupPush';
+function _mirrorBackupToken(token, remove){
+  try{
+    if(!token||!SESSION||!SESSION.unit||typeof firebase==='undefined'||!firebase.auth().currentUser) return;
+    const ref=firebase.firestore().collection('pushTokens').doc(String(token));
+    if(remove){ ref.delete().catch(()=>{}); try{ localStorage.removeItem('cobc_bk_tok_at'); }catch(e){} return; }
+    const k='cobc_bk_tok_at', mark=_normUnit(SESSION.unit)+'|'+String(SESSION.role||'')+'|'+String(token).slice(-12);
+    let last=null; try{ last=JSON.parse(localStorage.getItem(k)||'null'); }catch(e){}
+    if(last && last.m===mark && Date.now()-last.t<24*3600000) return;   // at most once a day
+    ref.set({ unit:_normUnit(SESSION.unit), role:String(SESSION.role||'member'), platform:_pushPlatform(), at:Date.now() })
+      .then(()=>{ try{ localStorage.setItem(k, JSON.stringify({m:mark,t:Date.now()})); }catch(e){} })
+      .catch(e=>console.warn('backup token',e));
+  }catch(e){}
+}
+// Test app only: pretend the push server is down so the backup path can be tried on test phones.
+function _testPushDown(){ try{ return IS_TEST_APP && Number(localStorage.getItem('cobc_test_push_down')||0) > Date.now(); }catch(e){ return false; } }
+async function _backupPush(payload){
+  try{
+    const tok=await _pushAuth();
+    const r=await fetch(BACKUP_PUSH_URL,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ authToken:tok, target:payload.target, unit:payload.unit, units:payload.units, topic:payload.topic,
+        title:payload.title, body:payload.body, url:payload.url, urgent:payload.urgent, callId:payload.callId })});
+    const j=await r.json().catch(()=>({}));
+    console.warn('[backup alert]', j);
+    return !!(j&&j.ok);
+  }catch(e){ console.warn('backup alert failed', e); return false; }
+}
 async function _registerPushToken(token){
   const auth=await _waitAuthToken(60000);
   if(!auth){ console.warn('push register: no sign-in yet'); return false; }
@@ -3892,10 +3934,10 @@ async function _registerPushToken(token){
       body:JSON.stringify({action:'register',authToken:auth,unit:SESSION.unit,name:SESSION.name,role:SESSION.role,token,platform:_pushPlatform()})});
     const j=await r.json().catch(()=>({}));
     // This member already uses the Play Store app → the server didn't sign up this old Chrome app (no double alerts).
-    if(j && j.ok && j.skipped==='android-app'){ try{ localStorage.removeItem('cobc_fcm_token_'+SESSION.unit); localStorage.setItem('cobc_has_android_app','1'); }catch(e){} _showOldPwaBanner(); return true; }
-    if(j && j.ok){ try{ localStorage.setItem('cobc_fcm_token_'+SESSION.unit, token); localStorage.setItem('cobc_push_registered_at', String(Date.now())); localStorage.removeItem('cobc_has_android_app'); }catch(e){} return true; }
+    if(j && j.ok && j.skipped==='android-app'){ _mirrorBackupToken(token, true); try{ localStorage.removeItem('cobc_fcm_token_'+SESSION.unit); localStorage.setItem('cobc_has_android_app','1'); }catch(e){} _showOldPwaBanner(); return true; }
+    if(j && j.ok){ _mirrorBackupToken(token); try{ localStorage.setItem('cobc_fcm_token_'+SESSION.unit, token); localStorage.setItem('cobc_push_registered_at', String(Date.now())); localStorage.removeItem('cobc_has_android_app'); }catch(e){} return true; }
     console.warn('push register refused:', j && j.error); return false;
-  }catch(e){ console.warn('push register failed:', e); return false; }
+  }catch(e){ console.warn('push register failed:', e); _mirrorBackupToken(token); return false; }
 }
 // ── Android battery step (Nov 2026) ──────────────────────────────────────────────
 // Android's battery saving can put Chrome to sleep after a quiet night; alerts then silently stop
@@ -4326,6 +4368,7 @@ async function sendPush(payload) {
     // Busy moments (many members tapping at once) can make the push server refuse a few
     // sends. Check the answer and retry with growing, randomised waits (Nov 2026).
     const _waits=[0, 2000, 5000, 10000];
+    if (_testPushDown()) { console.warn('[test] push server "down" - using backup'); await new Promise(r=>setTimeout(r,1500)); await _backupPush(payload); return; }
     for (let i=0; i<_waits.length; i++) {
       if (_waits[i]) await new Promise(r=>setTimeout(r, _waits[i] + Math.random()*1500));
       try {
@@ -4340,6 +4383,8 @@ async function sendPush(payload) {
         console.warn('Push send not accepted (try '+(i+1)+'):', j && j.error);
       } catch (e) { console.warn('Push send failed (try '+(i+1)+'):', e); }
     }
+    // Push server never confirmed after all tries → backup path (Dec 2026). Not for WhatsApp-only sends.
+    await _backupPush(payload);
   } catch (e) { console.warn('Push send failed:', e); }
 }
 
@@ -8087,6 +8132,7 @@ function signOut() {
     const _pr=_presenceRef();
     if(_pr && firebase.auth().currentUser){
       const _done=()=>{ if(window._soDone) return; window._soDone=true; _signOutNow(); };
+      try{ const _t=localStorage.getItem('cobc_fcm_token_'+SESSION.unit); if(_t) _mirrorBackupToken(_t, true); }catch(e){}
       _pr.set({ signedOutAt:Date.now(), lastSeen:Date.now() },{merge:true}).then(_done,_done);
       setTimeout(_done,1500);
       return;
@@ -15895,6 +15941,10 @@ function _presenceLine(p){
   if(p.platform) parts.push(String(p.platform).replace(/[<>&"']/g,''));
   return '<div style="'+st+'">'+parts.join(' · ')+'</div>';
 }
+function _renderTestPushDown(){ try{ const c=document.getElementById('testPushDownCard'); if(!c) return; if(!IS_TEST_APP){ c.style.display='none'; return; } c.style.display='block';
+  const el=document.getElementById('testPushDownState'); const until=Number(localStorage.getItem('cobc_test_push_down')||0);
+  if(el) el.innerHTML = until>Date.now() ? '<b style="color:#dc2626;">ON</b> until '+new Date(until).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})+' - alerts from this phone use the backup' : 'Off - normal push server'; }catch(e){} }
+setTimeout(_renderTestPushDown, 3000);
 // Admin list: everyone on the roster, sorted - using now, then most recently opened, then never.
 async function renderPresenceList(){
   const box=document.getElementById('presenceBox'); if(!box) return;
