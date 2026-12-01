@@ -549,3 +549,70 @@ exports.fanoutPush = onRequest({ region: 'us-east1', secrets: [PUSH_FANOUT_KEY],
     res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
   }
 });
+
+// ── Backup alert path (owner, Dec 2026) ────────────────────────────────────────────────────
+// Used by the app ONLY when the push server (Apps Script) could not be reached after all retries.
+// Reads the phones' own alert addresses (pushTokens/{token}: unit, role, platform - written by
+// each phone for itself, readable only here) and sends the alert straight to them through Firebase
+// Cloud Messaging, in the same format the push server uses. Caller must be a signed-in member.
+// Members' alert choices, personal wording and WhatsApp are not part of the backup.
+//   POST { authToken, target: 'all'|'unit'|'units'|'dispatchers'|'topic', unit?, units?, topic?,
+//          title, body, url?, urgent?, callId? }  ->  { ok, backup: true, sent, failed }
+exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5, timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
+  if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
+  if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'POST only' }); return; }
+  try {
+    const b = (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) ? req.body : {};
+    let who;
+    try { who = await admin.auth().verifyIdToken(String(b.authToken || '')); } catch (e) { res.status(401).json({ ok: false, error: 'sign in again' }); return; }
+    if (who.authorized !== true) { res.status(403).json({ ok: false, error: 'not a member' }); return; }
+    // Runaway guard: at most 40 backup sends per member per 10 minutes.
+    const db = admin.firestore();
+    const rl = db.collection('serverState').doc('backupPush_' + String(who.uid).replace(/[^A-Za-z0-9_-]/g, ''));
+    const now = Date.now(); const rs = await rl.get(); const rd = rs.exists ? rs.data() : {};
+    const fresh = !rd.start || now - rd.start > 10 * 60 * 1000;
+    const n = fresh ? 0 : (rd.n || 0);
+    if (n >= 40) { res.status(429).json({ ok: false, error: 'too many backup alerts' }); return; }
+    await rl.set({ start: fresh ? now : rd.start, n: n + 1 }, { merge: true });
+
+    const nu = u => String(u || '').trim().toUpperCase().replace(/^BC-?/, '').replace(/^0+(?=\d)/, '');
+    const target = String(b.target || 'all');
+    const units = new Set((Array.isArray(b.units) ? b.units : (b.unit ? [b.unit] : [])).map(nu).filter(Boolean));
+    const topic = String(b.topic || '');
+    const snap = await db.collection('pushTokens').get();
+    const phones = [];
+    snap.forEach(d => {
+      const x = d.data() || {}; const u = nu(x.unit); const role = String(x.role || '').toLowerCase();
+      let ok = false;
+      if (target === 'all') ok = true;
+      else if (target === 'unit' || target === 'units') ok = units.has(u);
+      else if (target === 'dispatchers') ok = /admin|dispatch/.test(role);
+      else if (target === 'topic') ok = topic === 'all' || (topic === 'admin' ? /admin/.test(role) : topic === 'dispatch' ? /admin|dispatch/.test(role) : false);
+      if (ok) phones.push({ id: d.id, unit: u });
+    });
+    const title = String(b.title || 'COBC'), text = String(b.body || ''), link = String(b.url || '/cobc-dispatch/');
+    const tok = await admin.app().options.credential.getAccessToken();
+    const url = 'https://fcm.googleapis.com/v1/projects/' + (process.env.GCLOUD_PROJECT || 'cobc-dispatch') + '/messages:send';
+    let sent = 0, failed = 0; const dead = [];
+    const one = async (p, i) => {
+      const message = { token: p.id,
+        data: { title, body: text, url: link, urgent: String(b.urgent || 'false'), callId: String(b.callId || ''), tag: 'cobc-bk-' + now + '-' + i },
+        android: { priority: 'HIGH', notification: { title, body: text, channel_id: 'cobc_alerts', icon: 'ic_stat_cobc', color: '#D4A93A', sound: 'default',
+                   default_vibrate_timings: true, notification_priority: 'PRIORITY_MAX', visibility: 'PUBLIC' } },
+        webpush: { headers: { Urgency: 'high' }, fcm_options: { link } } };
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + tok.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
+        if (r.ok) { sent++; return; }
+        failed++; const t = await r.text();
+        if (r.status === 404 || /UNREGISTERED|NotRegistered|registration token is not a valid/i.test(t)) dead.push(p.id);
+      } catch (e) { failed++; }
+    };
+    for (let i = 0; i < phones.length; i += 100) await Promise.all(phones.slice(i, i + 100).map((p, k) => one(p, i + k)));
+    for (const id of dead) { try { await db.collection('pushTokens').doc(id).delete(); } catch (e) {} }
+    console.log('backupPush by ' + who.uid + ' target=' + target + ' phones=' + phones.length + ' sent=' + sent + ' failed=' + failed + ' removedDead=' + dead.length);
+    res.json({ ok: true, backup: true, sent, failed });
+  } catch (e) {
+    console.error('backupPush', e);
+    res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
+  }
+});
