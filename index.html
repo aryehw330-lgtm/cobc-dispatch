@@ -1888,11 +1888,17 @@ textarea.input{min-height:80px;resize:vertical;}
           <div class="section-label">Admin Tools</div>
           <!-- ALERTS STATUS: who has a phone registered for app alerts, and when it last checked in -->
           <div class="card" style="margin-bottom:12px;">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-              <div><div class="card-title">📶 Alerts status</div><div class="card-desc">Which members get app alerts. Phones check in each time the app opens.</div></div>
-              <button class="btn-sm btn-ghost" onclick="renderAlertsStatus()">Refresh</button>
+            <div onclick="_admAcc('alertsStatusBody','alertsStatusCaret',function(){renderAlertsStatus();})" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+              <div class="card-title" style="margin:0;">📶 Alerts status</div>
+              <span id="alertsStatusCaret" style="font-size:14px;color:var(--text3);">▸</span>
             </div>
-            <div id="alertsStatusBox" style="margin-top:10px;font-size:13px;">Loading…</div>
+            <div id="alertsStatusBody" style="display:none;margin-top:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div class="card-desc" style="flex:1;">Which members get app alerts. Phones check in each time the app opens.</div>
+                <button class="btn-sm btn-ghost" onclick="renderAlertsStatus()">Refresh</button>
+              </div>
+              <div id="alertsStatusBox" style="margin-top:10px;font-size:13px;">Loading…</div>
+            </div>
           </div>
           <!-- COMMAND MODE -->
           <div style="background:linear-gradient(135deg,rgba(127,29,29,.35),rgba(185,28,28,.18));border:1px solid rgba(248,113,113,.4);border-radius:14px;padding:16px;margin-bottom:12px;">
@@ -1954,7 +1960,11 @@ textarea.input{min-height:80px;resize:vertical;}
           </div>
           <!-- BACKUP & RESTORE -->
           <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
-            <div style="font-size:15px;font-weight:800;color:#fff;margin-bottom:4px;">💾 Backup &amp; Restore</div>
+            <div onclick="_admAcc('backupBody','backupCaret')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+              <div style="font-size:15px;font-weight:800;color:#fff;">💾 Backup &amp; Restore</div>
+              <span id="backupCaret" style="font-size:14px;color:rgba(255,255,255,.5);">▸</span>
+            </div>
+            <div id="backupBody" style="display:none;margin-top:10px;">
             <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.55;margin-bottom:12px;">A snapshot of all calls + equipment is saved to the cloud automatically once a day (kept 30 days). You can also download a backup file now, or restore from one if data is ever lost.</div>
             <div id="backupStatusLine" style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:12px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
@@ -1964,6 +1974,7 @@ textarea.input{min-height:80px;resize:vertical;}
             <button style="width:100%;padding:12px;background:transparent;color:rgba(255,255,255,.85);border:1.5px dashed rgba(255,255,255,.3);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="openRestorePicker()">⬆️ Restore from Backup…</button>
             <input type="file" id="restoreFileInput" accept="application/json,.json" style="display:none;" onchange="restoreFromFile(event)"/>
             <div id="cloudBackupList" style="margin-top:12px;"></div>
+            </div>
           </div>
 
           <!-- COMMON LOCATIONS (admin-only) -->
@@ -14678,7 +14689,7 @@ function setMoreTab(tab,el) {
     }
   }
   if(tab==='telzio')  { loadTelzioHistory(false); try{ renderTelzioStats(); }catch(e){} }
-  if(tab==='settings' && (SESSION&&SESSION.role)==='admin'){ try{ renderAlertsStatus(); }catch(e){} }
+  if(tab==='settings' && (SESSION&&SESSION.role)==='admin'){ try{ var _asb=document.getElementById('alertsStatusBody'); if(_asb&&_asb.style.display!=='none') renderAlertsStatus(); }catch(e){} }
 }
 
 // Admin member search → renders the full My-Stats-style card for any member.
@@ -21447,6 +21458,13 @@ function toggleAdminNumbersAdd(){
   if(btn) btn.textContent=isOpen?'+ Add Number':'✕ Cancel';
 }
 
+// Admin Tools fold-outs (Alerts status, Backup & Restore): tap the header to open/close.
+function _admAcc(bodyId, caretId, onOpen){
+  var b=document.getElementById(bodyId), a=document.getElementById(caretId); if(!b) return;
+  var open=b.style.display!=='none';
+  b.style.display=open?'none':'block'; if(a) a.textContent=open?'▸':'▾';
+  if(!open && typeof onOpen==='function'){ try{ onOpen(); }catch(e){} }
+}
 function _toggleEqAcc(btn){
   var acc=btn.closest('.eq-acc'); if(!acc) return;
   var body=acc.querySelector('.eq-acc-body');
