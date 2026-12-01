@@ -4012,10 +4012,11 @@ async function initPushModule() {
         // Save to sessionStorage so a fresh app load also picks it up
         try { sessionStorage.setItem('cobc_pending_call', event.data.callId); } catch(e) {}
         window._pendingDeepLink = event.data.callId;
+        window._pendingDeepPage = event.data.page || null;
         tryOpenPendingDeepLink();
       } else if (event.data?.type === 'OPEN_PAGE' && event.data?.page) {
         // e.g. completion request notification → Dispatch tab
-        try { if (typeof showTab === 'function') showTab(event.data.page); } catch(e) {}
+        _openPageWhenReady(event.data.page);
       }
     });
   }
@@ -11559,20 +11560,39 @@ function checkIdbPendingCall() {
         if (!db.objectStoreNames.contains('kv')) return;
         const tx = db.transaction('kv', 'readwrite');
         const store = tx.objectStore('kv');
-        const getReq = store.get('pendingCall');
-        getReq.onsuccess = () => {
-          const entry = getReq.result;
-          if (entry && entry.v) {
-            store.delete('pendingCall'); // clear so it doesn't re-open on next visit
-            window._pendingDeepLink = entry.v;
-            tryOpenPendingDeepLink();
-          }
+        // The page the tapped alert wanted (e.g. Dispatch for a member's request) - Dec 2026.
+        const pageReq = store.get('pendingPage');
+        pageReq.onsuccess = () => {
+          const pg = pageReq.result;
+          if (pg) store.delete('pendingPage');
+          const page = (pg && pg.v && (!pg.at || Date.now() - pg.at < 10*60000)) ? pg.v : null;
+          const getReq = store.get('pendingCall');
+          getReq.onsuccess = () => {
+            const entry = getReq.result;
+            if (entry && entry.v) {
+              store.delete('pendingCall'); // clear so it doesn't re-open on next visit
+              window._pendingDeepLink = entry.v;
+              window._pendingDeepPage = page;
+              tryOpenPendingDeepLink();
+            } else if (page) {
+              _openPageWhenReady(page);
+            }
+          };
         };
       } catch(err) {}
     };
   } catch(err) {}
 }
 
+// Open the page a tapped alert asked for (e.g. 'dispatch') once the app is signed in (Dec 2026).
+// Dispatch is only for dispatchers/admins; anyone else stays where they are.
+function _openPageWhenReady(page, tries){
+  tries = tries || 0;
+  if (!page) return;
+  if (!SESSION || !SESSION.role || typeof showTab !== 'function') { if (tries < 40) setTimeout(()=>_openPageWhenReady(page, tries+1), 500); return; }
+  if (page === 'dispatch' && !isDispatchRole()) return;
+  try { showTab(page); } catch(e) {}
+}
 // ── Deep-link opener — called whenever Firestore data refreshes ──
 function tryOpenPendingDeepLink() {
   if (!window._pendingDeepLink) return;
@@ -11587,8 +11607,13 @@ function tryOpenPendingDeepLink() {
   if (call.status === 'done' || call.status === 'cancelled') {
     showTab('dispatch');
     showToast('That call has already been completed — showing Open Calls');
+    window._pendingDeepPage = null;
     return;
   }
+  // Staff alert (member request etc.): open the call INSIDE Dispatch for dispatchers/admins,
+  // not the member view on the home screen (Dec 2026).
+  const _pg = window._pendingDeepPage; window._pendingDeepPage = null;
+  if (_pg === 'dispatch' && isDispatchRole()) { try { showTab('dispatch'); } catch(e) {} }
   openCallDetail(callId);
 }
 
