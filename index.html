@@ -4269,7 +4269,7 @@ function _mineAlertText(title, body, myUnit) {
 async function sendPush(payload) {
   // URGENT calls (owner, Nov 30): every alert goes to every member — notification choices don't apply.
   try{ if(payload && payload.category && payload.callId){ const _uc=(STATE.calls||[]).find(c=>c.id===payload.callId); if(_uc && (_uc.priority==='urgent'||_uc.priority==='high')) payload={...payload, category:null}; } }catch(e){}
-  // payload: { target: 'all' | 'dispatchers' | 'unit', unit?: '24', title, body, url?, urgent?, excludeUnit? }
+  // payload: { target: 'all' | 'dispatchers' | 'unit' | 'units', unit?: '24', units?: ['24','38'], title, body, url?, urgent?, excludeUnit? }
   if (!PUSH_SEND_URL || PUSH_SEND_URL.startsWith("PASTE_")) return;
 
   // excludeUnit: when target='all', loop members and skip that unit
@@ -10378,9 +10378,8 @@ async function _createCallInner() {
       const _apBody=(call.address?call.address+' · ':'')+'Intake by BC-'+_me+'. Open the app to approve or reject.';
       // Every approver EXCEPT the person who made it — they already see the red banner, and if they
       // approve it themselves a push would just be a double (owner, Nov 23: "make sure no doubles go out").
-      _dedupeUnits([..._adminUnits(), ..._searchSupUnits()])
-        .filter(u=>String(u)!==_me)
-        .forEach(u=>setTimeout(()=>{ try{ sendPush({ target:'unit', unit:String(u), title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId:call.id }); }catch(e){} },0));
+      const _apUnits=_dedupeUnits([..._adminUnits(), ..._searchSupUnits()]).filter(u=>String(u)!==_me).map(String);
+      if(_apUnits.length) sendPush({ target:'units', units:_apUnits, title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId:call.id });   // ONE request for all approvers (Dec 1 2026)
     }catch(e){ console.warn('approval push', e); }
   } else if (dontPublish) {
     showToast('Notes: Call saved as draft');
@@ -11969,7 +11968,8 @@ function _myRoleStr(){
 // 3) A dispatcher taps "Acknowledge & Dispatch" → publishCall() → members alerted as usual.
 function _mpPush(units, title, body, callId){
   const me=_normU(SESSION.unit||'');
-  _dedupeUnits(units).filter(u=>_normU(u)!==me).forEach(u=>setTimeout(()=>{ try{ sendPush({ target:'unit', unit:String(_normU(u)), title, body, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId }); }catch(e){} },0));
+  const _mpU=_dedupeUnits(units).filter(u=>_normU(u)!==me).map(u=>String(_normU(u)));
+  if(_mpU.length) try{ sendPush({ target:'units', units:_mpU, title, body, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId }); }catch(e){}   // ONE request (Dec 1 2026)
 }
 async function _mpApprove(id){
   const call=(STATE.calls||[]).find(c=>c.id===id); if(!call) return;
@@ -13751,7 +13751,9 @@ function _notifyStaff(title, body, url){
     try{ sendPush({target:'topic',topic:'admin',title,body,url,urgent:'true'}); }catch(e){}
     return;
   }
-  units.forEach(u=>setTimeout(()=>{ try{ sendPush({target:'unit',unit:String(u),title,body,url,urgent:'true'}); }catch(e){} },0));
+  // ONE request for all staff (Dec 1 2026): sending one per person made ~20-30 server requests
+  // queue up at once, so each alert waited several seconds in line.
+  try{ sendPush({target:'units',units:units.map(String),title,body,url,urgent:'true'}); }catch(e){}
 }
 function _dedupeUnits(arr){
   const seen=new Set(), out=[];
@@ -22012,8 +22014,8 @@ function _submitCarBookingAfterFreshCheck(_findBookingConflict, startDisp, endDi
           // subscribed to the dispatch topic). Plus equipment team by unit when known.
           sendPush({ target:'dispatchers', title:_csTitle, body:_csBody, url:'/cobc-dispatch/?page=equipment' });
           try{
-            [..._dedupeUnits([..._adminUnits(), ...( typeof _equipUnits==='function'?_equipUnits():[] )])]
-              .forEach(u=>setTimeout(()=>{ try{ sendPush({target:'unit',unit:String(u),title:_csTitle,body:_csBody,url:'/cobc-dispatch/?page=equipment'}); }catch(e){} },0));
+            const _csUnits=_dedupeUnits([..._adminUnits(), ...( typeof _equipUnits==='function'?_equipUnits():[] )]).map(String);
+            if(_csUnits.length) sendPush({target:'units',units:_csUnits,title:_csTitle,body:_csBody,url:'/cobc-dispatch/?page=equipment'});   // ONE request (Dec 1 2026)
           }catch(e){}
         } catch(e){}
       } else { showToast('Error: '+(d.error||'Unknown')); if(btn){btn.disabled=false;btn.textContent='Request Shift';} }
