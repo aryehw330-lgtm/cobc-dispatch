@@ -506,3 +506,46 @@ exports.jotformWaiver = onRequest({ region: 'us-east1', secrets: [WAIVER_HOOK_KE
     res.status(200).json({ ok: false });
   }
 });
+
+// ── Phone alerts fan-out (owner, Dec 1 2026) ────────────────────────────────────────────────
+// The push server (Apps Script) still decides WHO gets each alert (members' choices, personal
+// wording, on-duty dispatchers…) and sends the finished list here in ONE request. This sends to
+// every phone at once with Firebase Cloud Messaging and returns a result per phone (so the push
+// server can still remove dead phones). Why: Apps Script counts every phone as one request
+// against its free 20,000-a-day limit; this way an alert costs ONE request however many phones.
+// If this ever fails, the push server falls back to sending phone-by-phone itself.
+//   POST { k: <PUSH_FANOUT_KEY>, messages: [ { token, data, android, webpush }, … ] }
+//   →    { ok: true, results: [ { ok: true } | { ok: false, code, error } ] }  (same order)
+const PUSH_FANOUT_KEY = defineSecret('PUSH_FANOUT_KEY');
+exports.fanoutPush = onRequest({ region: 'us-east1', secrets: [PUSH_FANOUT_KEY], maxInstances: 10, timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
+  try {
+    if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'POST only' }); return; }
+    const body = (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) ? req.body
+      : (() => { try { return JSON.parse(String(req.rawBody || '{}')); } catch (e) { return {}; } })();
+    if (!body.k || String(body.k) !== PUSH_FANOUT_KEY.value()) { res.status(403).json({ ok: false, error: 'forbidden' }); return; }
+    const list = Array.isArray(body.messages) ? body.messages.filter(m => m && m.token) : [];
+    if (!list.length) { res.json({ ok: true, results: [] }); return; }
+    if (list.length > 2000) { res.status(400).json({ ok: false, error: 'too many' }); return; }
+    // Each message goes to Google exactly as the push server built it (same sound, vibration,
+    // Android channel, links) - all phones in parallel, with this project's own credentials.
+    const tok = await admin.app().options.credential.getAccessToken();
+    const url = 'https://fcm.googleapis.com/v1/projects/' + (process.env.GCLOUD_PROJECT || 'cobc-dispatch') + '/messages:send';
+    const results = new Array(list.length);
+    const one = async (m, i) => {
+      const message = { token: String(m.token) };
+      if (m.data) message.data = Object.fromEntries(Object.entries(m.data).map(([k, v]) => [k, String(v)]));
+      if (m.android) message.android = m.android;
+      if (m.webpush) message.webpush = m.webpush;
+      try {
+        const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Bearer ' + tok.access_token, 'Content-Type': 'application/json' }, body: JSON.stringify({ message }) });
+        const t = r.ok ? '' : (await r.text()).slice(0, 300);
+        results[i] = r.ok ? { ok: true } : { ok: false, code: r.status, error: t };
+      } catch (e) { results[i] = { ok: false, code: 0, error: String(e && e.message || e).slice(0, 200) }; }
+    };
+    for (let i = 0; i < list.length; i += 100) await Promise.all(list.slice(i, i + 100).map((m, k) => one(m, i + k)));
+    res.json({ ok: true, results });
+  } catch (e) {
+    console.error('fanoutPush', e);
+    res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
+  }
+});

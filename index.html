@@ -6796,8 +6796,10 @@ function initFirestore(){
   // Rather than stream the ENTIRE (ever-growing) calls collection, we listen to
   // just two bounded slices and merge them:
   //   1. every call created in the last 7 days, and
-  //   2. every still-unfinished call (open/active/draft) regardless of age — so a
-  //      call opened 8+ days ago that's still running is never dropped.
+  //   2. every still-unfinished call (open/active/draft) OLDER than that window — so a
+  //      call opened 8+ days ago that's still running is never dropped. (Dec 1 2026: only
+  //      the older ones — recent unfinished calls already come from slice 1, and listening
+  //      to them twice made every change cost two reads on every phone.)
   // Anything older loads on demand for History + Stats (ensureFullCallHistory()).
   // If either scoped listener errors (e.g. a missing index), we automatically
   // fall back to the original full-collection listener so the board never goes dark.
@@ -6900,7 +6902,7 @@ function initFirestore(){
   }
   function _attachOpenListener(){
     try{
-      _unsubOpen=db.collection('calls').where('status','in',['open','active','draft']).onSnapshot(snap=>{
+      _unsubOpen=db.collection('calls').where('status','in',['open','active','draft']).where('createdAt','<',_recentStart).onSnapshot(snap=>{
         _openErrCount=0;
         try{ if(typeof SESSION==='undefined')return; const d=_snapDocs(snap); if(d!==null){_bufOpen=d;} _applyCallsMerge(); }
         catch(e){console.warn('calls open snap:',e);}
@@ -6921,7 +6923,7 @@ function initFirestore(){
     // the Loading screen waited for its 6 s fallback. Watch metadata on the same open-calls
     // query (Firestore shares the target, so no extra reads) and drop it once confirmed.
     if(_callsLoading){ try{
-      const _probe=db.collection('calls').where('status','in',['open','active','draft'])
+      const _probe=db.collection('calls').where('status','in',['open','active','draft']).where('createdAt','<',_recentStart)
         .onSnapshot({includeMetadataChanges:true}, snap=>{ if(!snap.metadata.fromCache){ _markCallsLive(); try{_probe();}catch(e){} } }, ()=>{});
     }catch(e){} }
   }catch(e){ console.warn('calls scoped listeners failed:',e); _attachFullListener(); }
@@ -6932,33 +6934,41 @@ function initFirestore(){
   window._forceCallsResync=function(){
     if(_resyncInFlight || Date.now()<_resyncSkipUntil) return;
     _resyncInFlight=true; _resyncSkipUntil=Date.now()+4000; // throttle to ≤1 / 4s
-    // Force a real server read here (not cache) — right after the app resumes from
-    // background, Firestore can briefly still think it's offline and hand back a stale
-    // cached snapshot on a plain .get(), which could resurrect a call that was already
-    // completed on another device/session. This resync is the "catch up" pass, so it
-    // must be authoritative.
-    Promise.all([
-      db.collection('calls').where('createdAt','>=',_recentStart).get({source:'server'}),
-      db.collection('calls').where('status','in',['open','active','draft']).get({source:'server'})
-    ]).then(([r,o])=>{
+    // Authoritative server read after the app was away (stale cache could resurrect a call
+    // completed elsewhere). Dec 1 2026: instead of re-downloading the whole last week of
+    // calls every time, ask only for unfinished calls + calls changed since what this phone
+    // already has (a 10-min overlap covers clock differences between phones).
+    const have=Array.isArray(_bufRecent)?_bufRecent:[];
+    let maxU=0; have.forEach(c=>{ const u=Number(c&&c.updatedAt)||0; if(u>maxU) maxU=u; });
+    const full=!have.length || !maxU;
+    const qOpen=db.collection('calls').where('status','in',['open','active','draft']);
+    const qChg=full ? db.collection('calls').where('createdAt','>=',_recentStart)
+                    : db.collection('calls').where('updatedAt','>',maxU-10*60000);
+    const run=(o)=>Promise.all([o?qOpen.get(o):qOpen.get(), o?qChg.get(o):qChg.get()]);
+    run({source:'server'}).catch(e=>{ console.warn('calls resync (server) failed, falling back to cache-or-server:',e); return run(null); })
+    .then(async ([o,u])=>{
       try{ if(typeof SESSION==='undefined')return;
-        const dr=_snapDocs(r), do_=_snapDocs(o);
-        if(dr!==null)_bufRecent=dr; if(do_!==null)_bufOpen=do_;
+        const od=_snapDocs(o), ud=_snapDocs(u);
+        if(od===null && ud===null) return;
+        const isRecent=c=>(Number(c&&c.createdAt)||0)>=_recentStart;
+        if(full){ if(ud!==null) _bufRecent=ud; }
+        else {
+          const m=new Map(have.filter(c=>c&&c.id).map(c=>[c.id,c]));
+          (ud||[]).forEach(c=>{ if(c&&c.id&&isRecent(c)) m.set(c.id,c); });
+          (od||[]).forEach(c=>{ if(c&&c.id&&isRecent(c)) m.set(c.id,c); });
+          // Calls this phone still shows as unfinished but the server no longer does
+          // (finished or deleted while away) → re-read just those.
+          if(od!==null){
+            const openIds=new Set(od.map(c=>c.id)), chg=new Set((ud||[]).map(c=>c.id));
+            const stale=[...m.values()].filter(c=>c&&['open','active','draft'].includes(c.status)&&!openIds.has(c.id)&&!chg.has(c.id)).slice(0,20);
+            for(const c of stale){ try{ const d=await db.collection('calls').doc(String(c.id)).get({source:'server'}); if(d.exists) m.set(c.id,{id:d.id,..._safeDeep(d.data())}); else m.delete(c.id); }catch(e){} }
+          }
+          _bufRecent=[...m.values()];
+        }
+        if(od!==null) _bufOpen=od.filter(c=>c&&!isRecent(c));
         _applyCallsMerge();
       }catch(e){ console.warn('calls resync merge:',e); }
-    }).catch(e=>{
-      console.warn('calls resync (server) failed, falling back to cache-or-server:',e);
-      Promise.all([
-        db.collection('calls').where('createdAt','>=',_recentStart).get(),
-        db.collection('calls').where('status','in',['open','active','draft']).get()
-      ]).then(([r,o])=>{
-        try{ if(typeof SESSION==='undefined')return;
-          const dr=_snapDocs(r), do_=_snapDocs(o);
-          if(dr!==null)_bufRecent=dr; if(do_!==null)_bufOpen=do_;
-          _applyCallsMerge();
-        }catch(e2){ console.warn('calls resync merge (fallback):',e2); }
-      }).catch(e2=>console.warn('calls resync fallback:',e2));
-    }).finally(()=>{ _resyncInFlight=false; });
+    }).catch(e=>console.warn('calls resync:',e)).finally(()=>{ _resyncInFlight=false; });
   };
   // Members loaded from Google Sheet (loadMembersFromSheet) — Sheet is source of truth.
   // Start fallback timer: if onSnapshot hasn't fired in 5s, begin get() polling
@@ -8109,7 +8119,7 @@ function showTab(tab) {
 //  MODALS
 // ──────────────────────────────────────────────
 function showModal(id){document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
-function hideModal(id){document.getElementById(id).classList.add('hidden');if(id==='callDetailModal')window._openDetailId=null;}
+function hideModal(id){document.getElementById(id).classList.add('hidden');if(id==='callDetailModal'){window._openDetailId=null;try{_sweepCallLocs();}catch(e){}}}
 document.querySelectorAll('.modal-overlay').forEach(o=>{
   o.addEventListener('click',e=>{if(e.target===o)o.classList.add('hidden');});
 });
@@ -11597,6 +11607,7 @@ function _openCallDetailInner(id) {
   window._openDetailId=id; // track for live re-render while the card is left open
   const isDispatch=isDispatchRole();
   const _onDispatchTab = isDispatch && (typeof currentTab!=='undefined' && currentTab==='dispatch');
+  if(_onDispatchTab && call.status!=='done' && call.status!=='cancelled'){ try{ _watchCallLocs(id); }catch(e){} }
   const typeLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
   const timeStr=new Date(call.createdAt).toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const townColor=TOWN_COLORS[call.town]||'var(--text3)';
@@ -11697,7 +11708,7 @@ function _openCallDetailInner(id) {
       const m=STATE.members.find(x=>_normUnit(x.unit)===_normUnit(r.unit));
       const phone=m?.phone||r.phone||null;
       const unitKey=String(r.unit||'').replace(/^BC-?/i,'');
-      const loc=call.liveLocations?.[unitKey]; // only shows if this unit IS a responder (r loop guarantees this)
+      const loc=_locsFor(call)[unitKey]; // only shows if this unit IS a responder (r loop guarantees this)
       const locFresh=loc&&loc.locationAt&&(Date.now()-loc.locationAt)<LOC_STALE_MS;
       const liveEta=locFresh&&loc.liveEtaMin!=null?loc.liveEtaMin:null;
       const etaColor=liveEta!=null?(liveEta<=3?'var(--green)':liveEta<=7?'var(--amber)':'var(--text2)'):'';
@@ -12643,6 +12654,37 @@ function denyCallCompletion(id){
   showToast('Completion request denied — call stays active');
   sendPush({target:'unit',unit:String(cr.by),title:'Completion Not Confirmed',body:'Dispatch needs the call to stay active. Please check in.',url:'/cobc-dispatch/',callId:call.id});
 }
+// ── Live locations live OUTSIDE the call (Dec 1 2026) ──
+// Each responder's dot is its own small record: calls/{id}/locs/{unit}. Only phones that are
+// looking at that call's dispatch card or live map listen to it, so a responder's 30-second
+// update no longer makes EVERY phone re-read the whole call (that was most database reads).
+window._liveLocs = window._liveLocs || {};
+const _locSubs = {};
+function _locsFor(call){ if(!call) return {}; return Object.assign({}, call.liveLocations||{}, window._liveLocs[call.id]||{}); }
+function _watchCallLocs(callId){
+  if(!callId || _locSubs[callId] || typeof firebase==='undefined') return;
+  try{
+    _locSubs[callId]=firebase.firestore().collection('calls').doc(String(callId)).collection('locs').onSnapshot(snap=>{
+      const m={}; snap.forEach(d=>{ m[d.id]=d.data(); }); window._liveLocs[callId]=m;
+      try{ if(_liveMapCallId===callId) _refreshLiveMap(); }catch(e){}
+      try{
+        const dm=document.getElementById('callDetailModal');
+        if(dm && !dm.classList.contains('hidden') && window._openDetailId===callId && isDispatchRole() && typeof currentTab!=='undefined' && currentTab==='dispatch') openCallDetail(callId);
+      }catch(e){}
+    }, e=>{ console.warn('call locations:', e); delete _locSubs[callId]; });
+  }catch(e){ console.warn('call locations listen:', e); }
+}
+function _unwatchCallLocs(callId){ const u=_locSubs[callId]; if(u){ try{ u(); }catch(e){} delete _locSubs[callId]; } }
+// Stop listening to calls nobody is looking at any more (card closed / map closed / heartbeat).
+function _sweepCallLocs(){
+  try{
+    const dm=document.getElementById('callDetailModal');
+    Object.keys(_locSubs).forEach(id=>{
+      const detailOpen=dm && !dm.classList.contains('hidden') && window._openDetailId===id;
+      if(!detailOpen && _liveMapCallId!==id) _unwatchCallLocs(id);
+    });
+  }catch(e){}
+}
 // ── Continuous live-location sharing (responder → Firestore → dispatch Live Map) ──
 // These were referenced throughout (settings toggle, snapshot merge) but never
 // defined, so call.liveLocations was never written and the dispatch Live Map was
@@ -12716,13 +12758,19 @@ function stopLocationSharing(callId){
   delete _locationWatchers[callId];
   delete _locWriteThrottle[callId];
   delete _locDestCache[callId];
-  // Remove my pin from the call so dispatch stops seeing a stale location
+  // Remove my dot so dispatch stops seeing a stale location
   const myUnit = String(SESSION?.unit||'').replace(/^BC-?/i,'');
   if (!myUnit) return;
+  try { firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(myUnit).delete().catch(()=>{}); } catch(e){}
+  try { if (window._liveLocs[callId]) delete window._liveLocs[callId][myUnit]; } catch(e){}
+  // Old place (inside the call): only clear it if my dot is actually still there.
   try {
-    firebase.firestore().collection('calls').doc(String(callId))
-      .update({ ['liveLocations.'+myUnit]: firebase.firestore.FieldValue.delete() })
-      .catch(()=>{});
+    const _c=(STATE.calls||[]).find(x=>String(x.id)===String(callId));
+    if (_c && _c.liveLocations && _c.liveLocations[myUnit]) {
+      firebase.firestore().collection('calls').doc(String(callId))
+        .update({ ['liveLocations.'+myUnit]: firebase.firestore.FieldValue.delete() })
+        .catch(()=>{});
+    }
   } catch(e){}
 }
 
@@ -12754,17 +12802,18 @@ async function _writeLiveLocation(callId, lat, lng){
   const payload = { lat, lng, locationAt: now, name: SESSION.name };
   if (liveEtaMin != null){ payload.liveEtaMin = liveEtaMin; payload.liveEtaAt = now; }
 
-  // Optimistic local update so my own UI reflects it immediately
-  call.liveLocations = call.liveLocations || {};
-  call.liveLocations[myUnit] = { ...(call.liveLocations[myUnit]||{}), ...payload };
+  // Optimistic local update so my own UI reflects it immediately (kept OFF the call
+  // object, so saving the call never copies locations back into it)
+  window._liveLocs[callId] = window._liveLocs[callId] || {};
+  window._liveLocs[callId][myUnit] = { ...(window._liveLocs[callId][myUnit]||{}), ...payload };
   renderCalls && renderCalls();
 
-  // Targeted nested-field write (minimal, won't clobber other call fields)
+  // My dot only: calls/{id}/locs/{myUnit} (Dec 1 2026). The old place inside the call is
+  // used only if this is refused, so location sharing never stops working.
   try {
-    await firebase.firestore().collection('calls').doc(String(callId))
-      .update({ ['liveLocations.'+myUnit]: payload });
+    await firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(myUnit).set(payload);
   } catch(e){
-    try { await firebase.firestore().collection('calls').doc(String(callId)).set({liveLocations:{[myUnit]:payload}},{merge:true}); } catch(e2){}  // fallback: my pin only
+    try { await firebase.firestore().collection('calls').doc(String(callId)).update({ ['liveLocations.'+myUnit]: payload }); } catch(e2){}
   }
 }
 
@@ -13096,6 +13145,7 @@ async function geocodeCallAddress(call){
 }
 async function openLiveMap(callId) {
   _liveMapCallId = callId;
+  try { _watchCallLocs(callId); } catch(e){}
   const call = (STATE.calls || []).find(c => c.id === callId);
   if (!call) return;
 
@@ -13187,6 +13237,7 @@ function closeLiveMap() {
   hideModal('liveMapModal');
   if (_liveMapRefresh) { clearInterval(_liveMapRefresh); _liveMapRefresh = null; }
   _liveMapCallId = null;
+  try { _sweepCallLocs(); } catch(e){}
 }
 
 function _clearMapLayers() {
@@ -13220,7 +13271,7 @@ async function _refreshLiveMap() {
 
   const dest = await geocodeCallAddress(call);
   const now = Date.now();
-  const locs = call.liveLocations || {};
+  const locs = _locsFor(call);
   const respUnits = new Set((call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')));
   const isLeaflet = !!_liveMap._isLeaflet;
   let _youOnMap = false;
@@ -13564,6 +13615,7 @@ function _appHeartbeatRun(){
   try { _retryUnsyncedCompletions(); } catch(e){}
   try { _maybeDailyBackup(); } catch(e){}
   try { _updateOfflineBanner(); } catch(e){}
+  try { _sweepCallLocs(); } catch(e){}
   // Refresh the car schedule so the shift banner and pending-approval requests
   // reflect other devices. Poll every tick (~30s) while the Car tab is open so an
   // admin sees a new request's Approve button quickly; every other tick otherwise.
