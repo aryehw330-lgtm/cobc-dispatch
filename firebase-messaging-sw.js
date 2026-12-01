@@ -126,7 +126,9 @@ const messaging = firebase.messaging();
 // ── IndexedDB helper ─────────────────────────────────────────────────────────
 // localStorage/sessionStorage are NOT available in service workers.
 // IndexedDB IS available and persists across page loads — perfect for iOS PWA.
-function idbStorePendingCall(callId) {
+function idbStorePendingCall(callId) { return idbPut('pendingCall', callId); }
+// Generic key/value write (Dec 2026: also the page to open, e.g. 'dispatch' for staff alerts).
+function idbPut(key, value) {
   return new Promise((resolve) => {
     try {
       const req = indexedDB.open('cobc_sw_store', 1);
@@ -137,7 +139,7 @@ function idbStorePendingCall(callId) {
         try {
           const db = e.target.result;
           const tx = db.transaction('kv', 'readwrite');
-          tx.objectStore('kv').put({ k: 'pendingCall', v: callId });
+          tx.objectStore('kv').put({ k: key, v: value, at: Date.now() });
           tx.oncomplete = resolve;
           tx.onerror = resolve;
         } catch(err) { resolve(); }
@@ -307,12 +309,15 @@ self.addEventListener('notificationclick', (event) => {
   event.waitUntil((async () => {
     // Always write callId to IndexedDB first — works even if app is closed (iOS)
     if (callId) await idbStorePendingCall(callId);
+    // Also remember the PAGE (e.g. Dispatch for a member's request). On iPhone the app is often
+    // closed or asleep, and the ?page=… in the address can be lost - the app reads this on open (Dec 2026).
+    if (page) await idbPut('pendingPage', page);
 
     const winClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = winClients.find(c => c.url.includes('cobc-dispatch'));
     if (existing) {
       // App already open — postMessage tells it what to do
-      if (callId) existing.postMessage({ type: 'OPEN_CALL', callId });
+      if (callId) existing.postMessage({ type: 'OPEN_CALL', callId, page });
       else if (page) existing.postMessage({ type: 'OPEN_PAGE', page });
       return existing.focus();
     }
