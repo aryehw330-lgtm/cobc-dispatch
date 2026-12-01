@@ -1900,6 +1900,20 @@ textarea.input{min-height:80px;resize:vertical;}
               <div id="alertsStatusBox" style="margin-top:10px;font-size:13px;">Loading…</div>
             </div>
           </div>
+          <!-- WHO'S USING THE APP (admins only, Dec 2026) -->
+          <div class="card" style="margin-bottom:12px;">
+            <div onclick="_admAcc('presenceBody','presenceCaret',function(){renderPresenceList();})" style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;">
+              <div class="card-title" style="margin:0;">👥 Who's using the app</div>
+              <span id="presenceCaret" style="font-size:14px;color:var(--text3);">▸</span>
+            </div>
+            <div id="presenceBody" style="display:none;margin-top:10px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div class="card-desc" style="flex:1;">When each member last opened the app, signed in, or signed out. 🟢 = open in the last 10 min.</div>
+                <button class="btn-sm btn-ghost" onclick="renderPresenceList()">Refresh</button>
+              </div>
+              <div id="presenceBox" style="margin-top:10px;font-size:13px;">Loading…</div>
+            </div>
+          </div>
           <!-- COMMAND MODE -->
           <div style="background:linear-gradient(135deg,rgba(127,29,29,.35),rgba(185,28,28,.18));border:1px solid rgba(248,113,113,.4);border-radius:14px;padding:16px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
@@ -3654,7 +3668,19 @@ document.addEventListener('touchstart', function(e) {
 //  PUSH NOTIFICATIONS (Firebase Cloud Messaging)
 // ───────────────────────────────────────────────────────
 // ⚠️ REPLACE THE VALUES BELOW with your Firebase config + Apps Script URL
-const FCM_CONFIG = {
+// ── TEST APP (Dec 2026) ──────────────────────────────────────────────────────────────────
+// The SAME code also runs at cobc-dispatch-test.web.app, where it uses the separate
+// "COBC Dispatch Test" Firebase project, its own sign-in, its own push server (no WhatsApp)
+// and a small test roster. Nothing done in the test app reaches the live app or members.
+const IS_TEST_APP = /^cobc-dispatch-test\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+const FCM_CONFIG = IS_TEST_APP ? {
+  apiKey: "AIzaSyDjl4U4K-jhfHqnt26lTxTv8guH0TRQyw4",
+  authDomain: "cobc-dispatch-test.firebaseapp.com",
+  projectId: "cobc-dispatch-test",
+  storageBucket: "cobc-dispatch-test.firebasestorage.app",
+  messagingSenderId: "447406574538",
+  appId: "1:447406574538:web:889961d93ae24da5b0dd33"
+} : {
   apiKey: "AIzaSyBYAz3ohsJGX_zo-Yq3faZ2m0uv4tfuSl8",
   authDomain: "cobc-dispatch.firebaseapp.com",
   projectId: "cobc-dispatch",
@@ -3662,7 +3688,7 @@ const FCM_CONFIG = {
   messagingSenderId: "292943991082",
   appId: "1:292943991082:web:3d4b83f0ea2feb1a230e53"
 };
-const FCM_VAPID_KEY  = "BD8o_wgfv2pPsHgI238OZGEMPEG8ZbvtSoL7p6VjwrM8oTXH3e86gvKUix5sLM37Ol4lFTrSeUTbgET6stuBWl0";          // ✅ set
+const FCM_VAPID_KEY  = IS_TEST_APP ? "BJ9rFTbUqY9C2D2C33LqH8PQd_PXJLZe5fCH98f1pDKANttq_ZdrrYV134h88qJ7ZWyjQtC9Yg4tAw_uBAN2ePw" : "BD8o_wgfv2pPsHgI238OZGEMPEG8ZbvtSoL7p6VjwrM8oTXH3e86gvKUix5sLM37Ol4lFTrSeUTbgET6stuBWl0";          // ✅ set
 
 
 let _fcmApp = null, _fcmMessaging = null, _fcmToken = null, _firebaseReady = false;
@@ -4166,7 +4192,8 @@ async function sendTestPush() {
 // ═══════════════════════════════════════════════════════════════════════════
 // §PUSH-URLS  Push + Apps Script endpoint URLs
 // ═══════════════════════════════════════════════════════════════════════════
-const PUSH_SEND_URL  = "https://script.google.com/macros/s/AKfycbyrOTdBNqyvoDOBRx_n_BuxvSXP6IvrndPQv0dKBKCoQyhOTXT1KoxBHlbArty9eBxsFQ/exec";    // ✅ set
+const PUSH_SEND_URL  = IS_TEST_APP ? "https://script.google.com/macros/s/AKfycbwq7zZg0uGI-ZDcbbF1rc6ak4npm5Z2uz7M3bBP2s3uEwt8r2huWKaB1HbxBRujn9JxtQ/exec"   // TEST push server
+  : "https://script.google.com/macros/s/AKfycbyrOTdBNqyvoDOBRx_n_BuxvSXP6IvrndPQv0dKBKCoQyhOTXT1KoxBHlbArty9eBxsFQ/exec";    // ✅ set
 // The push server only accepts a signed-in member's Firebase token (with the
 // 'authorized' claim). The old shared key was public in this file and is retired.
 async function _pushAuth(){
@@ -4268,6 +4295,7 @@ function _mineAlertText(title, body, myUnit) {
   return { t: t, b: (others.length ? 'With ' + others.join(', ') + ' — ' : '') + place };
 }
 async function sendPush(payload) {
+  if (IS_TEST_APP && payload && (payload.waText || payload.waChat)) { const { waText, waChat, ...noWa } = payload; payload = noWa; }   // test app: no WhatsApp
   // URGENT calls (owner, Nov 30): every alert goes to every member — notification choices don't apply.
   try{ if(payload && payload.category && payload.callId){ const _uc=(STATE.calls||[]).find(c=>c.id===payload.callId); if(_uc && (_uc.priority==='urgent'||_uc.priority==='high')) payload={...payload, category:null}; } }catch(e){}
   // payload: { target: 'all' | 'dispatchers' | 'unit' | 'units', unit?: '24', units?: ['24','38'], title, body, url?, urgent?, excludeUnit? }
@@ -4409,6 +4437,7 @@ function callCaller(phone, name){
   document.body.appendChild(ov);
 }
 function sendWA(payload) {
+  if (IS_TEST_APP) return;   // test app: never posts to WhatsApp
   const { target, message } = payload;
   if (!message || target !== 'all') return;
   if (_waDedupeHit(message)) return;
@@ -4573,12 +4602,27 @@ function conditionFromSheet(s){return s||'OK';}
 // ═══════════════════════════════════════════════════════════════════════════
 // §CONFIG  API endpoint constants
 // ═══════════════════════════════════════════════════════════════════════════
-const EQ_SCRIPT_URL='https://script.google.com/macros/s/AKfycbwjnEHbt8v1aVKUO7361uc8XTodz5yBWGKoRgQ3H26UFOJeAQarVQAGaEuYj277Ed14rw/exec';
+// Test app: the equipment / member sheet is REAL, so the test app never talks to it.
+const EQ_SCRIPT_URL=IS_TEST_APP ? 'https://test-app.invalid/' : 'https://script.google.com/macros/s/AKfycbwjnEHbt8v1aVKUO7361uc8XTodz5yBWGKoRgQ3H26UFOJeAQarVQAGaEuYj277Ed14rw/exec';
+// Test roster (test app only): you as admin + the test member BC-999 + a pretend dispatcher.
+const TEST_ROSTER=[
+  {unit:'BC-38', first:'Aryeh', last:'Wizman', role:'Admin, Dispatch'},
+  {unit:'BC-999', first:'Test', last:'Member', role:'Member'},
+  {unit:'BC-998', first:'Test', last:'Dispatcher', role:'Dispatch'}
+];
 
 // ═══════════════════════════════════════════════════════════════════════════
 // §API  sheetGET / sheetPOST / Firestore REST
 // ═══════════════════════════════════════════════════════════════════════════
 function sheetGET(params={}){
+  if(IS_TEST_APP){
+    // Test app: PIN check against the TEST roster (test sign-in, checkOnly) - never the real sheet.
+    if(params&&params.action==='getMemberByPin'){
+      return fetch(_GET_AUTH_TOKEN_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({unit:params.unit,pin:params.pin,checkOnly:true})})
+        .then(r=>r.json()).then(j=>(j&&j.ok&&j.member)?j.member:{success:false,error:(j&&j.error)||'Not authorized'});
+    }
+    return Promise.resolve(params&&params.action==='getMembers' ? {members:TEST_ROSTER} : {success:false, testApp:true, error:'Not available in the test app'});
+  }
   const qs=Object.entries(params).map(([k,v])=>k+'='+encodeURIComponent(v)).join('&');
   // Attach a FRESH Firebase sign-in token (the equipment server requires it for most lookups)
   const ctrl=new AbortController();
@@ -4595,6 +4639,7 @@ function sheetGET(params={}){
 // No Content-Type header on POST — keeps it a "simple request" and avoids CORS preflight
 // (Apps Script ignores OPTIONS preflight; removing Content-Type skips it entirely)
 function sheetPOST(body){
+  if(IS_TEST_APP){ try{ showToast('🧪 Test app: equipment and member-sheet changes are turned off'); }catch(e){} return Promise.resolve({success:false, testApp:true, error:'Test app: read-only'}); }
   // Equipment check-in/out: store it on the phone BEFORE sending (resent next open if the app is
   // closed mid-save), and use keepalive so the send can finish after the app closes.
   const _isEq = _EQ_WRITE_ACTIONS.has(body&&body.action);
@@ -6403,6 +6448,7 @@ function _restoreBootCalls(){
 function _markCallsLive(){
   if(!_callsLoading) return;
   _callsLoading=false;
+  setTimeout(()=>{ try{ _presencePing(false); }catch(e){} }, 2000);   // who's using the app (admin list)
   setTimeout(function(){ try{renderCalls();}catch(e){} try{renderHome();}catch(e){} },0);
 }
 setTimeout(function(){ if(_callsLoading){ _restoreBootCalls(); _markCallsLive(); } }, 6000);
@@ -6487,7 +6533,7 @@ function _fsRestOpts(token){
   return {credentials:'omit', headers:headers};
 }
 function _fsRestGetDoc(collection,docId){
-  const url=`https://firestore.googleapis.com/v1/projects/cobc-dispatch/databases/(default)/documents/${collection}/${encodeURIComponent(docId)}`;
+  const url=`https://firestore.googleapis.com/v1/projects/${FCM_CONFIG.projectId}/databases/(default)/documents/${collection}/${encodeURIComponent(docId)}`;
   return _fsIdToken().then(tok=>fetch(url,_fsRestOpts(tok))).then(r=>{
     if(r.status===404)return null;
     if(!r.ok)throw new Error('HTTP '+r.status);
@@ -6514,7 +6560,7 @@ function _fsVal(v){
 }
 // Fetch ALL docs in a Firestore collection via REST API (bypasses SDK + ITP)
 function _fsRestFetch(collection){
-  const base=`https://firestore.googleapis.com/v1/projects/cobc-dispatch/databases/(default)/documents/${collection}`;
+  const base=`https://firestore.googleapis.com/v1/projects/${FCM_CONFIG.projectId}/databases/(default)/documents/${collection}`;
   function page(token,acc){
     const url=token?base+'?pageSize=300&pageToken='+encodeURIComponent(token):base+'?pageSize=300';
     return _fsIdToken().then(tok=>fetch(url,_fsRestOpts(tok))).then(r=>r.json()).then(data=>{
@@ -6538,7 +6584,7 @@ function _fsRestFetch(collection){
 // for ensureFullCallHistory(), which intentionally wants everything, once,
 // lazily, when History/Stats is opened.
 function _fsRunQuery(collection, where){
-  const url=`https://firestore.googleapis.com/v1/projects/cobc-dispatch/databases/(default)/documents:runQuery`;
+  const url=`https://firestore.googleapis.com/v1/projects/${FCM_CONFIG.projectId}/databases/(default)/documents:runQuery`;
   return _fsIdToken().then(tok=>{
     const opts=Object.assign({}, _fsRestOpts(tok));
     opts.method='POST';
@@ -6653,7 +6699,7 @@ function _loadArchiveCache(){
 // All calls where `field` is past `after` (and before `before`, if given), oldest first,
 // 500 per request. Pages overlap by one value so calls sharing a timestamp are never skipped.
 function _fsCallsRange(field, after, before, collection){
-  const url=`https://firestore.googleapis.com/v1/projects/cobc-dispatch/databases/(default)/documents:runQuery`;
+  const url=`https://firestore.googleapis.com/v1/projects/${FCM_CONFIG.projectId}/databases/(default)/documents:runQuery`;
   const LIM=500, seen=new Map();
   function page(from){
     const lo=(from!=null)?from:after;
@@ -7365,6 +7411,7 @@ async function _finishGISSignIn(email, errorEl, proof) {
     };
     if(errorEl) errorEl.innerText = '';
     _showSignInCover();
+    _presenceMarkSignIn();
     finishLogin(member);
     showToast('Welcome back, ' + (member.firstName || e));
     if(typeof showTab==='function') showTab(member.role==='dispatch'?'dispatch':'home');
@@ -7499,7 +7546,7 @@ function findSheetMemberByEmail(email){
 // Load members from the sheet as soon as we can
 window.addEventListener('load',()=>{ setTimeout(()=>{ loadMembersFromSheet(); }, 1200); });
 
-const _GET_AUTH_TOKEN_URL='https://us-east1-cobc-dispatch.cloudfunctions.net/getAuthToken';
+const _GET_AUTH_TOKEN_URL=IS_TEST_APP?'https://us-east1-cobc-dispatch-test.cloudfunctions.net/getAuthToken':'https://us-east1-cobc-dispatch.cloudfunctions.net/getAuthToken';
 async function signInToFirebase(pin,unit){
   window._lastAuthError='';
   try{
@@ -7558,6 +7605,7 @@ async function faceIdLogin(){
     try{ initFirestore(); }catch(e){}
     try{ localStorage.setItem('cobc_pk_cred_'+_normUnit(v.member.id||v.member.unit), resp.id); }catch(e){}
     _showSignInCover();
+    _presenceMarkSignIn();
     finishLogin(_sheetMemberToApp(v.member));
     setTimeout(done,4000);
   }catch(e){
@@ -7739,6 +7787,7 @@ function doLogin(){
       // screen; reset the button a bit later only so it's normal if they ever sign out.
       setBusy('Opening the app…');
       _showSignInCover();
+      _presenceMarkSignIn();
       finishLogin(_sheetMemberToApp(resp));
       setTimeout(reset, 4000);
       return;
@@ -8009,8 +8058,43 @@ function initApp() {
   })();
 }
 
+// ── Who's using the app (owner, Dec 2026) - ADMIN-ONLY list in Admin Tools → Alerts status ──
+// Each phone keeps ONE small record about itself: presence/{unit} = { lastSeen, signedInAt,
+// signedOutAt, platform }. Written when the app opens / comes back (at most every 10 min),
+// on a real sign-in, and on Sign out. Only admins can read the list (database rules).
+function _presencePlatform(){ try{ if(_isNativeApp()) return 'Android app'; const ua=navigator.userAgent||''; if(/iPhone|iPad|iPod/.test(ua)) return 'iPhone'; if(/Android/.test(ua)) return 'Android (Chrome)'; return 'Computer'; }catch(e){ return ''; } }
+function _presenceMarkSignIn(){ try{ localStorage.setItem('cobc_presence_signin', String(Date.now())); localStorage.removeItem('cobc_presence_at'); }catch(e){} setTimeout(()=>_presencePing(true), 4000); }
+function _presenceRef(){ const u=_normUnit((SESSION&&SESSION.unit)||''); if(!u||typeof firebase==='undefined') return null; return firebase.firestore().collection('presence').doc(u); }
+function _presencePing(force){
+  try{
+    if(!SESSION||!SESSION.unit) return;
+    if(!firebase.auth||!firebase.auth().currentUser) return;
+    const now=Date.now(); let last=0, signedIn=0;
+    try{ last=Number(localStorage.getItem('cobc_presence_at')||0); signedIn=Number(localStorage.getItem('cobc_presence_signin')||0); }catch(e){}
+    if(!force && !signedIn && now-last<10*60000) return;
+    const ref=_presenceRef(); if(!ref) return;
+    const d={ unit:SESSION.unit, name:SESSION.name||'', lastSeen:now, platform:_presencePlatform() };
+    if(signedIn){ d.signedInAt=signedIn; d.signedOutAt=null; }
+    try{ localStorage.setItem('cobc_presence_at', String(now)); }catch(e){}
+    ref.set(d,{merge:true}).then(()=>{ try{ if(signedIn) localStorage.removeItem('cobc_presence_signin'); }catch(e){} }).catch(e=>{ console.warn('presence',e); try{ localStorage.removeItem('cobc_presence_at'); }catch(_){} });
+  }catch(e){}
+}
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') setTimeout(()=>_presencePing(false), 1500); });
 function signOut() {
   if(!confirm('Sign out?')) return;
+  // Record the sign-out (while still signed in to the database), then continue - at most 1.5 s.
+  try{
+    const _pr=_presenceRef();
+    if(_pr && firebase.auth().currentUser){
+      const _done=()=>{ if(window._soDone) return; window._soDone=true; _signOutNow(); };
+      _pr.set({ signedOutAt:Date.now(), lastSeen:Date.now() },{merge:true}).then(_done,_done);
+      setTimeout(_done,1500);
+      return;
+    }
+  }catch(e){}
+  _signOutNow();
+}
+function _signOutNow() {
   try{ localStorage.removeItem('cobc_qr_signin'); }catch(e){} // also forget the 12-hour sticker sign-in
   // Clear session + auth flags, then HARD RELOAD. A reload is the only reliable
   // way to tear down all live Firestore listeners, the call-merge logic, and the
@@ -15797,6 +15881,44 @@ function _drawTelzioStats(box,s,updating){
 }
 // Admin: who gets app alerts. Asks the push server which units have a registered phone and
 // when it last checked in (never the device codes), and lists every roster member.
+// One line under each member in Alerts status: using now / last opened / signed in / signed out / phone.
+function _presenceLine(p){
+  const st='font-size:11.5px;color:var(--text2);margin:3px 0 0 66px;line-height:1.45;';
+  if(!p || !p.lastSeen) return '<div style="'+st+'opacity:.7;">No app opens recorded yet</div>';
+  const now=Date.now(), when=t=>{ if(!t) return ''; const d=new Date(t), td=new Date(); const sameDay=d.toDateString()===td.toDateString(); const y=new Date(td.getTime()-86400000).toDateString()===d.toDateString();
+    const tm=d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return sameDay?('Today '+tm):y?('Yesterday '+tm):(d.toLocaleDateString('en-US',{month:'short',day:'numeric'})+' '+tm); };
+  const out=p.signedOutAt && (!p.signedInAt || p.signedOutAt>p.signedInAt) && p.signedOutAt>=p.lastSeen-60000;
+  const live=!out && (now-p.lastSeen)<10*60000;
+  const parts=[];
+  parts.push(out?'<b style="color:#dc2626;">🔴 Signed out '+when(p.signedOutAt)+'</b>':live?'<b style="color:#16a34a;">🟢 Using the app now</b>':'Last opened '+when(p.lastSeen));
+  if(p.signedInAt) parts.push('signed in '+when(p.signedInAt));
+  if(p.platform) parts.push(String(p.platform).replace(/[<>&"']/g,''));
+  return '<div style="'+st+'">'+parts.join(' · ')+'</div>';
+}
+// Admin list: everyone on the roster, sorted - using now, then most recently opened, then never.
+async function renderPresenceList(){
+  const box=document.getElementById('presenceBox'); if(!box) return;
+  box.textContent='Loading…';
+  try{
+    const pres={}; const ps=await firebase.firestore().collection('presence').get();
+    ps.forEach(doc=>{ pres[_normUnit(doc.id)]=doc.data()||{}; });
+    const now=Date.now(), esc=s=>String(s||'').replace(/[<>&"']/g,'');
+    const rows=(STATE.members||[]).map(m=>{ const u=_normUnit(m.unit); const p=pres[u]||null;
+      const out=!!(p&&p.signedOutAt&&(!p.signedInAt||p.signedOutAt>p.signedInAt)&&p.signedOutAt>=(p.lastSeen||0)-60000);
+      const live=!!(p&&!out&&p.lastSeen&&(now-p.lastSeen)<10*60000);
+      return {u, name:`${m.first||m.firstName||''} ${m.last||m.lastName||''}`.trim(), p, out, live, rank: live?0:(p&&p.lastSeen&&!out)?1:out?2:3, t:(p&&p.lastSeen)||0}; })
+      .sort((a,b)=>a.rank-b.rank||b.t-a.t||Number(a.u)-Number(b.u));
+    const n={live:rows.filter(r=>r.live).length, out:rows.filter(r=>r.out).length, never:rows.filter(r=>r.rank===3).length};
+    const chip=(c,t)=>'<span style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:999px;background:'+c+';color:#fff;white-space:nowrap;">'+t+'</span>';
+    box.innerHTML='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+chip('#16a34a',n.live+' using now')+chip('#dc2626',n.out+' signed out')+chip('#64748b',n.never+' no opens yet')+'</div>'
+      +'<div style="max-height:360px;overflow-y:auto;border-top:1px solid var(--border2,#e5e7eb);">'
+      +rows.map(r=>'<div style="padding:7px 2px;border-bottom:1px solid var(--border2,#e5e7eb);"><div style="display:flex;align-items:center;gap:8px;">'
+        +'<b style="min-width:58px;">BC-'+esc(r.u)+'</b><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(r.name)+'</span>'
+        +(r.live?chip('#16a34a','🟢 now'):r.out?chip('#dc2626','signed out'):'')
+        +'</div>'+_presenceLine(r.p)+'</div>').join('')+'</div>'
+      +'<div style="font-size:11px;color:var(--text3);margin-top:6px;">"Signed out" shows only when someone taps Sign out. If a phone just stops opening the app, it shows the last time it was opened.</div>';
+  }catch(e){ box.textContent='Couldn’t load the list — tap Refresh.'; console.warn('presence list',e); }
+}
 async function renderAlertsStatus(){
   const box=document.getElementById('alertsStatusBox'); if(!box) return;
   box.textContent='Loading…';
@@ -18470,7 +18592,7 @@ async function _loadTelzioYearCount(yr){
     opts.method='POST';
     opts.headers=Object.assign({'Content-Type':'application/json'}, opts.headers||{});
     opts.body=JSON.stringify({structuredAggregationQuery:{aggregations:[{alias:'n',count:{}}],structuredQuery}});
-    const res=await fetch('https://firestore.googleapis.com/v1/projects/cobc-dispatch/databases/(default)/documents:runAggregationQuery',opts).then(r=>r.json());
+    const res=await fetch('https://firestore.googleapis.com/v1/projects/'+FCM_CONFIG.projectId+'/databases/(default)/documents:runAggregationQuery',opts).then(r=>r.json());
     const agg=Array.isArray(res)&&res[0]&&res[0].result&&res[0].result.aggregateFields&&res[0].result.aggregateFields.n;
     if(!agg) throw new Error('count failed: '+JSON.stringify(res).slice(0,200));
     const n = Number(agg.integerValue||0);
@@ -23548,6 +23670,16 @@ function fmtMemberBadgeD(memberStr) {
 })();
 </script>
 <script src="command-mode.js?v=20261117c"></script>
+<script>
+// TEST APP banner (Dec 2026) - always visible so the test app is never mistaken for the real one.
+(function(){ try{ if(typeof IS_TEST_APP==='undefined' || !IS_TEST_APP) return;
+  document.title='COBC TEST';
+  var b=document.createElement('div'); b.id='testAppBanner';
+  b.textContent='🧪 TEST APP — not real calls';
+  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;background:#dc2626;color:#fff;font:800 11px/1.2 -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.5px;pointer-events:none;';
+  document.body.appendChild(b);
+}catch(e){} })();
+</script>
 </body>
 </html>
 

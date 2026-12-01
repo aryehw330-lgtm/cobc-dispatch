@@ -112,7 +112,16 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-firebase.initializeApp({
+// Test app (Dec 2026): at cobc-dispatch-test.web.app use the separate TEST project.
+const _IS_TEST_APP = /^cobc-dispatch-test\.(web\.app|firebaseapp\.com)$/.test(self.location.hostname);
+firebase.initializeApp(_IS_TEST_APP ? {
+  apiKey: "AIzaSyDjl4U4K-jhfHqnt26lTxTv8guH0TRQyw4",
+  authDomain: "cobc-dispatch-test.firebaseapp.com",
+  projectId: "cobc-dispatch-test",
+  storageBucket: "cobc-dispatch-test.firebasestorage.app",
+  messagingSenderId: "447406574538",
+  appId: "1:447406574538:web:889961d93ae24da5b0dd33"
+} : {
   apiKey: "AIzaSyBYAz3ohsJGX_zo-Yq3faZ2m0uv4tfuSl8",
   authDomain: "cobc-dispatch.firebaseapp.com",
   projectId: "cobc-dispatch",
