@@ -2383,14 +2383,14 @@ textarea.input{min-height:80px;resize:vertical;}
 
   <!-- Tab Bar -->
   <div class="tabbar">
-    <button class="tab active" onclick="showTab('home')" id="tab-home"><span class="tab-icon">📞</span><span style="white-space:nowrap;">Open Calls</span><span class="tab-badge" id="tab-home-badge" style="display:none">0</span></button>
-    <button class="tab" onclick="showTab('dispatch')" id="tab-dispatch">
+    <button class="tab active" onclick="tapTab('home')" id="tab-home"><span class="tab-icon">📞</span><span style="white-space:nowrap;">Open Calls</span><span class="tab-badge" id="tab-home-badge" style="display:none">0</span></button>
+    <button class="tab" onclick="tapTab('dispatch')" id="tab-dispatch">
       <span class="tab-icon">📡</span>Dispatch
       <span class="tab-badge" id="tab-dispatch-badge" style="display:none">0</span>
     </button>
-    <button class="tab" onclick="showTab('equipment')" id="tab-equipment"><span class="tab-icon">📦</span>Equip<span class="tab-badge" id="tab-equipment-badge" style="display:none;">0</span></button>
-    <button class="tab" onclick="showTab('members')" id="tab-members"><span class="tab-icon">👥</span>Members</button>
-    <button class="tab" onclick="showTab('more')" id="tab-more"><span class="tab-icon" id="tab-more-icon">⚙️</span><span id="tab-more-label">Admin</span></button>
+    <button class="tab" onclick="tapTab('equipment')" id="tab-equipment"><span class="tab-icon">📦</span>Equip<span class="tab-badge" id="tab-equipment-badge" style="display:none;">0</span></button>
+    <button class="tab" onclick="tapTab('members')" id="tab-members"><span class="tab-icon">👥</span>Members</button>
+    <button class="tab" onclick="tapTab('more')" id="tab-more"><span class="tab-icon" id="tab-more-icon">⚙️</span><span id="tab-more-label">Admin</span></button>
   </div>
 </div>
 <script>
@@ -8228,25 +8228,31 @@ setTimeout(()=>{ try{ if(SESSION&&SESSION.unit&&!(window.firebase&&firebase.auth
 const TABS=['home','dispatch','equipment','members','more','admin'];
 let currentTab='home';
 
-function goToNumbers() {
-  showTab('more');
-  // showTab() has a 80ms timer that defaults to 'stats' — run after that
-  setTimeout(() => {
-    const btn = [...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b => b.textContent.includes('Numbers'));
-    if(btn && typeof setMoreTab === 'function') setMoreTab('numbers', btn);
-  }, 150);
+function _goToMoreSub(sub, label){
+  // Dec 2026: go straight to the sub-page (it used to show Settings first, then jump = a flash).
+  if(currentTab==='more'){
+    const btn=[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes(label));
+    if(typeof setMoreTab==='function') setMoreTab(sub, btn);
+    return;
+  }
+  window._moreNext=sub; showTab('more');
 }
-function goToDispatchSchedule() {
-  showTab('more');
-  setTimeout(() => {
-    const btn = [...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b => b.textContent.includes('Schedule'));
-    if(btn && typeof setMoreTab === 'function') setMoreTab('schedule', btn);
-  }, 150);
-}
+function goToNumbers() { _goToMoreSub('numbers','Numbers'); }
+function goToDispatchSchedule() { _goToMoreSub('schedule','Schedule'); }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // §UI  Tab navigation, modals, toasts, swipe
 // ═══════════════════════════════════════════════════════════════════════════
+// Bottom tab bar taps (Dec 2026): tapping the tab you're ALREADY on just scrolls to the top -
+// it used to redraw the whole page, which looked like a small glitch. Code that calls showTab()
+// to refresh a page is unchanged.
+function tapTab(tab){
+  if(tab===currentTab){
+    try{ const pg=document.querySelector('.pages'); if(pg&&pg.scrollTo) pg.scrollTo({top:0,behavior:'smooth'}); window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
+    return;
+  }
+  showTab(tab);
+}
 function showTab(tab) {
   TABS.forEach(t=>{
     document.getElementById(`page-${t}`)?.classList.toggle('hidden',t!==tab);
@@ -8258,7 +8264,6 @@ function showTab(tab) {
     if(tab==='equipment') _renderIfDirty('equipment', function(){ (_origRenderInventory||renderInventory)(); });
     if(tab==='members')   _renderIfDirty('members',   function(){ (_origRenderMemberDir||renderMemberDir)(); });
     if(tab==='dispatch')  _renderIfDirty('dispatch',  function(){ (_origRenderCalls||renderCalls)(); });
-    if(tab==='home')      _renderIfDirty('home',       function(){ renderHome&&renderHome(); });
   } catch(e){}
   // Refresh global pending banner so it hides when entering Dispatch tab
   try { renderPendingRespondersBanner(null); } catch(e){}
@@ -8266,7 +8271,9 @@ function showTab(tab) {
   if(tab==='dispatch') { renderCalls(); try{updateOnDutyBanner();}catch(e){} }
   if(tab==='equipment') { if(_eqMemberView()){ try{ setEqTab('inventory', document.getElementById('eqInvTab')); }catch(e){} } else renderEquipmentDashboard(); loadInventoryFromSheet(); }
   if(tab==='members') renderMemberDir();
-  if(tab==='more') { setTimeout(()=>{ const st=[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings')); setMoreTab('settings',st); },80); }
+  // Admin page opens on Settings - or straight on the sub-page asked for (Numbers / Schedule), no flash.
+  if(tab==='more') { const _want=window._moreNext||'settings'; window._moreNext=null; const _lbl={settings:'Settings',numbers:'Numbers',schedule:'Schedule'}[_want]||'Settings';
+    setTimeout(()=>{ const st=[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes(_lbl)); setMoreTab(_want,st); },0); }
 }
 
 // ──────────────────────────────────────────────
