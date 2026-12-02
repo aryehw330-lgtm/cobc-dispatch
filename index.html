@@ -12011,14 +12011,21 @@ function _openCallDetailInner(id) {
   try { fillDetailETA(call); } catch(e){}
 }
 
-// ── Caller waiver (same JotForm link the WhatsApp dispatch message uses) ──
-// Nov 2026: the link carries the call (?callId=…) — the form's hidden "callId" field fills in,
-// and when the waiver is submitted the server (login server → jotformWaiver) marks the call
-// as signed: call.waiver = { signedAt, name, matchedBy }. Switch forms by changing WAIVER_URL.
-const WAIVER_URL='https://form.jotform.com/212776438913868';
+// ── Caller waiver (WebWaiver, Dec 2026 — replaces the old JotForm link) ──
+// WebWaiver "Auto-Fill Links": the link pre-fills the waiver for this caller - date, name, phone
+// and call # (link keys date / name / phone / call, set on the form in WebWaiver). Values for
+// fields that don't have a key yet are simply ignored. When the caller signs, WebWaiver emails
+// cobc.app; the push server reads that email and marks the call signed:
+// call.waiver = { signedAt, name, matchedBy } (WaiverEmail.gs). Switch forms by changing WAIVER_URL.
+const WAIVER_URL='https://www.webwaiver.com/sign/chaverim-of-bergen-county/liability-release-and-waiver';
 function _waiverUrl(c){
   if(!c || !c.id) return WAIVER_URL;
-  return WAIVER_URL+'?callId='+encodeURIComponent(c.id)+(c.callNum?'&callNumber='+encodeURIComponent(c.callNum):'');
+  const q=[];
+  try{ const d=new Date(); q.push('date='+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }catch(e){}
+  const nm=String(c.caller||'').trim(); if(nm && !/^\d/.test(nm)) q.push('name='+encodeURIComponent(nm));
+  const ph=String(c.phone||'').replace(/\D+/g,'').replace(/^1(?=\d{10}$)/,''); if(ph.length>=10) q.push('phone='+encodeURIComponent(ph.replace(/^(\d{3})(\d{3})(\d{4})$/,'($1) $2-$3')));
+  if(c.callNum) q.push('call='+encodeURIComponent(c.callNum));
+  return WAIVER_URL+(q.length?'?'+q.join('&'):'');
 }
 function _waiverSigned(c){ return !!(c && c.waiver && c.waiver.signedAt); }
 function _waiverBoxHTML(call){
