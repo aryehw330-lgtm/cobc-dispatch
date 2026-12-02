@@ -71,10 +71,13 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
   color:#fff;font:600 14px/1.2 inherit;font-family:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;}
 .eq-filter-select option{color:#111;background:#fff;}
 
-/* Dec 2026: Equipment status pills (All / Out / In / CNC / Missing / Damaged) all fit on one line */
-#eqFilters{display:flex!important;flex-wrap:nowrap!important;gap:5px;overflow:visible!important;}
-#eqFilters .chip{flex:1 1 auto;min-width:0;display:inline-flex;align-items:center;justify-content:center;text-align:center;
-  padding:7px 5px;font-size:clamp(10.5px,3.1vw,13px);white-space:nowrap;overflow:hidden;text-overflow:clip;}
+/* Dec 2026: Equipment status pills. Staff (6 pills): All / Out / In stay narrow and CNC / Missing /
+   Damaged share the rest, so all fit on one line. Responders (3 pills, .eq-mv): original sizes. */
+#eqFilters:not(.eq-mv){display:flex!important;flex-wrap:nowrap!important;gap:5px;overflow:visible!important;}
+#eqFilters:not(.eq-mv) .chip{display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;
+  min-width:0;padding:7px 4px;font-size:clamp(10.5px,3.1vw,13px);}
+#eqFilters:not(.eq-mv) .chip:not(.eq-staff-chip){flex:0 0 auto;padding:7px 9px;}
+#eqFilters:not(.eq-mv) .chip.eq-staff-chip{flex:1 1 auto;}
 </style>
 <script>
   // Set has-session BEFORE the body parses so the login screen never flashes for
@@ -7362,7 +7365,7 @@ function _applyRoleUI(role) {
     setTimeout(_eqTabsTidy, 0); setTimeout(_eqTabsTidy, 1500);
     { const sg=document.getElementById('eqStatGrid'); if(sg) sg.style.display = mv ? 'none' : 'grid'; }   // keep the 4 boxes in one row
     // Members get All / Out / In pills (no CNC / Missing / Damaged)
-    { const ef=document.getElementById('eqFilters'); if(ef) ef.style.display = '';
+    { const ef=document.getElementById('eqFilters'); if(ef){ ef.style.display = ''; ef.classList.toggle('eq-mv', !!mv); }
       document.querySelectorAll('#eqFilters .eq-staff-chip').forEach(c=>{ c.style.display = mv ? 'none' : ''; });
       if(mv && !['all','in','out'].includes(eqFilter)){ eqFilter='all'; document.querySelectorAll('#eqFilters .chip').forEach((c,i)=>c.classList.toggle('active',i===0)); } }
     const it=document.getElementById('eqInvTab'); if(it) it.textContent = 'Inventory'; }
