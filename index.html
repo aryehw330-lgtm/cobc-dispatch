@@ -11803,14 +11803,12 @@ function _openCallDetailInner(id) {
   let html=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:4px;">
     <span class="call-num" style="flex-shrink:0;${(isDispatchRole())?'cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;':''}" ${(isDispatchRole())?`onclick="openCallEdit('${call.id}')" title="Tap to edit call #"`:''}>${call.callNum?('#'+call.callNum):(call.status==='draft'?'<span style="font-size:13px;font-weight:700;opacity:.85;">Number assigned when made real</span>':('#'+call.id.slice(-5)))}</span>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-      <span class="cd-town" style="font-size:12px;font-weight:700;color:var(--text2);white-space:nowrap;">${_hdrTime}</span>
       ${call.priority==='urgent'?'<span class="badge badge-red">URGENT</span>':''}
       <span class="badge ${call.status==='open'?'badge-amber':call.status==='active'?'badge-green':call.status==='draft'?'badge-purple':call.status==='cancelled'?'badge-red':'badge-gray'}">${call.status.toUpperCase()}</span>
     </div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
     <div class="modal-title detail-title-fit" style="margin:0;flex:1;min-width:0;white-space:nowrap;overflow:hidden;">${typeLabel}</div>
-    ${(call.createdBy && call.status!=='draft')?`<span class="cd-town" style="font-size:12px;font-weight:800;white-space:nowrap;flex-shrink:0;">Dispatched by ${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span>`:''}
   </div>`;
 
   // Caller name + phone (owner, Dec 2026): dispatchers/admins always; members only once they're
@@ -11819,6 +11817,8 @@ function _openCallDetailInner(id) {
   // Details block
   html+=`<div class="detail-section">
     <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Address</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
+    <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
+    ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span></div>`:''}
     ${(call.caller && _seeCaller)?`<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}</span></div>`:''}
     ${call.carMake?`<div class="detail-row"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}</span></div>`:''}
     ${call.safeLocation==='no'?`<div class="detail-row"><span class="detail-key">Safety</span><span class="detail-val" style="color:#dc2626;font-weight:800;">⚠️ Vehicle NOT in a safe location</span></div>`:''}
