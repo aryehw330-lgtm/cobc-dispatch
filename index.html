@@ -49,7 +49,14 @@ html.booting #login-screen{transition:none!important;}
 html.booting #loginShader{transition:opacity .6s ease!important;}
 /* Returning user (saved session): never paint the login screen at all — go straight
    to the app. Class is set synchronously below, before <body> parses. */
-html.has-session #login-screen{display:none!important;}</style>
+html.has-session #login-screen{display:none!important;}
+/* Dec 2026: iPhone date boxes ran past the screen edge (Call History). Let them shrink to fit,
+   and let the quick-pick chips wrap instead of being cut off. */
+.input-group{min-width:0;}
+input.input[type="date"]{min-width:0;width:100%;max-width:100%;box-sizing:border-box;-webkit-appearance:none;appearance:none;display:block;}
+input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
+#historyModal .filter-chips, #more-history .filter-chips{flex-wrap:wrap;overflow-x:visible;}
+</style>
 <script>
   // Set has-session BEFORE the body parses so the login screen never flashes for
   // returning users (the CSS above hides it immediately).
