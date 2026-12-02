@@ -60,6 +60,17 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
 /* Dec 2026: call-card buttons ("Request Backup") spilled past their box with larger text.
    Let a long label wrap onto two lines inside the button instead. */
 .call-card-footer .call-action{white-space:normal;line-height:1.15;text-align:center;overflow:hidden;word-break:normal;overflow-wrap:break-word;}
+
+/* Dec 2026: Dispatch tabs (Active / History / Draft / Schedule) - words centered in the pills */
+#dispatchFilters{align-items:stretch;}
+#dispatchFilters .chip,#dispatchFilters #schedFromDispatchBtn{display:inline-flex;align-items:center;justify-content:center;line-height:1.1;}
+/* Dec 2026: Equipment category + location are drop-downs side by side (no sideways scrolling) */
+#eqCatChips,#eqLocChips{display:inline-block!important;width:calc(50% - 4px);overflow:visible!important;vertical-align:top;margin-bottom:10px;}
+#eqCatChips{margin-right:8px;}
+.eq-filter-select{width:100%;min-width:0;padding:10px 30px 10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
+  background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23e6c463' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;
+  color:#fff;font:600 14px/1.2 inherit;font-family:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;}
+.eq-filter-select option{color:#111;background:#fff;}
 </style>
 <script>
   // Set has-session BEFORE the body parses so the login screen never flashes for
@@ -14816,7 +14827,7 @@ function renderInfoTab(){
   el.innerHTML=`
     <div class="section-label">💳 Donate</div>
     <div class="card" style="margin-bottom:12px;text-align:center;">
-      <div style="font-size:13px;color:var(--text2);margin-bottom:10px;">Support Chaverim of Bergen County — scan or tap.</div>
+      <div style="font-size:13px;color:rgba(255,255,255,.85);font-weight:600;margin-bottom:10px;">Support Chaverim of Bergen County — scan or tap.</div>
       <img src="donate-qr.png" alt="Donate QR code" style="width:180px;height:180px;border-radius:12px;background:#fff;padding:8px;">
       <div style="display:flex;gap:8px;margin-top:12px;">
         <a class="btn-sm" href="${DONATE_URL}" target="_blank" rel="noopener" style="flex:1;background:#16a34a;color:#fff;border:none;font-weight:800;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:11px;">💳 Open donate page</a>
@@ -19810,7 +19821,9 @@ function renderEqCatChips() {
   if(present['Other']) cats.push('Other');
   const el=document.getElementById('eqCatChips');
   if(!el) return;
-  el.innerHTML=cats.map(c=>`<div class="chip${eqCurCat===c?' active':''}" onclick="setEqCat('${c}',this)">${c==='all'?'All Categories':c}</div>`).join('');
+  // Drop-down instead of a sideways-scrolling row of chips (owner, Dec 2026)
+  el.innerHTML=`<select class="eq-filter-select" aria-label="Category" onchange="setEqCat(this.value)">`
+    +cats.map(c=>`<option value="${String(c).replace(/"/g,'&quot;')}"${eqCurCat===c?' selected':''}>${c==='all'?'All Categories':c}${c!=='all'&&present[c]?' ('+present[c]+')':''}</option>`).join('')+`</select>`;
 }
 function renderEqLocChips() {
   const present={};
@@ -19818,11 +19831,8 @@ function renderEqLocChips() {
   const locs=['all', ...Object.keys(present).sort()];
   const el=document.getElementById('eqLocChips');
   if(!el) return;
-  el.innerHTML=locs.map(l=>{
-    const label=l==='all'?'📍 All Locations':l;
-    const count=l==='all'?'':` <span style="opacity:.6;font-size:10px;">(${present[l]})</span>`;
-    return `<div class="chip${eqCurLoc===l?' active':''}" onclick="setEqLoc('${l.replace(/'/g,"\\'")}',this)">${label}${count}</div>`;
-  }).join('');
+  el.innerHTML=`<select class="eq-filter-select" aria-label="Location" onchange="setEqLoc(this.value)">`
+    +locs.map(l=>`<option value="${String(l).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${eqCurLoc===l?' selected':''}>${l==='all'?'📍 All Locations':String(l).replace(/</g,'&lt;')+' ('+present[l]+')'}</option>`).join('')+`</select>`;
 }
 function setEqLoc(loc,el) {
   eqCurLoc=loc;
