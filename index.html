@@ -1602,7 +1602,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="search-bar"><span class="search-icon">🔍</span><input type="text" id="memberSearch" placeholder="Search by name or unit #…" oninput="renderMemberDir()"/></div>
       <div class="filter-chips" id="memberFilters">
         <div class="chip active" onclick="setMemberFilter('all',this)">All</div>
-        <div class="chip" onclick="setMemberFilter('member',this)">Members</div>
+        <div class="chip" onclick="setMemberFilter('member',this)">Responders</div>
         <div class="chip" onclick="setMemberFilter('observer',this)">Observers</div>
         <div class="chip" onclick="setMemberFilter('dispatch',this)">Dispatch</div>
         <div class="chip" id="addMemberChip" onclick="showModal('addMemberModal')" style="display:none;background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;">+ Add Member</div>
@@ -7237,7 +7237,7 @@ function _tryRestoreSession() {
         if(_lsNow){ _lsNow.style.display='none'; _lsNow.style.pointerEvents='none'; _lsNow.style.visibility='hidden'; _lsNow.style.zIndex='-1'; _lsNow.classList.add('hidden'); }
       }
       const _appNow=document.getElementById('app'); if(_appNow){ _appNow.classList.remove('hidden'); _appNow.style.display=''; }
-      const rd = {admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Member',observer:'Observer'};
+      const rd = {admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Responder',observer:'Observer'};
       const roleLabel = document.getElementById('roleLabel'); if (roleLabel) roleLabel.textContent = rd[s.role]||s.role;
       const topSub = document.getElementById('topbarSub'); if (topSub) topSub.textContent = (s.unit?s.unit+' · ':'')+s.name;
       _applyRoleUI(s.role);
@@ -7338,6 +7338,7 @@ function _applyRoleUI(role) {
   // Equip tab for members: Inventory only, no counts/filters (Nov 2026)
   { const mv=_eqMemberView();
     document.querySelectorAll('#eqSubTabs .eq-staff-sub').forEach(b=>{ b.style.display = mv ? 'none' : ''; });
+    setTimeout(_eqTabsTidy, 0); setTimeout(_eqTabsTidy, 1500);
     { const sg=document.getElementById('eqStatGrid'); if(sg) sg.style.display = mv ? 'none' : 'grid'; }   // keep the 4 boxes in one row
     // Members get All / Out / In pills (no CNC / Missing / Damaged)
     { const ef=document.getElementById('eqFilters'); if(ef) ef.style.display = '';
@@ -7871,7 +7872,7 @@ function doLogin(){
 // ═══════════════════════════════════════════════════════════════════════════
 // §LOGIN  finishLogin, _applyRoleUI, PIN auth
 // ═══════════════════════════════════════════════════════════════════════════
-function finishLogin(member){const _rawRole=(member.roleStr||member.role||'member').toString().toLowerCase();const role=_rawRole.includes('admin')?'admin':_rawRole.includes('dispatch')?'dispatch':_rawRole.includes('equipment')?'equipment':_rawRole.includes('observer')?'observer':'member';SESSION={roleStr:_rawRole,unit:member.unit,name:(member.firstName||'')+' '+(member.lastName||''),role:role,firstName:member.firstName||'',lastName:member.lastName||'',phone:member.phone||'',carAccess:member.carAccess===true||member.carAccess==='TRUE'||role==='admin'};try{sessionStorage.removeItem('cobcet_ok');}catch(e){}const _loginScr=document.getElementById('login-screen');_loginScr.style.display='none';_loginScr.style.pointerEvents='none';_loginScr.style.visibility='hidden';_loginScr.style.zIndex='-1';_loginScr.style.transform='translateX(-110vw)';_loginScr.style.position='static';_loginScr.style.height='0';_loginScr.style.overflow='hidden';_loginScr.classList.add('hidden');const _appEl=document.getElementById('app');_appEl.classList.remove('hidden');_appEl.style.display='';const roleLabel=document.getElementById('roleLabel');if(roleLabel){const rd={admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Member',observer:'Observer'};roleLabel.textContent=rd[role]||role;}const topSub=document.getElementById('topbarSub');if(topSub)topSub.textContent=(SESSION.unit?SESSION.unit+' · ':'')+SESSION.name;const chkTab=document.getElementById('eqChecklistTab');const eqAdmTab=document.getElementById('eqAdminTab');const priv=['admin','dispatch','equipment'].includes(role);if(chkTab)chkTab.style.display=priv?'':'none';if(eqAdmTab)eqAdmTab.style.display=(role==='admin'||role==='equipment')?'':'none';
+function finishLogin(member){const _rawRole=(member.roleStr||member.role||'member').toString().toLowerCase();const role=_rawRole.includes('admin')?'admin':_rawRole.includes('dispatch')?'dispatch':_rawRole.includes('equipment')?'equipment':_rawRole.includes('observer')?'observer':'member';SESSION={roleStr:_rawRole,unit:member.unit,name:(member.firstName||'')+' '+(member.lastName||''),role:role,firstName:member.firstName||'',lastName:member.lastName||'',phone:member.phone||'',carAccess:member.carAccess===true||member.carAccess==='TRUE'||role==='admin'};try{sessionStorage.removeItem('cobcet_ok');}catch(e){}const _loginScr=document.getElementById('login-screen');_loginScr.style.display='none';_loginScr.style.pointerEvents='none';_loginScr.style.visibility='hidden';_loginScr.style.zIndex='-1';_loginScr.style.transform='translateX(-110vw)';_loginScr.style.position='static';_loginScr.style.height='0';_loginScr.style.overflow='hidden';_loginScr.classList.add('hidden');const _appEl=document.getElementById('app');_appEl.classList.remove('hidden');_appEl.style.display='';const roleLabel=document.getElementById('roleLabel');if(roleLabel){const rd={admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Responder',observer:'Observer'};roleLabel.textContent=rd[role]||role;}const topSub=document.getElementById('topbarSub');if(topSub)topSub.textContent=(SESSION.unit?SESSION.unit+' · ':'')+SESSION.name;const chkTab=document.getElementById('eqChecklistTab');const eqAdmTab=document.getElementById('eqAdminTab');const priv=['admin','dispatch','equipment'].includes(role);if(chkTab)chkTab.style.display=priv?'':'none';if(eqAdmTab)eqAdmTab.style.display=(role==='admin'||role==='equipment')?'':'none';
 // Show Management Panel button for admins
 const mgmtBtn=document.getElementById('adminMgmtBtnWrap');if(mgmtBtn)mgmtBtn.style.display=(role==='admin')?'block':'none';
 // Hide draft filter chip for non-dispatch
@@ -7979,7 +7980,7 @@ function renderAdminMembers(){
         <div style="font-size:11px;color:var(--text3);">${formatPhone(m.phone)||'No phone'}</div>
       </div>
       <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
-        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f1f5f9;color:${roleColor};">${(m.role||'member').toUpperCase()}</span>
+        <span style="font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f1f5f9;color:${roleColor};">${_roleWord(m.role||'member').toUpperCase()}</span>
         <div style="display:flex;gap:4px;">
           <button onclick="openEditMemberRole('${m.unit}')" style="background:var(--border2);color:var(--text2);border:none;border-radius:6px;padding:5px 8px;font-size:11px;font-weight:700;cursor:pointer;">✏️</button>
         </div>
@@ -8040,7 +8041,7 @@ function initApp() {
   // Initialize new call modal
   document.getElementById('carInfoSection').style.display='none'; // hidden until a car-related call type is chosen
 
-  document.getElementById('roleLabel').textContent = ({admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Member',observer:'Observer'}[(SESSION.role||'member')]||(SESSION.role||'Member')).toUpperCase();
+  document.getElementById('roleLabel').textContent = ({admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Responder',observer:'Observer'}[(SESSION.role||'member')]||(SESSION.role||'Member')).toUpperCase();
   document.getElementById('topbarSub').textContent = (SESSION.unit?SESSION.unit+' · ':'')+SESSION.name;
 
   const isDispatch = ['admin','dispatch'].includes(SESSION.role);
@@ -11873,7 +11874,7 @@ function _openCallDetailInner(id) {
       html+=`<div class="responder-row">
         <div style="flex:1;min-width:0;">
           <div style="font-size:14px;font-weight:700;">${_unitTag(unitKey)} — ${r.name}${r.isObserver?' <span class="obs-badge">OBS</span>':''}${r.withdrawRequested?' <span style="font-size:10px;font-weight:800;color:var(--amber);background:rgba(217,119,6,.14);border-radius:5px;padding:1px 6px;">WANTS OFF</span>':''}</div>
-          <div style="font-size:11px;color:var(--text3);">${_isInterstateUnit(unitKey)?'Call handed to Chaverim Interstate':`Self-reported: ${r.eta} min${(r.vehicles&&r.vehicles.length)?` · 🚚 ${r.vehicles.join(', ')}`:''}${r.notes?` · ${r.notes}`:''}`}</div>
+          <div style="font-size:11px;color:var(--text3);">${_isInterstateUnit(unitKey)?'Call handed to Chaverim Interstate':`ETA: ${r.eta} min${(r.vehicles&&r.vehicles.length)?` · 🚚 ${r.vehicles.join(', ')}`:''}${r.notes?` · ${r.notes}`:''}`}</div>
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
           ${_onDispatchTab&&liveEta!=null?`<span style="font-size:13px;font-weight:800;padding:6px 10px;border-radius:10px;background:${liveEta<=3?'#dcfce7':liveEta<=7?'#fef3c7':'#f1f5f9'};color:${etaColor};white-space:nowrap;">🚗 ${liveEta}m</span>`:''}
@@ -14480,7 +14481,7 @@ function renderMemberDir() {
       <div class="list-icon ${m.role==='observer'?'list-icon-teal':m.role==='dispatch'?'list-icon-blue':'list-icon-gray'}" style="font-size:13px;font-weight:800;color:var(--navy2);width:auto;min-width:52px;padding:0 10px;white-space:nowrap;border-radius:10px;">${m.unit||'?'}</div>
       <div class="list-body">
         <div class="list-title">${(m.first||m.firstName||m.name||'Unknown')} ${m.last||m.lastName||''}${m.role==='observer'?'<span class="obs-badge">OBS</span>':''}</div>
-        <div class="list-sub">${formatPhone(m.phone)||'No phone'} · <span style="color:var(--blue);font-size:10px;font-weight:700;">${(m.role||'member').split(',')[0].trim().toUpperCase()}</span></div>
+        <div class="list-sub">${formatPhone(m.phone)||'No phone'} · <span style="color:var(--blue);font-size:10px;font-weight:700;">${_roleWord((m.role||'member').split(',')[0].trim()).toUpperCase()}</span></div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
         ${m.phone?`<button class="responder-call-btn" onclick="event.stopPropagation();window.location='tel:${m.phone}'">📞</button>`:''}
@@ -18887,7 +18888,7 @@ function renderMyStats(bcArg, opts) {
       </div>
       <div>
         <div style="font-size:17px;font-weight:700;letter-spacing:-.3px;">${dispName}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:1px;">${({admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Member',observer:'Observer'}[dispRole]||dispRole).toUpperCase()}</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:1px;">${({admin:'Admin',dispatch:'Dispatch',equipment:'Equipment',member:'Responder',observer:'Observer'}[dispRole]||dispRole).toUpperCase()}</div>
         ${rank&&rank>0?`<div style="font-size:12px;font-weight:700;color:${rank<=3?'#f59e0b':rank<=10?'var(--blue)':'var(--text3)'};margin-top:2px;">${rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'🏅'} All-Time Rank #${rank}</div>`:''}
       </div>
     </div>
@@ -19650,9 +19651,10 @@ function _applyEqTextSize(){
   // Apply to the whole app, not just the equipment page
   var app=document.getElementById('app');
   if(app){ app.classList.remove('eq-ts-lg','eq-ts-xl'); if(lvl===1)app.classList.add('eq-ts-lg'); else if(lvl===2)app.classList.add('eq-ts-xl'); }
-  // Also keep the equipment page class in sync (legacy)
+  // Dec 2026: the Equipment page used to get the size AGAIN on top of the whole app (A+ = 1.14 x 1.14),
+  // so it looked oversized next to every other page. The app-wide size alone is enough.
   var pg=document.getElementById('page-equipment');
-  if(pg){ pg.classList.remove('eq-ts-lg','eq-ts-xl'); if(lvl===1)pg.classList.add('eq-ts-lg'); else if(lvl===2)pg.classList.add('eq-ts-xl'); }
+  if(pg){ pg.classList.remove('eq-ts-lg','eq-ts-xl'); }
   // Highlight the active button in the Admin > Text Size setting
   document.querySelectorAll('#eqTextSizeSetting .eq-ts-opt').forEach(function(b){
     var on = parseInt(b.getAttribute('data-lvl'),10)===lvl;
@@ -19689,6 +19691,7 @@ function setEqTab(tab,el) {
   });
   document.querySelectorAll('#eqSubTabs .sub-tab').forEach(x=>x.classList.remove('active'));
   if(el) el.classList.add('active');
+  try{ _eqTabsTidy(); }catch(e){}
   if(tab!=='car') stopCarExpireTimer();
   // Defer the per-tab render one frame so the panel switches INSTANTLY on tap
   // (prevents the "stuck" feeling on phones while a background sheet-sync is in flight).
@@ -21728,6 +21731,15 @@ function _admAcc(bodyId, caretId, onOpen){
   b.style.display=open?'none':'block'; if(a) a.textContent=open?'▸':'▾';
   if(!open && typeof onOpen==='function'){ try{ onOpen(); }catch(e){} }
 }
+// Equipment tab bar (owner, Dec 2026): hide it when only ONE tab is showing (e.g. members and
+// non-staff dispatchers only have Inventory) - a single tab button does nothing.
+function _eqTabsTidy(){
+  const bar=document.getElementById('eqSubTabs'); if(!bar) return;
+  const shown=[...bar.querySelectorAll('.sub-tab')].filter(b=>b.style.display!=='none' && getComputedStyle(b).display!=='none').length;
+  bar.style.setProperty('display', shown<=1 ? 'none' : '', shown<=1 ? 'important' : '');
+}
+// Shown name for a role (owner, Dec 2026): "member" is displayed as "Responder". Data is unchanged.
+function _roleWord(r){ const t=String(r||'').trim(); return /^member$/i.test(t) ? 'Responder' : t; }
 function _toggleEqAcc(btn){
   var acc=btn.closest('.eq-acc'); if(!acc) return;
   var body=acc.querySelector('.eq-acc-body');
