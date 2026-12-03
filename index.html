@@ -9237,6 +9237,77 @@ function _respMeta(r){
   if(r.time) parts.push(new Date(r.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));
   return parts.join(' · ');
 }
+// ── On Scene (owner, Dec 2026) ─────────────────────────────────────────────────────────────
+// A responder who arrives ("84" on the radio) is marked on scene: responder entry gets onSceneAt.
+// The member taps 📍 On Scene, or dispatch/admin does it for them (a pop-up when several are
+// on the call). NO notification - it only shows in the app: the card label reads EN ROUTE /
+// ON SCENE instead of ACTIVE, and each BC badge is amber (en route) or green (on scene).
+function _isOnScene(r){ return !!(r && r.onSceneAt); }
+function _sceneStatusLabel(call){
+  if(!call || call.status!=='active') return String((call&&call.status)||'').toUpperCase();
+  return (call.responders||[]).some(_isOnScene) ? 'ON SCENE' : 'EN ROUTE';
+}
+function _sceneTime(t){ return new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function _setOnScene(callId, units, on){
+  const set=new Set((units||[]).map(_normU)); if(!set.size) return;
+  const at=Date.now();
+  const call=(STATE.calls||[]).find(c=>c.id===callId);
+  if(call) (call.responders||[]).forEach(r=>{ if(set.has(_normU(r.unit))){ if(on){ if(!r.onSceneAt) r.onSceneAt=at; } else delete r.onSceneAt; } });
+  try{ save(); renderCalls(); renderHome(); }catch(e){}
+  try{ const dm=document.getElementById('callDetailModal'); if(dm && !dm.classList.contains('hidden') && window._openDetailId===callId) openCallDetail(callId); }catch(e){}
+  const ref=firebase.firestore().collection('calls').doc(String(callId));
+  const attempt=n=>firebase.firestore().runTransaction(async tx=>{
+    const snap=await tx.get(ref); if(!snap.exists) return;
+    const list=(snap.data()||{}).responders||[]; let changed=false;
+    const out=list.map(r=>{ if(!r || !set.has(_normU(r.unit))) return r; changed=true;
+      const nr={...r}; if(on){ if(!nr.onSceneAt) nr.onSceneAt=at; } else delete nr.onSceneAt; return nr; });
+    if(changed) tx.update(ref,{ responders:out, updatedAt:Date.now() });
+  }).catch(e=>{ if(n<3) return new Promise(r=>setTimeout(r,1500*(n+1)+Math.random()*1000)).then(()=>attempt(n+1)); console.warn('on scene',e); showToast('⚠️ Not saved - check signal and try again'); });
+  try{ if(call) logCallEvent(call,'on_scene',{units:[...set],by:SESSION.unit,on:!!on}); }catch(e){}
+  return attempt(0);
+}
+function markMeOnScene(callId){ _setOnScene(callId,[SESSION.unit],true); showToast('📍 You’re marked on scene'); }
+function undoMyOnScene(callId){ _setOnScene(callId,[SESSION.unit],false); showToast('Back to en route'); }
+// Dispatch/admin: one responder → mark them; several → pop-up to confirm who's on scene.
+function openOnSceneSheet(callId){
+  const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
+  const resp=call.responders||[];
+  if(!resp.length){ showToast('No responders on this call yet'); return; }
+  const waiting=resp.filter(r=>!_isOnScene(r));
+  if(resp.length===1){
+    const r=resp[0];
+    if(_isOnScene(r)){ _setOnScene(callId,[r.unit],false); showToast('BC-'+_normU(r.unit)+' back to en route'); }
+    else { _setOnScene(callId,[r.unit],true); showToast('📍 BC-'+_normU(r.unit)+' on scene'); }
+    return;
+  }
+  const old=document.getElementById('onSceneSheet'); if(old) old.remove();
+  const esc=v=>String(v||'').replace(/[<>&"']/g,'');
+  const o=document.createElement('div'); o.id='onSceneSheet';
+  o.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10050;display:flex;align-items:flex-end;justify-content:center;';
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  o.innerHTML='<div style="background:#1c1c1e;border:1px solid rgba(255,255,255,.15);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:520px;color:#fff;">'
+    +'<div style="font-size:17px;font-weight:800;margin-bottom:4px;">📍 Who’s on scene?</div>'
+    +'<div style="font-size:12.5px;color:rgba(255,255,255,.6);margin-bottom:12px;">Call #'+esc(call.callNum)+' · check everyone who arrived (84). No alert is sent.</div>'
+    +resp.map(r=>{ const u=_normU(r.unit), on=_isOnScene(r);
+      return '<label style="display:flex;align-items:center;gap:12px;padding:12px 10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin-bottom:8px;cursor:pointer;">'
+        +'<input type="checkbox" data-u="'+esc(u)+'" '+(on?'checked':(waiting.length?'checked':''))+' style="width:22px;height:22px;accent-color:#16a34a;">'
+        +'<span style="flex:1;font-size:15px;font-weight:700;">BC-'+esc(u)+' '+esc(r.name)+'</span>'
+        +'<span style="font-size:12px;font-weight:700;color:'+(on?'#86efac':'#fcd34d')+';">'+(on?'on scene '+_sceneTime(r.onSceneAt):'en route')+'</span></label>'; }).join('')
+    +'<div style="display:flex;gap:10px;margin-top:6px;">'
+    +'<button id="__os_cancel" style="flex:1;padding:13px;background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;">Cancel</button>'
+    +'<button id="__os_ok" style="flex:2;padding:13px;background:#16a34a;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;">Save</button></div></div>';
+  document.body.appendChild(o);
+  o.querySelector('#__os_cancel').onclick=()=>o.remove();
+  o.querySelector('#__os_ok').onclick=()=>{
+    const boxes=[...o.querySelectorAll('input[data-u]')];
+    const nowOn=boxes.filter(b=>b.checked).map(b=>b.dataset.u), nowOff=boxes.filter(b=>!b.checked).map(b=>b.dataset.u);
+    const wasOn=new Set(resp.filter(_isOnScene).map(r=>_normU(r.unit)));
+    const add=nowOn.filter(u=>!wasOn.has(u)), remove=nowOff.filter(u=>wasOn.has(u));
+    if(add.length) _setOnScene(callId,add,true);
+    if(remove.length) _setOnScene(callId,remove,false);
+    o.remove();
+    if(add.length||remove.length) showToast('📍 On scene updated'); };
+}
 function _respNumBadges(call){
   const list=(call.responders||[]);
   if(!list.length) return '';
@@ -9245,9 +9316,12 @@ function _respNumBadges(call){
     const t=r.approvedAt||r.time;
     const meta=[];
     if(r.eta!=null && r.eta!=='') meta.push(r.eta+'m');
-    if(t) meta.push(new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/,'').replace('AM','a').replace('PM','p'));
+    const _onS=_isOnScene(r);
+    if(_onS) meta.length=0;
+    if(_onS) meta.push('📍 '+_sceneTime(r.onSceneAt).replace(/\s/,'').replace('AM','a').replace('PM','p'));
+    else if(t) meta.push(new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/,'').replace('AM','a').replace('PM','p'));
     const metaLine=meta.length?`<span style="font-size:9.5px;font-weight:600;opacity:.85;line-height:1.1;white-space:nowrap;">${meta.join(' · ')}</span>`:'';
-    const memberPill=`<span onclick="event.stopPropagation();openResponderContact('${call.id}','${unitNum}')" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;background:var(--green);color:#fff;padding:3px 8px;border-radius:7px;line-height:1.15;white-space:nowrap;cursor:pointer;flex:0 0 auto;"><span style="font-size:13px;font-weight:800;">BC-${unitNum}</span>${metaLine}</span>`;
+    const memberPill=`<span onclick="event.stopPropagation();openResponderContact('${call.id}','${unitNum}')" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;background:${_onS?'var(--green)':'#d97706'};color:#fff;padding:3px 8px;border-radius:7px;line-height:1.15;white-space:nowrap;cursor:pointer;flex:0 0 auto;"><span style="font-size:13px;font-weight:800;">BC-${unitNum}</span>${metaLine}</span>`;
     // Vehicle badge(s) on the same row, right next to the person taking it out
     const vehBadges=(r.vehicles||[]).map(vn=>{
       const isCar=/car|cobc\s*0?4/i.test(vn);
@@ -9439,6 +9513,10 @@ function _callCardHTMLInner(call, mini=false) {
           ? `<div style="flex:1 1 calc(50% - 3px);text-align:center;padding:7px 10px;font-size:12px;font-weight:700;color:#7c3aed;background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);border-radius:8px;">${_cr._unsynced?'🔄 Confirming…':'⏳ '+_cr.outcome+' sent — awaiting dispatch'}</div>`
           : `<button class="call-action" style="background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ Mark CC or CNC</button>`)
       : '';
+    // On Scene button on the member's own card (Dec 2026)
+    const _meResp=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit));
+    const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp && !_isOnScene(_meResp))
+      ? `<button class="call-action" style="background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:800;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>` : '';
     // Dispatch approval banner — shown to dispatch/admin when a member has requested completion
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
@@ -9462,13 +9540,13 @@ function _callCardHTMLInner(call, mini=false) {
             ${call.notes?`<div style="font-size:14px;font-weight:600;color:#fff;margin-top:6px;padding:9px 12px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:9px;line-height:1.45;text-shadow:0 1px 2px rgba(0,0,0,.35);">${call.notes}</div>`:''}
           </div>
         </div>
-        ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${call.status.toUpperCase()}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
+        ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
       </div>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 4px;">${_respNumBadges(call)?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}${etaWrap}</div>
       ${(typeof cmRosterBadgesHTML==='function')?cmRosterBadgesHTML(call):''}
       ${cornerMeta}
       ${_isLinkedMissing?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;"><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button></div>`
-      :(miniRespond||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniComplete}${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}</div>`:''}
+      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}</div>`:''}
     </div>`;
   }
 
@@ -9510,7 +9588,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
-      ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${call.status.toUpperCase()}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
+      ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 4px;">${_respNumBadges(call)?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}${etaWrap}</div>
     ${cornerMeta}
@@ -9526,6 +9604,7 @@ function _callCardHTMLInner(call, mini=false) {
       <div style="display:flex;gap:5px;">
         <button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>
         ${call.address && !isDispatch && iAmApproved?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#fef3c7;color:var(--amber);" onclick="event.stopPropagation();openLiveDirections('${call.id}')">🗺️ Navigate</button>`:''}
+        ${(isDispatch && call.status==='active' && (call.responders||[]).length)?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#dcfce7;color:#15803d;" onclick="event.stopPropagation();openOnSceneSheet('${call.id}')">📍 On Scene</button>`:''}
         ${call.phone && (isDispatch || iAmApproved)?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();callCaller('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}
       </div>
     </div>
@@ -11818,7 +11897,7 @@ function _openCallDetailInner(id) {
     <span class="call-num" style="flex-shrink:0;${(isDispatchRole())?'cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;':''}" ${(isDispatchRole())?`onclick="openCallEdit('${call.id}')" title="Tap to edit call #"`:''}>${call.callNum?('#'+call.callNum):(call.status==='draft'?'<span style="font-size:13px;font-weight:700;opacity:.85;">Number assigned when made real</span>':('#'+call.id.slice(-5)))}</span>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
       ${call.priority==='urgent'?'<span class="badge badge-red">URGENT</span>':''}
-      <span class="badge ${call.status==='open'?'badge-amber':call.status==='active'?'badge-green':call.status==='draft'?'badge-purple':call.status==='cancelled'?'badge-red':'badge-gray'}">${call.status.toUpperCase()}</span>
+      <span class="badge ${call.status==='open'?'badge-amber':call.status==='active'?'badge-green':call.status==='draft'?'badge-purple':call.status==='cancelled'?'badge-red':'badge-gray'}">${_sceneStatusLabel(call)}</span>
     </div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
@@ -11978,6 +12057,13 @@ function _openCallDetailInner(id) {
   if(call.phone && _seeCaller) html+=`<button class="btn-sm btn-ghost" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')">📞 Call caller</button>`;
   // Share my location — for approved responders who are on their way
   const _iAmApprovedDetail = (call.responders||[]).some(r=>String(r.unit)===String(SESSION.unit));
+  // On Scene (Dec 2026): member marks themself; dispatch/admin marks responders (pop-up for several)
+  if(call.status==='active'){
+    const _meR=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit));
+    if(_meR && !_isOnScene(_meR)) html+=`<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="markMeOnScene('${id}')">📍 On Scene</button>`;
+    else if(_meR && _isOnScene(_meR)) html+=`<button class="btn-sm btn-ghost" onclick="undoMyOnScene('${id}')">✅ On scene ${_sceneTime(_meR.onSceneAt)} · undo</button>`;
+    if(_isRealDispatchRole() && (call.responders||[]).length) html+=`<button class="btn-sm" style="background:rgba(22,163,74,.15);color:#16a34a;border:1px solid rgba(22,163,74,.45);font-weight:800;" onclick="openOnSceneSheet('${id}')">📍 Mark on scene</button>`;
+  }
   if(_iAmApprovedDetail && call.status!=='done') html+=`<button class="btn-sm" style="background:#25d366;color:#fff;border:none;" onclick="shareMyLocationOnCall('${id}')">📍 Send Live Location</button>`;
 
   if(isDispatch && !_mpDraft) {
