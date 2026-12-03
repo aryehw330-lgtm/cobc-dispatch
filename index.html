@@ -3600,15 +3600,15 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031130';
-const APP_BUILD = 'Build 2026-12-03 11:30';
+const APP_BUILD_ID = '202612031133';
+const APP_BUILD = 'Build 2026-12-03 11:33';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
     'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
     'New call / edit call: tap Make, Model, Year or Color and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself. Color not listed? Type it (e.g. Teal).',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
-    'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
+    'Update bar: when a newer version of the app is out (checked every 2 minutes and when you use the app), a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
     'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
     '"Active" is now called "Responding" everywhere.',
@@ -24051,7 +24051,9 @@ function fmtMemberBadgeD(memberStr) {
   window._checkUpdateBar=()=>check(false);
   window._checkUpdateSettings=()=>{ settingsRow(); check(true); };
   setTimeout(()=>check(true),4000);
-  setInterval(()=>check(false),5*60000);
+  setInterval(()=>check(false),2*60000);
+  // Any tap also checks (at most once a minute) — iPhone slows timers in an idle app.
+  document.addEventListener('pointerdown',()=>check(false),{passive:true,capture:true});
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(false); });
   try{ const j=localStorage.getItem('cobc_just_updated'); if(j){ localStorage.removeItem('cobc_just_updated');
     if(String(j)<=String(APP_BUILD_ID)) setTimeout(()=>{ try{ showToast('✅ Updated to the latest version'); }catch(e){} },2500); } }catch(e){}
