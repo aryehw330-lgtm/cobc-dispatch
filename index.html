@@ -16728,8 +16728,9 @@ function renderTelzioRecentList(calls){
     calls = window._telzioMergedRecent;
     if(calls&&calls.length){ try{ localStorage.setItem('cobc_telzio_recent', JSON.stringify(calls)); }catch(e){} }
   }catch(e){ console.warn('telzio recent merge:', e); }
-  if(!calls || !calls.length){ panel.style.display='none'; return; }
-  panel.style.display='block';
+  // Dec 2026 (owner): no Recent Calls box on the Dispatch page any more. The list is still kept
+  // for the "Recent Calls" picker inside the New Call form.
+  panel.style.display='none'; return;
   if(sub) sub.textContent = 'last '+calls.length;
   _loadCallerNames(calls, ()=>renderTelzioRecentList(window._telzioMergedRecent||calls));
   list.innerHTML = calls.map(c=>{
