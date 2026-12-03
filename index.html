@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031049';
-const APP_BUILD = 'Build 2026-12-03 10:49';
+const APP_BUILD_ID = '202612031052';
+const APP_BUILD = 'Build 2026-12-03 10:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -10340,12 +10340,14 @@ function _nextCallNum() {
   const stateMax = (STATE.calls||[]).reduce((m,c) => {
     // Ignore any call predating the last reset (a stale re-sync must not bump #)
     if (_appResetAt && (c.createdAt||0) <= _appResetAt) return m;
+    if (c.isTest) return m;                       // test calls never count (Dec 3 2026)
     // Only count calls from this calendar year
     const y = c.createdAt ? new Date(c.createdAt).getFullYear() : 0;
     return y === year ? Math.max(m, c.callNum||0) : m;
   }, 0);
-  // Max from localStorage (persists across sessions)
-  const stored = parseInt(localStorage.getItem(key)||'0', 10)||0;
+  // Max from localStorage (persists across sessions) — a leftover far above every real call is dropped
+  let stored = parseInt(localStorage.getItem(key)||'0', 10)||0;
+  if (stateMax && stored > stateMax + 50) stored = stateMax;
   const next = Math.max(stateMax, stored) + 1;
   try { localStorage.setItem(key, String(next)); } catch(e) {}
   return next;
@@ -10394,8 +10396,9 @@ async function _nextCallNumAtomic(){
     const data=snap.exists?(snap.data()||{}):{};
     // Reset the shared counter at the start of each year.
     let current=(data.year===year && data.nextCallNum) ? data.nextCallNum : 1;
-    // Never go below what this device already knows locally (covers first-ever run).
-    try{ const local=parseInt(localStorage.getItem('cobc_callnum_'+year)||'0',10)||0; if(local+1>current) current=local+1; }catch(e){}
+    // This phone's remembered number is used only when the server has no number yet this year.
+    // (Dec 3 2026: a phone that remembered test call #9901 must never push real calls to 9902.)
+    if(!(data.year===year && data.nextCallNum)){ try{ const local=parseInt(localStorage.getItem('cobc_callnum_'+year)||'0',10)||0; if(local+1>current) current=local+1; }catch(e){} }
     tx.set(counterRef,{nextCallNum:current+1, year:year},{merge:true});
     return current;
   });
@@ -10422,10 +10425,13 @@ function _peekNextCallNum() {
   const key = 'cobc_callnum_' + year;
   const stateMax = (STATE.calls||[]).reduce((m,c) => {
     if (_appResetAt && (c.createdAt||0) <= _appResetAt) return m;
+    if (c.isTest) return m;                       // test calls (e.g. #9901) never count
     const y = c.createdAt ? new Date(c.createdAt).getFullYear() : 0;
     return y === year ? Math.max(m, c.callNum||0) : m;
   }, 0);
-  const stored = parseInt(localStorage.getItem(key)||'0', 10)||0;
+  let stored = parseInt(localStorage.getItem(key)||'0', 10)||0;
+  // A remembered number far above every real call is a leftover (test call) — drop it (Dec 3 2026).
+  if (stateMax && stored > stateMax + 50) { stored = stateMax; try{ localStorage.setItem(key,String(stateMax)); }catch(e){} }
   return Math.max(stateMax, stored) + 1;
 }
 // Send the current New-Call form info to the Chaverim Interstate WhatsApp number.
@@ -12772,6 +12778,7 @@ function saveCallEdit() {
         try{
           const _yr=new Date().getFullYear(), _key='cobc_callnum_'+_yr;
           const _trueMax=(STATE.calls||[]).reduce((m,c)=>{
+            if(c.isTest) return m;
             const y=c.createdAt?new Date(c.createdAt).getFullYear():0;
             return y===_yr?Math.max(m,parseInt(c.callNum,10)||0):m;
           },0);
@@ -23859,21 +23866,28 @@ function fmtMemberBadgeD(memberStr) {
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
     draw();
     try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }   // keyboard comes up right away
-    // Keyboard is up: glide the box near the top of the screen and fit the list above the keyboard.
+    // Never move the screen (that felt like a jump). If the keyboard leaves no room under the box,
+    // the list opens ABOVE the box instead, like iPhone menus do (Dec 3 2026).
     const vv=window.visualViewport;
-    const scroller=(()=>{ let n=sel._ctsWrap.parentNode; while(n&&n!==document.body){ const cs=getComputedStyle(n); if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight) return n; n=n.parentNode; } return null; })();
+    const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+    let first=true;
     const fit=()=>{
       if(sel._cts!==w) return;
-      const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
-      list.style.maxHeight=Math.max(130,Math.min(290,top+h-r.bottom-14))+'px';
+      const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0;
+      let h=vv?vv.height:window.innerHeight;
+      // Before the keyboard has opened, plan for it (about 45% of the screen on a phone).
+      if(first && touch && h>window.innerHeight*0.8) h=window.innerHeight*0.55;
+      first=false;
+      const below=top+h-r.bottom-12, above=r.top-top-12;
+      if(below<170 && above>below){
+        list.style.top='auto'; list.style.bottom='calc(100% + 6px)';
+        list.style.maxHeight=Math.max(120,Math.min(290,above))+'px';
+      } else {
+        list.style.bottom=''; list.style.top='';
+        list.style.maxHeight=Math.max(120,Math.min(290,below))+'px';
+      }
     };
-    const lift=()=>{
-      if(sel._cts!==w) return;
-      const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
-      if(r.bottom+170>top+h && scroller){ scroller.scrollBy({top:r.top-top-70,behavior:'smooth'}); setTimeout(fit,320); }
-      fit();
-    };
-    setTimeout(lift,330);
+    fit();
     if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); }
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
     // Tap anywhere else → close, nothing changes.
