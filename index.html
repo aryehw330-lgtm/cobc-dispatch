@@ -3600,8 +3600,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031128';
-const APP_BUILD = 'Build 2026-12-03 11:28';
+const APP_BUILD_ID = '202612031130';
+const APP_BUILD = 'Build 2026-12-03 11:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23881,7 +23881,7 @@ function fmtMemberBadgeD(memberStr) {
     // Phone (owner, Dec 3 2026): a panel at the TOP of the screen with the typing box and the list
     // filling the space down to the keyboard — nothing scrolls or flips, nothing hides under the keyboard.
     // Computer: typing box sits right on the drop-down, list floats under it.
-    const sheet=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+    const sheet=false;   // owner chose in-place (type in the box, list under it) over the top panel
     if(sheet){
       const lab=isModel?'Model':isYear?'Year':isColor?'Color':'Make';
       w.className='cts-sheet';
@@ -23924,7 +23924,7 @@ function fmtMemberBadgeD(memberStr) {
     inp.addEventListener('input',draw);
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
     draw();
-    try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }   // keyboard comes up right away
+    inp.focus();   // keyboard comes up right away; iPhone itself moves the box above the keyboard if needed
     // Never move the screen (owner: any slide felt like a jump). The list opens under the box, or
     // ABOVE it when the keyboard leaves no room underneath, like iPhone menus do (Dec 3 2026).
     const vv=window.visualViewport;
