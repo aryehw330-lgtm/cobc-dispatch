@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031232';
-const APP_BUILD = 'Build 2026-12-03 12:32';
+const APP_BUILD_ID = '202612031246';
+const APP_BUILD = 'Build 2026-12-03 12:46';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -8520,7 +8520,7 @@ function _dialDispatcher(phone, name){
 }
 // Hotline tap: the on-duty box above iPhone's "Call +1 (201)…" prompt reads
 // "Calling · COBC Hotline · (201) 800-4357" so people know whose number it is.
-// No pop-up, no extra tap; it switches back when they return (owner, Dec 3 2026).
+// No pop-up, no extra tap; switches back on return, first touch, or after 6 s (owner, Dec 3 2026).
 function _hotlineTap(a){
   try{
     const col=a.closest('.on-duty-banner')?.firstElementChild; if(!col) return;
@@ -8532,11 +8532,12 @@ function _hotlineTap(a){
     els[1].style.color='var(--gold-light,#e6c463)';
     let done=false;
     const restore=()=>{ if(done) return; done=true; els.forEach((e,i)=>{ if(e.textContent===want[i]) e.textContent=col._hlSaved[i]; }); els[1].style.color=''; col._hlSaved=null;
-      document.removeEventListener('visibilitychange',onVis); window.removeEventListener('focus',onFoc); };
-    const onVis=()=>{ if(!document.hidden) setTimeout(restore,400); };
-    const onFoc=()=>setTimeout(restore,400);
-    setTimeout(()=>{ document.addEventListener('visibilitychange',onVis); window.addEventListener('focus',onFoc); },600);
-    setTimeout(restore,12000);
+      document.removeEventListener('visibilitychange',onVis); window.removeEventListener('focus',onFoc); document.removeEventListener('pointerdown',onTouch,true); };
+    const onVis=()=>{ if(!document.hidden) restore(); };
+    const onFoc=()=>restore();
+    const onTouch=()=>restore();   // after Cancel, the first touch anywhere switches it back
+    setTimeout(()=>{ document.addEventListener('visibilitychange',onVis); window.addEventListener('focus',onFoc); document.addEventListener('pointerdown',onTouch,true); },600);
+    setTimeout(restore,6000);
   }catch(e){}
 }
 function callDispatchOnDuty() {
