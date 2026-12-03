@@ -2719,7 +2719,6 @@ textarea.input{min-height:80px;resize:vertical;}
       <button class="qtype-btn" data-top="1" onclick="selectCallType('missing_person',this)">Missing Person</button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('medical',this)">🚨 911 Call</button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('out_of_gas',this)">⛽ Out Of Gas</button>
-      <button class="qtype-btn" data-top="1" onclick="selectCallType('transport',this)">📦 Transport</button>
       <button class="qtype-btn qtype-group" data-top="1" onclick="openCallTypeGroup('vehicle')">Vehicle ▸<br><span style="font-size:10px;opacity:.7;">Stalled · Snow · More</span></button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('welfare',this)">🏥 Welfare Check</button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('other',this)">Other...</button>
@@ -2774,8 +2773,8 @@ textarea.input{min-height:80px;resize:vertical;}
     <!-- OTHER TYPE WRITE-IN -->
     <div id="otherTypeGroup" style="display:none;" class="input-group">
       <label class="input-label">Describe Call Type</label>
-      <input class="input" type="text" id="otherTypeText" placeholder="Start typing… e.g. Stuck in Mud" autocomplete="off" oninput="_otherTypeSuggest(this)" onfocus="_otherTypeSuggest(this)" onblur="setTimeout(function(){var s=document.getElementById('otherTypeSuggest');if(s)s.style.display='none';},180)"/>
-      <div id="otherTypeSuggest" style="display:none;margin-top:4px;border:1px solid var(--border2,#e2e2e2);border-radius:10px;background:var(--card,#fff);max-height:220px;overflow-y:auto;box-shadow:0 6px 18px rgba(0,0,0,.12);"></div>
+      <input class="input cts-in" type="search" name="cobc-other-type" id="otherTypeText" placeholder="Type the call… e.g. flat tire, stuck in mud" autocomplete="off" autocorrect="off" enterkeyhint="done" oninput="_otherTypeSuggest(this)" onfocus="_otherTypeSuggest(this)" onblur="setTimeout(function(){var s=document.getElementById('otherTypeSuggest');if(s)s.style.display='none';},180)"/>
+      <div id="otherTypeSuggest" style="display:none;margin-top:6px;border-radius:13px;background:rgba(246,246,248,.97);max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 10px 38px rgba(0,0,0,.18),0 0 0 .5px rgba(0,0,0,.08);"></div>
     </div>
 
     <!-- MISSING PERSON: how it works (shown when Missing Person is picked) — Nov 2026 -->
@@ -3601,11 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031112';
-const APP_BUILD = 'Build 2026-12-03 11:12';
+const APP_BUILD_ID = '202612031116';
+const APP_BUILD = 'Build 2026-12-03 11:16';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
     'New call / edit call: tap Make, Model, Year or Color and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself. Color not listed? Type it (e.g. Teal).',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
@@ -10284,17 +10284,55 @@ function selectCallType(type, btn) {
   if(_grid && btn){ _grid.querySelectorAll('.qtype-btn').forEach(b=>{ if(b!==btn && b.id!=='callTypeMore') b.style.display='none'; }); btn.style.display=''; const _mS=document.getElementById('callTypeMore'); if(_mS) _mS.style.display=((type==='other'||_mS.value===type) && type)?'':'none'; _grid.dataset.collapsed='1'; }
 }
 
+// Tapping Other (owner, Dec 3 2026): keyboard up in its box right away, choices show as you type.
+document.addEventListener('click',e=>{
+  const b=e.target.closest&&e.target.closest('#callTypeGrid .qtype-btn[onclick*="\'other\'"]');
+  if(!b) return;
+  const i=document.getElementById('otherTypeText');
+  if(i && document.getElementById('callType').value==='other'){ try{ i.focus(); }catch(_){} _otherTypeSuggest(i); }
+});
 // "Other…" call type: type-ahead list of common call natures. Typing filters the
 // list; tapping one fills the box. Anything else can still be typed freely.
-const OTHER_CALL_TYPES=['AC Request','Boost / Jump Start','Bumper Hanging','Cut a Lock','Cut a Tree','EDP Situation','Flat Tire','Flood','Garage Dropoff','Garage Pickup','Heater Request','Lockout','Missing Person','Out of Gas','Party Trapped','Party Trapped in Vehicle','Plastic Hanging','Smell of Gas','Stuck in Mud','Stuck in Snow','Stuck on a Rock','Traffic Control','Vehicle Pullout','Vehicle Stalled'];
+// Real call types: picking one switches the call to that type (e.g. Flat Tire → car questions).
+const OTHER_REAL_TYPES=[
+  ['Flat Tire – Has Spare','flat_tire_spare','flat tire spare'],['Flat Tire – No Spare','flat_tire_no_spare','flat tire no spare ez'],
+  ['Boost / Jump Start','jump_start','boost jump battery dead'],['Car Lockout','car_lockout','lockout keys locked car'],
+  ['House Lockout','lockout','lockout house home keys'],['Child Locked in Car','child_lockout','child baby kid locked car lockout'],
+  ['Out of Gas','out_of_gas','gas fuel empty'],['Flood','flood','water basement pump'],['Missing Person','missing_person','missing lost search'],
+  ['911 Call (Medical)','medical','medical ambulance 911 emergency'],['Welfare Check','welfare','welfare wellness check'],
+  ['Generator','generator','power outage'],['Needs A/C','needs_ac','ac air conditioner request'],['Needs Fans','needs_fan','fan fans'],
+  ['Needs Heater','needs_heat','heat heater request'],['Bumper Hanging','bumper_hanging','bumper'],['Plastic Hanging','plastic_hanging','plastic'],
+  ['Stuck in Snow/Ice','stuck_snow','stuck snow ice'],['Vehicle Pull Out','vehicle_pullout','pullout pull out tow'],['Vehicle Stalled','vehicle_stalled','stalled breakdown wont start']
+];
+// Other natures that aren't their own call type — picking one fills the Other box.
+const OTHER_CALL_TYPES=['Cut a Lock','Cut a Tree','EDP Situation','Garage Dropoff','Garage Pickup','Party Trapped','Party Trapped in Vehicle','Smell of Gas','Stuck in Mud','Stuck on a Rock','Traffic Control','Transport'];
 function _otherTypeSuggest(inp){
   const box=document.getElementById('otherTypeSuggest'); if(!box) return;
-  const q=(inp.value||'').trim().toLowerCase();
-  let list=OTHER_CALL_TYPES.filter(n=>!q || n.toLowerCase().includes(q));
-  list.sort((a,b)=>{ const as=a.toLowerCase().startsWith(q)?0:1, bs=b.toLowerCase().startsWith(q)?0:1; return as-bs || a.localeCompare(b); });
-  if(!list.length || (list.length===1 && list[0].toLowerCase()===q)){ box.style.display='none'; box.innerHTML=''; return; }
-  box.innerHTML=list.map(n=>'<button type="button" onmousedown="event.preventDefault()" onclick="_pickOtherType(this.textContent)" style="display:block;width:100%;text-align:left;padding:11px 12px;border:none;border-bottom:1px solid var(--border,#eee);background:transparent;color:var(--text);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">'+n.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</button>').join('');
-  box.style.display='block';
+  const raw=(inp.value||'').trim(), q=raw.toLowerCase();
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const hit=t=>!q || t.toLowerCase().includes(q);
+  const real=OTHER_REAL_TYPES.filter(r=>hit(r[0])||hit(r[2]));
+  const free=OTHER_CALL_TYPES.filter(n=>hit(n) && !real.some(r=>r[0].toLowerCase()===n.toLowerCase()));
+  const rank=t=>t.toLowerCase().startsWith(q)?0:1;
+  real.sort((a,b)=>rank(a[0])-rank(b[0])||a[0].localeCompare(b[0])); free.sort((a,b)=>rank(a)-rank(b)||a.localeCompare(b));
+  const row='display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:11px 14px;border:none;background:transparent;color:#111;font-size:16px;cursor:pointer;font-family:inherit;';
+  const sep='box-shadow:inset 0 .5px 0 rgba(60,60,67,.29);';
+  let k=0;
+  const html=real.map(r=>'<button type="button" onmousedown="event.preventDefault()" onclick="_pickRealType(\''+r[1]+'\')" style="'+row+(k++?sep:'')+'"><span>'+esc(r[0])+'</span><span style="font-size:12px;color:#8e8e93;">call type ›</span></button>').join('')
+    +free.map(n=>'<button type="button" onmousedown="event.preventDefault()" onclick="_pickOtherType(this.dataset.v)" data-v="'+esc(n)+'" style="'+row+(k++?sep:'')+'"><span>'+esc(n)+'</span></button>').join('')
+    +(raw && !real.some(r=>r[0].toLowerCase()===q) && !free.some(n=>n.toLowerCase()===q)
+      ? '<button type="button" onmousedown="event.preventDefault()" onclick="_pickOtherType(this.dataset.v)" data-v="'+esc(raw)+'" style="'+row+(k++?sep:'')+'color:#007aff;"><span>✏️ Use “'+esc(raw)+'”</span></button>' : '');
+  if(!html){ box.style.display='none'; box.innerHTML=''; return; }
+  box.innerHTML=html; box.style.display='block';
+}
+// Picked a real call type from Other → switch to it exactly as if its button was tapped.
+function _pickRealType(type){
+  const inp=document.getElementById('otherTypeText'); if(inp){ inp.value=''; inp.blur(); }
+  const box=document.getElementById('otherTypeSuggest'); if(box){ box.style.display='none'; box.innerHTML=''; }
+  const grid=document.getElementById('callTypeGrid');
+  const btn=grid && grid.querySelector('.qtype-btn[onclick*="selectCallType(\''+type+'\'"]');
+  if(btn && btn.classList.contains('active')) btn.classList.remove('active');
+  selectCallType(type, btn||null);
 }
 function _pickOtherType(n){
   const inp=document.getElementById('otherTypeText'); if(inp) inp.value=n;
