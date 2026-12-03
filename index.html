@@ -1190,7 +1190,7 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
     </div>
     <div class="topbar-right">
-      <button class="topbar-sync" onclick="goToNumbers()" title="Important Numbers" aria-label="Important Numbers">☎️</button>
+      <button class="topbar-sync" onclick="goToNumbers()" title="Important Numbers" aria-label="Important Numbers">📇</button>
       <button id="topbarSync" class="topbar-sync" onclick="manualSync()" title="Refresh everything" aria-label="Refresh everything">↻</button>
       <div style="cursor:pointer;font-size:20px;line-height:1;color:rgba(255,255,255,.7);padding:6px;" onclick="signOut()" title="Sign out" aria-label="Sign out">⎋</div>
     </div>
@@ -1692,7 +1692,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('schedule',this)">📅 Dispatch Schedule</button>
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('equipment',this)">📦 Equipment</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('stats',this)">📊 My Stats</button>
-        <button class="sub-tab member-allowed" onclick="setMoreTab('numbers',this)">☎️ Numbers</button>
+        <button class="sub-tab member-allowed" onclick="setMoreTab('numbers',this)">📇 Numbers</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('info',this)">ℹ️ Info</button>
         <button class="sub-tab active member-allowed" onclick="setMoreTab('settings',this)">⚙️ Settings</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('telzio',this)">☎️ Telzio Log</button>
@@ -3600,12 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031208';
-const APP_BUILD = 'Build 2026-12-03 12:08';
+const APP_BUILD_ID = '202612031209';
+const APP_BUILD = 'Build 2026-12-03 12:09';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'Hotline button: a "Calling COBC Hotline" banner now shows while the phone asks to call, so it isn\'t just a number.',
+    'Hotline button: a "Calling COBC Hotline" banner now shows while the phone asks to call, so it isn\'t just a number. The Important Numbers button at the top is now 📇 so it isn\'t mixed up with the Hotline ☎️.',
     'Call Dispatcher now lets you choose Call, Text or WhatsApp.',
     'Members: "Admin" now only shows for admins and dispatchers (gold ADMIN tag next to the name). Chiefs say CHIEF. Everyone else sees Chief, Dispatcher, Search Supervisor or Responder.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
@@ -10664,7 +10664,7 @@ document.addEventListener('click',e=>{ if(!e.target.closest('.color-pick')) docu
 let _createCallInFlight=false;
 // ── Medical call → "call the chiefs" pop-up (Nov 2026) ─────────────────────────
 // Shows when the Medical type is picked, and at Dispatch when the type/notes read medical.
-// Chiefs' numbers come from ☎️ Numbers → section "Chiefs" (admin adds them, Dispatch only).
+// Chiefs' numbers come from 📇 Numbers → section "Chiefs" (admin adds them, Dispatch only).
 const _MEDICAL_RE=/\b(medical|injur\w*|bleed\w*|unconscious|unresponsive|chest pain|(?:not|trouble|difficulty|can'?t|cannot|short(?:ness)? of) breath\w*|ambulance|ems|hatzol\w*|hatzal\w*|overdos\w*|seizure\w*|stroke|cardiac|heart attack|faint\w*|passed out)\b/i;
 function _isMedicalCallForm(){
   const v=id=>String((document.getElementById(id)||{}).value||'');
@@ -10682,7 +10682,7 @@ function _medicalChiefsPopup(){
     const esc=x=>escapeHTML(String(x==null?'':x));
     const list=chiefs.length
       ? chiefs.map(n=>{ const ph=String(n.phone||n.number); const tel=ph.replace(/[^\d+]/g,''); return `<a href="tel:${tel}" style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;margin-top:8px;border-radius:12px;background:#dc2626;color:#fff;text-decoration:none;font-weight:800;"><span>📞 ${esc(n.label||n.name)}</span><span style="font-weight:700;opacity:.9;">${esc(ph)}</span></a>`; }).join('')
-      : `<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,.75);">No chiefs' numbers saved yet. Admin: add them in ☎️ Numbers → new section <b>Chiefs</b> (Dispatch only).</div>`;
+      : `<div style="margin-top:10px;font-size:13px;color:rgba(255,255,255,.75);">No chiefs' numbers saved yet. Admin: add them in 📇 Numbers → new section <b>Chiefs</b> (Dispatch only).</div>`;
     const ov=document.createElement('div'); ov.id='medChiefsPop';
     ov.style.cssText='position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
     ov.innerHTML=`<div style="background:#1c1c1e;border:2px solid rgba(239,68,68,.7);border-radius:18px;padding:20px 18px;max-width:360px;width:100%;color:#fff;">
