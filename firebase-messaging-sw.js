@@ -63,6 +63,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return; // writes always hit the network
 
   const href = req.url;
+  if (/\/version\.json(\?|$)/.test(href)) return; // update check — always the network
   if (/script\.google\.com|script\.googleusercontent\.com|firestore\.googleapis\.com|maps\.googleapis\.com|fcmregistrations|firebaseinstallations|firebaseremoteconfig/.test(href)) {
     return; // live data — don't cache or serve stale
   }
