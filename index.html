@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031256';
-const APP_BUILD = 'Build 2026-12-03 12:56';
+const APP_BUILD_ID = '202612031300';
+const APP_BUILD = 'Build 2026-12-03 13:00';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -8521,7 +8521,27 @@ function _dialDispatcher(phone, name){
 // Hotline tap: the on-duty box above iPhone's "Call +1 (201)…" prompt reads
 // "Calling · COBC Hotline · (201) 800-4357" so people know whose number it is.
 // No pop-up, no extra tap; switches back on return, first touch, or after 6 s (owner, Dec 3 2026).
+// TEMP diagnostic (Dec 3 2026): what does iPhone report around the Call prompt? Admins only.
+function _hlDiag(){
+  if(SESSION.role!=='admin') return;
+  const t0=performance.now(), d0=Date.now(), log=[]; const L=m=>log.push(Math.round(performance.now()-t0)+' '+m);
+  const ev=['blur','focus','pagehide','pageshow','freeze','resume'];
+  const h={}; ev.forEach(e=>{ h[e]=()=>L(e); (e==='freeze'||e==='resume'?document:window).addEventListener(e,h[e],true); });
+  const hv=()=>L('vis:'+document.visibilityState); document.addEventListener('visibilitychange',hv,true);
+  const hp=()=>L('touch'); document.addEventListener('pointerdown',hp,true);
+  let lt=performance.now(), ld=Date.now(), hf=document.hasFocus();
+  const iv=setInterval(()=>{ const n=performance.now(), dn=Date.now(); if(n-lt>300) L('tickgap '+Math.round(n-lt)+'/'+(dn-ld)); lt=n; ld=dn;
+    const f=document.hasFocus(); if(f!==hf){ hf=f; L('hasFocus '+f); } },100);
+  let lr=performance.now(), raf=true; const rf=()=>{ if(!raf) return; const n=performance.now(); if(n-lr>300) L('rafgap '+Math.round(n-lr)); lr=n; requestAnimationFrame(rf); }; requestAnimationFrame(rf);
+  setTimeout(()=>{ clearInterval(iv); raf=false; ev.forEach(e=>(e==='freeze'||e==='resume'?document:window).removeEventListener(e,h[e],true));
+    document.removeEventListener('visibilitychange',hv,true); document.removeEventListener('pointerdown',hp,true);
+    L('wall '+(Date.now()-d0));
+    const b=document.createElement('div'); b.style.cssText='position:fixed;left:10px;right:10px;bottom:90px;z-index:2147483600;background:#111;color:#0f0;font:12px/1.35 monospace;padding:10px;border-radius:10px;border:1px solid #0f0;white-space:pre-wrap;';
+    b.textContent='Hotline log (screenshot this, tap to close)\n'+log.join('\n'); b.onclick=()=>b.remove(); document.body.appendChild(b);
+  },10000);
+}
 function _hotlineTap(a){
+  try{ _hlDiag(); }catch(e){}
   try{
     const col=a.closest('.on-duty-banner')?.firstElementChild; if(!col) return;
     const els=[...col.children].slice(0,3); if(els.length<3) return;
