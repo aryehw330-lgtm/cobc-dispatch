@@ -3600,12 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031144';
-const APP_BUILD = 'Build 2026-12-03 11:44';
+const APP_BUILD_ID = '202612031146';
+const APP_BUILD = 'Build 2026-12-03 11:46';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'Members: "Admin" now only shows for admins. Everyone else sees Chief, Dispatcher, Search Supervisor or Responder. BC-112 added as a Chief.',
+    'Members: "Admin" now only shows for admins (gold ADMIN tag next to the name). Everyone else sees Chief, Dispatcher, Search Supervisor or Responder. BC-112 added as a Chief.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
     'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
     'New call / edit call: tap Make, Model, Year or Color and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself. Color not listed? Type it (e.g. Teal).',
@@ -14869,7 +14869,7 @@ function renderMemberDir() {
     <div class="list-item">
       <div class="list-icon ${m.role==='observer'?'list-icon-teal':m.role==='dispatch'?'list-icon-blue':'list-icon-gray'}" style="font-size:13px;font-weight:800;color:var(--navy2);width:auto;min-width:52px;padding:0 10px;white-space:nowrap;border-radius:10px;">${m.unit||'?'}</div>
       <div class="list-body">
-        <div class="list-title">${(m.first||m.firstName||m.name||'Unknown')} ${m.last||m.lastName||''}${m.role==='observer'?'<span class="obs-badge">OBS</span>':''}${CHIEF_UNITS.includes(String(m.unit||'').replace(/^BC-?/i,''))?'<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:10px;font-weight:800;letter-spacing:.4px;vertical-align:middle;">CHIEF</span>':''}</div>
+        <div class="list-title">${(m.first||m.firstName||m.name||'Unknown')} ${m.last||m.lastName||''}${m.role==='observer'?'<span class="obs-badge">OBS</span>':''}${CHIEF_UNITS.includes(String(m.unit||'').replace(/^BC-?/i,''))?'<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:#dc2626;color:#fff;font-size:10px;font-weight:800;letter-spacing:.4px;vertical-align:middle;">CHIEF</span>':''}${isAdm&&/(^|,)\s*admin\s*(,|$)/i.test(String(m.roleStr||m.role||''))?'<span style="display:inline-block;margin-left:6px;padding:1px 7px;border-radius:6px;background:var(--gold,#d4a93a);color:#1a1a1a;font-size:10px;font-weight:800;letter-spacing:.4px;vertical-align:middle;">ADMIN</span>':''}</div>
         <div class="list-sub">${formatPhone(m.phone)||'No phone'} · <span style="color:var(--blue);font-size:10px;font-weight:700;">${_memRoleLabel(m,isAdm)}</span></div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
@@ -22145,7 +22145,7 @@ function _eqTabsTidy(){
 function _memRoleLabel(m,isAdm){
   const W={member:'Responder',responder:'Responder',dispatch:'Dispatcher',dispatcher:'Dispatcher',admin:'Admin',observer:'Observer','search supervisor':'Search Supervisor'};
   let rs=[...new Set(String(m.roleStr||m.role||'member').split(',').map(r=>r.trim().toLowerCase()).filter(Boolean))];
-  if(!isAdm) rs=rs.filter(r=>r!=='admin');
+  rs=rs.filter(r=>r!=='admin');   // admins see an ADMIN pill next to the name instead
   let words=[...new Set(rs.map(r=>W[r]||_roleWord(r)))];
   if(words.length>1) words=words.filter(w=>w!=='Responder');
   if(!words.length) words=['Responder'];
