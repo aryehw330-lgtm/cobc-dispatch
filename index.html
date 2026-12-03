@@ -71,6 +71,26 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
   color:#fff;font:600 14px/1.2 inherit;font-family:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;}
 .eq-filter-select option{color:#111;background:#fff;}
 
+/* COBC drop-downs (Dec 2026): our own list instead of the phone's native menu; Category/Location allow several */
+select.eq-filter-select.cdd-on{display:none!important;}
+.cdd-btn{display:block;text-align:left;white-space:nowrap;overflow:hidden;cursor:pointer;}
+.cdd-back{position:fixed;inset:0;z-index:3990;background:rgba(3,10,20,.35);}
+.cdd-pan{position:fixed;z-index:3991;background:linear-gradient(180deg,#123056 0%,#0a1d33 100%);border:1px solid rgba(212,169,58,.55);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.5);display:flex;flex-direction:column;overflow:hidden;font-family:inherit;}
+.cdd-list{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:4px 0;}
+.cdd-opt{display:flex;align-items:center;gap:10px;padding:11px 14px;font-size:14.5px;font-weight:600;color:#fff;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.06);}
+.cdd-opt:last-child{border-bottom:none;}
+.cdd-opt:active{background:rgba(212,169,58,.15);}
+.cdd-opt.on{color:var(--gold-light,#e6c463);font-weight:800;background:rgba(212,169,58,.1);}
+.cdd-opt .cdd-t{flex:1;min-width:0;}
+.cdd-mark{width:18px;flex-shrink:0;text-align:center;color:var(--gold-light,#e6c463);font-weight:900;}
+.cdd-box{width:18px;height:18px;flex-shrink:0;border-radius:5px;border:2px solid rgba(255,255,255,.45);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;color:#0f2540;}
+.cdd-opt.on .cdd-box{background:var(--gold-light,#e6c463);border-color:var(--gold-light,#e6c463);}
+.cdd-head{font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--gold-light,#e6c463);padding:10px 14px 6px;}
+.cdd-foot{display:flex;gap:8px;padding:8px 10px;border-top:1px solid rgba(212,169,58,.3);}
+.cdd-foot button{flex:1;padding:10px;border-radius:10px;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;border:none;}
+.cdd-clear{background:rgba(255,255,255,.1);color:#fff;}
+.cdd-done{background:linear-gradient(135deg,var(--gold-light,#e6c463),var(--gold-deep,#b8902a));color:#0f2540;}
+
 /* Dec 2026: Equipment status pills. Staff (6 pills): All / Out / In stay narrow and CNC / Missing /
    Damaged share the rest, so all fit on one line. Responders (3 pills, .eq-mv): original sizes. */
 #eqFilters:not(.eq-mv){display:flex!important;flex-wrap:nowrap!important;gap:5px;overflow:visible!important;}
@@ -354,6 +374,9 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
 .input:focus{border-color:var(--blue);}
 select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a3b8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
 textarea.input{min-height:80px;resize:vertical;}
+/* Dispatch tab row (Responding / History / Draft / Schedule): 4 equal buttons that fit, never scroll (Dec 2026) */
+#dispatchFilters{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;overflow:visible!important;padding-bottom:0!important;}
+#dispatchFilters>*{display:flex!important;align-items:center;justify-content:center;text-align:center;min-width:0;padding:7px 4px!important;font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:20px!important;margin:0!important;}
 .list-item{background:var(--card);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;cursor:pointer;transition:transform .1s;}
 .list-item:active{transform:scale(.98);}
 .list-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
@@ -889,6 +912,14 @@ textarea.input{min-height:80px;resize:vertical;}
 #page-members #memberDir .list-item{background:linear-gradient(160deg,rgba(212,169,58,.16),rgba(18,15,9,.62))!important;-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid rgba(230,196,99,.32)!important;box-shadow:0 8px 22px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.14)!important;}
 #page-members #memberDir .list-title{color:#fff!important;}
 #page-members #memberDir .list-sub{color:rgba(255,255,255,.7)!important;}
+/* Members (Dec 2026): compact cards (~1/3 the height), buttons all the same size */
+#page-members #memberDir .list-item{padding:6px 10px!important;margin-bottom:5px!important;gap:10px!important;border-radius:12px!important;}
+#page-members #memberDir .list-icon{height:32px!important;min-width:54px!important;font-size:12.5px!important;padding:0 6px!important;border-radius:8px!important;}
+#page-members #memberDir .list-title{font-size:14.5px!important;line-height:1.2!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;}
+#page-members #memberDir .list-sub{font-size:11.5px!important;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#page-members #memberDir .list-body{min-width:0;flex:1;}
+.mem-btn{width:36px;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:#fff;font-size:15px;cursor:pointer;flex-shrink:0;}
+.mem-btn-call{background:var(--green);border-color:var(--green);}
 #page-members #memberDir .list-icon{color:#fff!important;background:linear-gradient(160deg,rgba(212,169,58,.4),rgba(18,15,9,.6))!important;border:1px solid rgba(230,196,99,.4);}
 /* Responder row */
 .responder-row{display:flex;align-items:center;gap:10px;padding:11px 14px;background:#f8fafc;border:1px solid var(--border2);border-radius:var(--radius);margin-bottom:7px;}
@@ -1220,7 +1251,7 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
 
       <!-- Filter chips — own scrollable row -->
-      <div class="filter-chips" id="dispatchFilters" style="overflow-x:auto;flex-wrap:nowrap;margin-bottom:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
+      <div class="filter-chips" id="dispatchFilters" style="margin-bottom:12px;">   <!-- fits the screen, no sideways scroll (Dec 2026) -->
         <div class="chip active" data-filter="active" onclick="setDispatchFilter('active',this)">Responding</div>
         <div class="chip" id="historyChip" onclick="openHistoryModal()" style="background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;">🗂️ History</div>
         <div class="chip" data-filter="draft" onclick="setDispatchFilter('draft',this)" id="draftFilterChip">Draft</div>
@@ -1388,8 +1419,8 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="search-bar"><span class="search-icon">&#128269;</span><input type="text" id="eqSearch" placeholder="Search items..." oninput="renderInventory()"/></div>
         <div class="filter-chips" id="eqFilters">
           <div class="chip active" onclick="setEqFilter('all',this)">All</div>
-          <div class="chip" onclick="setEqFilter('out',this)">Out</div>
           <div class="chip" onclick="setEqFilter('in',this)">In</div>
+          <div class="chip" onclick="setEqFilter('out',this)">Out</div>
           <div class="chip eq-staff-chip" onclick="setEqFilter('cnc',this)">CNC</div>
           <div class="chip eq-staff-chip" onclick="setEqFilter('missing',this)">Missing</div>
           <div class="chip eq-staff-chip" onclick="setEqFilter('damaged',this)">Damaged</div>
@@ -14443,7 +14474,7 @@ function deleteMemberLocal(unit){
 function addMemberLocal(){const modal=document.getElementById('addMemberModal');if(modal)showModal('addMemberModal');else showToast('Use admin panel to add members');}
 function setMemberFilter(f,el) {
   memberFilter=f;
-  try{ const s=document.getElementById('memberFilterSelect'); if(s && s.value!==f) s.value=f; }catch(e){}
+  try{ const s=document.getElementById('memberFilterSelect'); if(s && s.value!==f){ s.value=f; window._cddSync&&window._cddSync(s); } }catch(e){}
   renderMemberDir();
 }
 const CALL_TYPES_FOR_MEMBER=[
@@ -14711,9 +14742,9 @@ function renderMemberDir() {
         <div class="list-sub">${formatPhone(m.phone)||'No phone'} · <span style="color:var(--blue);font-size:10px;font-weight:700;">${[...new Set(String(m.roleStr||m.role||'member').split(',').map(r=>r.trim()).filter(Boolean))].map(r=>_roleWord(r).toUpperCase()).join(' · ')}</span></div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        ${m.phone?`<button class="responder-call-btn" onclick="event.stopPropagation();window.location='tel:${m.phone}'">📞</button>`:''}
-        ${SESSION.role==='admin'?`<button onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" style="background:#fff;color:var(--navy);border:1.5px solid var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;" title="Edit role">✏️</button>`:''}
-        ${SESSION.role==='dispatch'?`<button onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" style="background:#fff;color:var(--navy);border:1.5px solid var(--navy);border-radius:8px;padding:6px 10px;font-size:12px;font-weight:700;cursor:pointer;" title="View member info">ℹ️</button>`:''}
+        ${m.phone?`<button class="mem-btn mem-btn-call" onclick="event.stopPropagation();window.location='tel:${m.phone}'" title="Call">📞</button>`:''}
+        ${SESSION.role==='admin'?`<button class="mem-btn" onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" title="Edit role">✏️</button>`:''}
+        ${SESSION.role==='dispatch'?`<button class="mem-btn" onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" title="View member info">ℹ️</button>`:''}
       </div>
     </div>`).join('');
   if(SESSION.role==='admin') {
@@ -15048,7 +15079,10 @@ function renderInfoTab(){
     </div>
     <div class="section-label">🛞 EZ-Spare — what's available</div>
     <div class="card" style="margin-bottom:12px;">
-      <a href="https://www.ezsparewheel.com/pages/fitment-guide" target="_blank" rel="noopener" class="btn-sm" style="display:flex;align-items:center;justify-content:center;background:var(--navy);color:#fff;border:none;font-weight:800;text-decoration:none;padding:11px;margin-bottom:6px;">🔎 EZ-Spare fitment guide</a>
+      <div style="display:flex;gap:8px;margin-bottom:6px;">
+        <button class="btn-sm ezf-card-btn" style="flex:1.3;border:none;padding:11px;" onclick="openEzSpareFitment({_lookup:true})">🛞 Look up a car</button>
+        <a href="https://www.ezsparewheel.com/pages/fitment-guide" target="_blank" rel="noopener" class="btn-sm" style="flex:1;display:flex;align-items:center;justify-content:center;background:var(--navy);color:#fff;border:none;font-weight:800;text-decoration:none;padding:11px;">↗ EZ-Spare website</a>
+      </div>
       ${ezRows || '<div style="font-size:13px;color:var(--text3);padding:6px 0;">Loading EZ-Spares…</div>'}
     </div>
     <div class="section-label">📱 Phone notification setup</div>
@@ -20019,6 +20053,10 @@ function setEqFilter(f,el) {
 
 let eqCurCat='all';
 let eqCurLoc='all';
+// Category / Location can be several at once ("select all that apply", Dec 2026): 'all' or an array.
+function _eqPick(cur,v){ return cur==='all' || (Array.isArray(cur) ? cur.includes(v) : cur===v); }
+function setEqCatMulti(vals){ eqCurCat=(vals&&vals.length)?vals:'all'; renderEqCatChips(); renderInventory(); }
+function setEqLocMulti(vals){ eqCurLoc=(vals&&vals.length)?vals:'all'; renderEqLocChips(); renderInventory(); }
 const EQ_CATS=['Fan','Heater','Light Tower','Shop Vac','A/C','EZ Spare','Generator','Wheel Chair Ramp','Sump Pump'];
 function getCat(name) {
   const n=(name||'').toLowerCase().replace(/-/g,' ');
@@ -20035,8 +20073,8 @@ function renderEqCatChips() {
   const el=document.getElementById('eqCatChips');
   if(!el) return;
   // Drop-down instead of a sideways-scrolling row of chips (owner, Dec 2026)
-  el.innerHTML=`<select class="eq-filter-select" aria-label="Category" onchange="setEqCat(this.value)">`
-    +cats.map(c=>`<option value="${String(c).replace(/"/g,'&quot;')}"${eqCurCat===c?' selected':''}>${c==='all'?'All Categories':c}${c!=='all'&&present[c]?' ('+present[c]+')':''}</option>`).join('')+`</select>`;
+  el.innerHTML=`<select class="eq-filter-select" aria-label="Category" data-multi="setEqCatMulti" data-plural="categories" multiple onchange="setEqCat(this.value)">`
+    +cats.map(c=>`<option value="${String(c).replace(/"/g,'&quot;')}"${(c==='all'?eqCurCat==='all':(eqCurCat!=='all'&&_eqPick(eqCurCat,c)))?' selected':''}>${c==='all'?'All Categories':c}${c!=='all'&&present[c]?' ('+present[c]+')':''}</option>`).join('')+`</select>`;
 }
 function renderEqLocChips() {
   const present={};
@@ -20044,8 +20082,8 @@ function renderEqLocChips() {
   const locs=['all', ...Object.keys(present).sort()];
   const el=document.getElementById('eqLocChips');
   if(!el) return;
-  el.innerHTML=`<select class="eq-filter-select" aria-label="Location" onchange="setEqLoc(this.value)">`
-    +locs.map(l=>`<option value="${String(l).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${eqCurLoc===l?' selected':''}>${l==='all'?'📍 All Locations':String(l).replace(/</g,'&lt;')+' ('+present[l]+')'}</option>`).join('')+`</select>`;
+  el.innerHTML=`<select class="eq-filter-select" aria-label="Location" data-multi="setEqLocMulti" data-plural="locations" multiple onchange="setEqLoc(this.value)">`
+    +locs.map(l=>`<option value="${String(l).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${(l==='all'?eqCurLoc==='all':(eqCurLoc!=='all'&&_eqPick(eqCurLoc,l)))?' selected':''}>${l==='all'?'📍 All Locations':String(l).replace(/</g,'&lt;')+' ('+present[l]+')'}</option>`).join('')+`</select>`;
 }
 function setEqLoc(loc,el) {
   eqCurLoc=loc;
@@ -20087,8 +20125,8 @@ function renderEqGlance(){
     && !(typeof isCarItem==='function'&&isCarItem(e.name))   // no trucks / COBC vehicles in At a Glance (owner, Nov 23)
     && (!_mv || (!['Damaged','Missing'].includes(e.equipStatus)
         && ((e.status==='out' && eqFilter!=='in') || (e.status==='in' && !e.isCNC && eqFilter!=='out'))
-        && (eqCurCat==='all' || getCat(e.name)===eqCurCat)
-        && (eqCurLoc==='all' || e.location===eqCurLoc)
+        && _eqPick(eqCurCat,getCat(e.name))
+        && _eqPick(eqCurLoc,e.location)
         && (!_mSearch || (e.name||'').toLowerCase().includes(_mSearch) || (e.location||'').toLowerCase().includes(_mSearch)))));
   if(!items.length){ el.innerHTML=`<div style="font-size:13px;color:var(--text3);padding:8px 2px;">${_mv?'No items match':'No equipment loaded'}</div>`; return; }
   const groups={};
@@ -20329,8 +20367,8 @@ function renderInventory() {
   else if(eqFilter==='cnc') items=items.filter(e=>e.isCNC);
   else if(eqFilter==='missing') items=items.filter(e=>e.equipStatus==='Missing');
   else if(eqFilter==='damaged') items=items.filter(e=>e.equipStatus==='Damaged');
-  if(eqCurCat!=='all') items=items.filter(e=>getCat(e.name)===eqCurCat);
-  if(eqCurLoc!=='all') items=items.filter(e=>e.location===eqCurLoc);
+  if(eqCurCat!=='all') items=items.filter(e=>_eqPick(eqCurCat,getCat(e.name)));
+  if(eqCurLoc!=='all') items=items.filter(e=>_eqPick(eqCurLoc,e.location));
   if(search) items=items.filter(e=>e.name.toLowerCase().includes(search)||e.location.toLowerCase().includes(search));
   // Sort: OUT first, then CNC, then name
   items=[...items].sort((a,b)=>{
@@ -23659,6 +23697,97 @@ function fmtMemberBadgeD(memberStr) {
 .ezf-loc{display:inline-block;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:#fff;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:7px;}
 .ezf-relookup{width:100%;padding:13px;border:1px solid rgba(255,255,255,.25);border-radius:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.08);color:#fff;}
 </style>
+
+<script id="cobcDropdowns">
+// COBC drop-downs (owner, Dec 3 2026): every filter drop-down (.eq-filter-select) opens our own
+// COBC-styled list instead of the phone's native menu. A <select multiple data-multi="fnName"> gets
+// "select all that apply" checkboxes + Done; the first option ("All …") clears the others.
+// The real <select> stays in the page (hidden), so existing onchange code keeps working.
+(function(){
+  const esc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  let open=null;
+  function label(sel){
+    const opts=[...sel.options]; if(!opts.length) return '';
+    if(!sel.multiple) return (sel.options[sel.selectedIndex]||opts[0]).text;
+    const on=opts.slice(1).filter(o=>o.selected);
+    if(!on.length) return opts[0].text;
+    if(on.length===1) return on[0].text;
+    return on.length+' '+(sel.dataset.plural||'selected');
+  }
+  function sync(sel){ const b=sel&&sel._cddBtn; if(b) b.textContent=label(sel); }
+  window._cddSync=sync;
+  function close(apply){
+    if(!open) return; const o=open; open=null;
+    o.back.remove(); o.pan.remove();
+    window.removeEventListener('resize',onWin); window.removeEventListener('scroll',onWin,true);
+    if(apply && o.multi){
+      const vals=o.picked.filter(v=>v!==o.allVal);
+      const fn=window[o.sel.dataset.multi]; if(typeof fn==='function') fn(vals);
+    }
+  }
+  function onWin(e){ if(open && e && e.type==='scroll' && open.pan.contains(e.target)) return; close(open&&open.multi); }
+  function place(btn,pan){
+    const r=btn.getBoundingClientRect(), vw=window.innerWidth, vh=window.innerHeight;
+    const w=Math.min(Math.max(r.width,230),vw-16);
+    let left=Math.min(Math.max(8,r.left),vw-w-8);
+    const below=vh-r.bottom-12, above=r.top-12;
+    const up=below<260 && above>below;
+    const maxH=Math.max(180,Math.min(420,(up?above:below)));
+    pan.style.width=w+'px'; pan.style.left=left+'px'; pan.style.maxHeight=maxH+'px';
+    if(up){ pan.style.bottom=(vh-r.top+6)+'px'; } else { pan.style.top=(r.bottom+6)+'px'; }
+  }
+  function openFor(sel){
+    close(false);
+    const multi=sel.multiple && !!sel.dataset.multi;
+    const opts=[...sel.options];
+    const allVal=multi&&opts[0]?opts[0].value:null;
+    const picked=multi?opts.slice(1).filter(o=>o.selected).map(o=>o.value):[];
+    const back=document.createElement('div'); back.className='cdd-back';
+    const pan=document.createElement('div'); pan.className='cdd-pan';
+    back.onclick=()=>close(multi);
+    document.body.appendChild(back); document.body.appendChild(pan);
+    open={sel,pan,back,multi,picked,allVal};
+    function draw(){
+      const isOn=o=>multi?(o.value===allVal?!picked.length:picked.includes(o.value)):(o.selected);
+      pan.innerHTML=(multi?`<div class="cdd-head">Select all that apply</div>`:'')
+        +`<div class="cdd-list">`+opts.map((o,i)=>`<div class="cdd-opt${isOn(o)?' on':''}" data-i="${i}">`
+          +(multi?`<span class="cdd-box">${isOn(o)?'✓':''}</span>`:`<span class="cdd-mark">${isOn(o)?'✓':''}</span>`)
+          +`<span class="cdd-t">${esc(o.text)}</span></div>`).join('')+`</div>`
+        +(multi?`<div class="cdd-foot"><button class="cdd-clear" type="button">Clear</button><button class="cdd-done" type="button">Done</button></div>`:'');
+      pan.querySelectorAll('.cdd-opt').forEach(el=>el.onclick=()=>{
+        const o=opts[+el.dataset.i];
+        if(!multi){ close(false); if(sel.value!==o.value){ sel.value=o.value; sync(sel); sel.dispatchEvent(new Event('change',{bubbles:true})); } return; }
+        if(o.value===allVal){ picked.length=0; }
+        else { const k=picked.indexOf(o.value); if(k>=0) picked.splice(k,1); else picked.push(o.value); }
+        const keep=pan.querySelector('.cdd-list').scrollTop; draw(); pan.querySelector('.cdd-list').scrollTop=keep;
+      });
+      const c=pan.querySelector('.cdd-clear'); if(c) c.onclick=()=>{ picked.length=0; draw(); };
+      const d=pan.querySelector('.cdd-done'); if(d) d.onclick=()=>close(true);
+    }
+    draw(); place(sel._cddBtn,pan);
+    const cur=pan.querySelector('.cdd-opt.on'); if(cur && !multi) cur.scrollIntoView({block:'nearest'});
+    window.addEventListener('resize',onWin); window.addEventListener('scroll',onWin,true);
+  }
+  function enhance(sel){
+    if(sel._cddBtn || !sel.parentNode) return;
+    const b=document.createElement('button'); b.type='button';
+    b.className=sel.className.replace(/\bcdd-on\b/,'')+' cdd-btn';
+    b.style.cssText=sel.style.cssText;
+    b.setAttribute('aria-label',sel.getAttribute('aria-label')||'Choose');
+    b.onclick=e=>{ e.preventDefault(); e.stopPropagation(); openFor(sel); };
+    sel._cddBtn=b; sel.classList.add('cdd-on');
+    sel.parentNode.insertBefore(b,sel.nextSibling);
+    sel.addEventListener('change',()=>sync(sel));
+    sync(sel);
+  }
+  function scan(root){ (root.querySelectorAll?root:document).querySelectorAll('select.eq-filter-select').forEach(enhance); if(root.matches&&root.matches('select.eq-filter-select')) enhance(root); }
+  function start(){
+    scan(document);
+    new MutationObserver(ms=>{ for(const m of ms){ m.addedNodes&&m.addedNodes.forEach(n=>{ if(n.nodeType===1) scan(n); }); } }).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start); else start();
+})();
+</script>
 <script id="ezfScript">
 (function(){
   const EZF_PROXY = "https://ezspare.shmueleidelman-work.workers.dev";
@@ -23710,7 +23839,7 @@ function fmtMemberBadgeD(memberStr) {
     else if(arg && typeof arg==='object'){ c = arg; callId = arg.id||null; }
     else return;
     const saved = (callId && c.ezSpareFitment) ? c.ezSpareFitment : null;
-    st = { callId, fromSaved:!!saved,
+    st = { callId, fromSaved:!!saved, lookupOnly:!!(arg&&arg._lookup),
       year:(saved&&saved.year)||(c.carYear?String(c.carYear):''),
       make:(saved&&saved.make)||'', model:(saved&&saved.model)||'', option:(saved&&saved.option)||'',
       spec: saved };
@@ -23806,7 +23935,7 @@ function fmtMemberBadgeD(memberStr) {
       buttons = st.fromSaved
         ? `<button class="ezf-relookup" onclick="ezfRelookup()">↻ Look up again</button>`
         : (s.size_1?`<button class="ezf-save" onclick="ezfSaveToCall()">💾 Save to call</button>`:'');
-    } else {
+    } else if(!st.lookupOnly) {
       buttons = s.size_1?`<button class="ezf-save" onclick="ezfApplyToForm()">💾 Save to call</button>`:'';
     }
     return `
