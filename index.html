@@ -1672,8 +1672,8 @@ textarea.input{min-height:80px;resize:vertical;}
           <option value="all">All members</option>
           <option value="member">Responders</option>
           <option value="observer">Observers</option>
-          <option value="dispatch">Dispatch</option>
-          <option value="admin">Admin</option>
+          <option value="dispatch">Dispatchers</option>
+          <option value="admin">Admins</option>
           <option value="chief">Chiefs</option>
           <option value="searchsup">Search Supervisors</option>
         </select>
@@ -3600,11 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031133';
-const APP_BUILD = 'Build 2026-12-03 11:33';
+const APP_BUILD_ID = '202612031137';
+const APP_BUILD = 'Build 2026-12-03 11:37';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
     'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
     'New call / edit call: tap Make, Model, Year or Color and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself. Color not listed? Type it (e.g. Teal).',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
@@ -4577,6 +4578,35 @@ function callCaller(phone, name){
     <button onclick="_openScheme('whatsapp://send?phone=${wa}');document.getElementById('callCallerSheet').remove();" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#25d366;color:#fff;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;margin-bottom:10px;">💬 WhatsApp</button>
     <button onclick="_openScheme('tel:${phone}');document.getElementById('callCallerSheet').remove();" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--navy);color:#fff;border:none;border-radius:12px;padding:15px;font-size:16px;font-weight:700;font-family:inherit;cursor:pointer;margin-bottom:10px;">📞 Phone Call</button>
     <button onclick="document.getElementById('callCallerSheet').remove();" style="width:100%;background:transparent;border:none;color:var(--text3);font-size:15px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit;">Cancel</button>
+  </div>`;
+  document.body.appendChild(ov);
+}
+// Member phone button (Dec 2026): Call or Text, by phone or WhatsApp.
+function contactMember(phone, name){
+  const digits=String(phone||'').replace(/[^\d]/g,'');
+  if(!digits){ showToast('No phone number'); return; }
+  const wa = digits.length===10 ? '1'+digits : digits;
+  const sms = digits.length===10 ? '+1'+digits : '+'+digits;
+  const nm=(name||'').toString().trim();
+  const old=document.getElementById('contactMemberSheet'); if(old) old.remove();
+  const ov=document.createElement('div');
+  ov.id='contactMemberSheet';
+  ov.style.cssText='position:fixed;inset:0;z-index:10001;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  const close="document.getElementById('contactMemberSheet').remove();";
+  const btn=(url,label,bg)=>`<button onclick="_openScheme('${url}');${close}" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;background:${bg};color:#fff;border:none;border-radius:12px;padding:14px 8px;font-size:15px;font-weight:700;font-family:inherit;cursor:pointer;">${label}</button>`;
+  const head=t=>`<div style="font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:var(--text3);margin:4px 2px 6px;">${t}</div>`;
+  ov.innerHTML=`<div style="background:#fff;border-radius:18px 18px 0 0;width:100%;max-width:460px;padding:18px 16px calc(16px + env(safe-area-inset-bottom));">
+    <div style="text-align:center;margin-bottom:12px;">
+      ${nm?`<div style="font-size:18px;font-weight:800;color:var(--navy);">${nm}</div>`:''}
+      <div style="font-size:13px;font-weight:600;color:var(--text3);margin-top:2px;">${formatPhone(phone)}</div>
+    </div>
+    ${head('Phone')}
+    <div style="display:flex;gap:8px;margin-bottom:12px;">${btn('tel:'+digits,'📞 Call','var(--navy)')}${btn('sms:'+sms,'💬 Text','#0a84ff')}</div>
+    ${head('WhatsApp')}
+    <div style="display:flex;gap:8px;margin-bottom:6px;">${btn('whatsapp://send?phone='+wa,'🟢 Message','#25d366')}</div>
+    <div style="font-size:11px;color:var(--text3);text-align:center;margin-bottom:8px;">Opens their WhatsApp chat — tap 📞 there to call on WhatsApp.</div>
+    <button onclick="${close}" style="width:100%;background:transparent;border:none;color:var(--text3);font-size:15px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit;">Cancel</button>
   </div>`;
   document.body.appendChild(ov);
 }
@@ -14831,7 +14861,7 @@ function renderMemberDir() {
         <div class="list-sub">${formatPhone(m.phone)||'No phone'} · <span style="color:var(--blue);font-size:10px;font-weight:700;">${[...new Set(String(m.roleStr||m.role||'member').split(',').map(r=>r.trim()).filter(Boolean))].map(r=>_roleWord(r).toUpperCase()).join(' · ')}</span></div>
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        ${m.phone?`<button class="mem-btn mem-btn-call" onclick="event.stopPropagation();window.location='tel:${m.phone}'" title="Call">📞</button>`:''}
+        ${m.phone?`<button class="mem-btn mem-btn-call" onclick="event.stopPropagation();contactMember('${m.phone}','${String(m.name||'').replace(/['"<>]/g,'')}')" title="Call or text">📞</button>`:''}
         ${SESSION.role==='admin'?`<button class="mem-btn" onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" title="Edit role">✏️</button>`:''}
         ${SESSION.role==='dispatch'?`<button class="mem-btn" onclick="event.stopPropagation();openEditMemberRole('${m.unit||m.id}')" title="View member info">ℹ️</button>`:''}
       </div>
