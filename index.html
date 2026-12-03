@@ -3600,12 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031146';
-const APP_BUILD = 'Build 2026-12-03 11:46';
+const APP_BUILD_ID = '202612031147';
+const APP_BUILD = 'Build 2026-12-03 11:47';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'Members: "Admin" now only shows for admins (gold ADMIN tag next to the name). Everyone else sees Chief, Dispatcher, Search Supervisor or Responder. BC-112 added as a Chief.',
+    'Members: "Admin" now only shows for admins and dispatchers (gold ADMIN tag next to the name). Everyone else sees Chief, Dispatcher, Search Supervisor or Responder. BC-112 added as a Chief.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
     'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
     'New call / edit call: tap Make, Model, Year or Color and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself. Color not listed? Type it (e.g. Teal).',
@@ -14837,7 +14837,7 @@ function renderMemberDir() {
   let list=[...STATE.members];
   // "Admin" is only an app-permissions word — only admins see it (owner, Dec 3 2026).
   // Everyone else sees Chief / Dispatcher / Search Supervisor / Responder.
-  const isAdm=SESSION.role==='admin';
+  const isAdm=SESSION.role==='admin'||SESSION.role==='dispatch';   // admins + dispatchers see who's an admin
   try{
     const fs=document.getElementById('memberFilterSelect');
     if(fs){
