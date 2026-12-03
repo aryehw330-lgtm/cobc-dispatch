@@ -20944,12 +20944,17 @@ function renderChkFull() {
   // Build location tabs from actual items
   const locs=[...new Set(STATE.equipment.filter(e=>e.equipStatus!=='Not Active').map(e=>e.location).filter(Boolean))].sort();
   if(!chkCurLoc||!locs.includes(chkCurLoc)) chkCurLoc=locs[0]||null;
+  // Location picker = drop-down (owner, Dec 3 2026) instead of a long scrolling row of pills.
   const tabEl=document.getElementById('eqLocTabs');
-  if(tabEl) tabEl.innerHTML=locs.map(loc=>{
-    const li=STATE.equipment.filter(e=>e.location===loc&&e.equipStatus!=='Not Active');
-    const iss=li.filter(e=>e.isCNC||['Missing','Damaged'].includes(e.equipStatus)).length;
-    return `<div class="chip${loc===chkCurLoc?' active':''}" onclick="chkCurLoc='${loc.replace(/'/g,"\'")}';renderChkFull();document.querySelectorAll('#eqLocTabs .chip').forEach(c=>c.classList.remove('active'));this.classList.add('active');">${loc} <span style="background:${loc===chkCurLoc?'rgba(255,255,255,.3)':'#e0e6ed'};border-radius:10px;padding:0 5px;font-size:10px;">${li.length}</span>${iss>0?`<span style="background:#fdecea;color:var(--red);border-radius:10px;padding:0 5px;font-size:10px;">${iss}</span>`:''}</div>`;
-  }).join('');
+  if(tabEl){
+    tabEl.style.display='block';
+    tabEl.innerHTML=`<select class="eq-filter-select" aria-label="Location" style="margin-bottom:8px;" onchange="chkCurLoc=this.value;renderChkFull();">`+locs.map(loc=>{
+      const li=STATE.equipment.filter(e=>e.location===loc&&e.equipStatus!=='Not Active');
+      const iss=li.filter(e=>e.isCNC||['Missing','Damaged'].includes(e.equipStatus)).length;
+      const v=String(loc).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+      return `<option value="${v}"${loc===chkCurLoc?' selected':''}>${v} (${li.length})${iss>0?' ⚠️ '+iss:''}</option>`;
+    }).join('')+`</select>`;
+  }
   renderChkItems();
 }
 
