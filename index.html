@@ -3601,11 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031343';
-const APP_BUILD = 'Build 2026-12-03 13:43';
+const APP_BUILD_ID = '202612031344';
+const APP_BUILD = 'Build 2026-12-03 13:44';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'New call: the Model list no longer closes by itself right after you pick a make.',
     'New call: more car makes — Land Rover, Maserati, Bentley, Rolls-Royce, Ferrari, Lamborghini, Aston Martin, McLaren, Saab, Suzuki, Isuzu, Smart, Oldsmobile (models come from the NHTSA car list).',
     'On Scene: once you\'re marked on scene the button goes away (undo is in Details). Dispatchers keep the button when several members are on the call, to pick who arrived; undo is only in Details.',
     'Dispatcher on duty: bigger icons. 📞 Call Dispatcher lets you choose Call, Text or WhatsApp; 🏢 Hotline calls right away, and the box shows “Calling COBC Hotline” while iPhone asks to call. ☎️ at the top is Important Numbers.',
@@ -6250,6 +6251,7 @@ function _nhtsaEnrichModelSelect(makeId, modelId, modelOtherId, make){
     Array.from(modelSel.options).map(o=>o.value).forEach(m=>{ if(m&&m!=='Other') byKey.set(nk(m),m); });
     list.forEach(m=>byKey.set(nk(m),m));
     const merged=[...byKey.values()].sort(_nhtsaSort);
+    modelSel._ctsKeep=true; setTimeout(()=>{ modelSel._ctsKeep=false; },50);   // keep an open model list open
     modelSel.innerHTML=''; modelSel.appendChild(new Option('Select model...',''));
     merged.forEach(m=>modelSel.appendChild(new Option(m,m)));
     modelSel.appendChild(new Option('Other...','Other'));
@@ -24006,6 +24008,8 @@ function fmtMemberBadgeD(memberStr) {
     let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
     let hasOther=[...sel.options].some(o=>o.value==='Other');
     if(allMakes){ opts=_allModels(); hasOther=true; }
+    // More models arrived (NHTSA) while the list is open → refresh it in place, don't close it.
+    w._reload=()=>{ if(allMakes) return; opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text})); hasOther=[...sel.options].some(o=>o.value==='Other'); draw(); };
     function draw(){
       const q=inp.value.trim().toLowerCase();
       let hits=q?opts.filter(o=>o.text.toLowerCase().includes(q)):opts;
@@ -24086,7 +24090,8 @@ function fmtMemberBadgeD(memberStr) {
       cover.onclick=e=>{ e.preventDefault(); if(sel._cts) close(sel); else open(sel); };
       wrap.appendChild(cover);
       // Form reset / list reloaded (e.g. reopening New Call) → back to the plain drop-down.
-      new MutationObserver(()=>{ if(sel._cts) close(sel); }).observe(sel,{childList:true});
+      // (Extra NHTSA models arriving just refresh the open list — sel._ctsKeep, owner Dec 3 2026.)
+      new MutationObserver(()=>{ if(!sel._cts) return; if(sel._ctsKeep && sel._cts._reload){ try{ sel._cts._reload(); return; }catch(e){} } close(sel); }).observe(sel,{childList:true});
     });
     // Color: same list look. A hidden list of the colors sits in the picker; the old swatch menu stays unused.
     COLOR_PICKS.forEach(pid=>{
