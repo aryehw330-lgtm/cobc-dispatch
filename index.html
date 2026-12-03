@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031040';
-const APP_BUILD = 'Build 2026-12-03 10:40';
+const APP_BUILD_ID = '202612031049';
+const APP_BUILD = 'Build 2026-12-03 10:49';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23760,6 +23760,8 @@ function fmtMemberBadgeD(memberStr) {
 .cts-wrap{position:absolute;inset:0;z-index:61;}
 .cts-wrap>input.input{width:100%!important;height:100%!important;padding-right:34px!important;font-size:16px!important;}
 .cts-wrap>input.input:focus{outline:none!important;box-shadow:none!important;}
+.cts-in::-webkit-search-cancel-button,.cts-in::-webkit-search-decoration{-webkit-appearance:none;display:none;}
+.cts-in{-webkit-appearance:none;appearance:none;}
 .cts-wrap .cts-list.cts-right{left:auto;right:0;}
 @keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
 .cts-x{position:absolute;right:0;top:0;bottom:0;width:38px;border:none;background:transparent;color:#8e8e93;font-size:13px;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;}
@@ -23776,6 +23778,7 @@ function fmtMemberBadgeD(memberStr) {
   function close(sel){
     const w=sel._cts; if(!w) return; w.remove(); sel._cts=null;
     if(sel._ctsOut){ document.removeEventListener('pointerdown',sel._ctsOut,true); sel._ctsOut=null; }
+    if(sel._ctsVV && window.visualViewport){ window.visualViewport.removeEventListener('resize',sel._ctsVV); sel._ctsVV=null; }
   }
   function choose(sel,val,typed){
     close(sel);
@@ -23817,7 +23820,8 @@ function fmtMemberBadgeD(memberStr) {
     const w=document.createElement('div'); w.className='cts-wrap';
     const isModel=/Model$/.test(sel.id), isYear=/Year$/.test(sel.id), isColor=!!sel._ctsColor;
     const ph=isModel?'Type model…':isYear?'Type year…':isColor?'Type color…':'Type make…';
-    w.innerHTML='<input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"'+(isYear?' inputmode="numeric"':'')+' placeholder="'+ph+'"><button type="button" class="cts-x" aria-label="Close"></button><div class="cts-list'+((isModel||isColor)?' cts-right':'')+'"></div>';
+    // type=search + a made-up name: stops iPhone's "AutoFill Contact" bar from showing over the list.
+    w.innerHTML='<input class="input cts-in" type="search" name="cobc-find-'+Date.now()+'" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done" role="combobox"'+(isYear?' inputmode="numeric"':'')+' placeholder="'+ph+'"><button type="button" class="cts-x" aria-label="Close"></button><div class="cts-list'+((isModel||isColor)?' cts-right':'')+'"></div>';
     // Typing box sits right on the drop-down; the list floats under it (nothing below moves).
     sel._ctsWrap.appendChild(w); sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
@@ -23855,6 +23859,22 @@ function fmtMemberBadgeD(memberStr) {
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
     draw();
     try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }   // keyboard comes up right away
+    // Keyboard is up: glide the box near the top of the screen and fit the list above the keyboard.
+    const vv=window.visualViewport;
+    const scroller=(()=>{ let n=sel._ctsWrap.parentNode; while(n&&n!==document.body){ const cs=getComputedStyle(n); if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight) return n; n=n.parentNode; } return null; })();
+    const fit=()=>{
+      if(sel._cts!==w) return;
+      const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
+      list.style.maxHeight=Math.max(130,Math.min(290,top+h-r.bottom-14))+'px';
+    };
+    const lift=()=>{
+      if(sel._cts!==w) return;
+      const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
+      if(r.bottom+170>top+h && scroller){ scroller.scrollBy({top:r.top-top-70,behavior:'smooth'}); setTimeout(fit,320); }
+      fit();
+    };
+    setTimeout(lift,330);
+    if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); }
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
     // Tap anywhere else → close, nothing changes.
     sel._ctsOut=e=>{ if(!w.contains(e.target) && !(sel._ctsWrap && sel._ctsWrap.contains(e.target))) close(sel); };
