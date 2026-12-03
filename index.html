@@ -3600,8 +3600,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031122';
-const APP_BUILD = 'Build 2026-12-03 11:22';
+const APP_BUILD_ID = '202612031128';
+const APP_BUILD = 'Build 2026-12-03 11:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23808,14 +23808,14 @@ function fmtMemberBadgeD(memberStr) {
 .cts-in::-webkit-search-cancel-button,.cts-in::-webkit-search-decoration{-webkit-appearance:none;display:none;}
 .cts-in{-webkit-appearance:none;appearance:none;}
 .cts-wrap .cts-list.cts-right{left:auto;right:0;}
-.cts-sheet-back{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.28);animation:ctsFade .15s ease-out;}
-.cts-sheet{position:fixed;left:10px;right:10px;top:8px;z-index:100001;background:rgba(246,246,248,.98);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:10px 10px 6px;animation:ctsDrop .18s ease-out;}
+.cts-sheet-back{position:fixed;inset:0;z-index:100000;background:transparent;}
+.cts-sheet{position:fixed;left:12px;right:12px;top:8px;z-index:100001;background:rgba(246,246,248,.98);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:13px;box-shadow:0 8px 28px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.08);padding:6px;animation:ctsDrop .16s ease-out;}
 .cts-sh-lab{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#8e8e93;margin:0 2px 6px;}
 .cts-sheet{display:flex;flex-direction:column;}
-.cts-sheet>input.input{position:relative;width:100%!important;height:46px;padding-right:44px!important;font-size:16px!important;background:#fff;}
+.cts-sheet>input.input{position:relative;width:100%!important;height:42px;padding-right:44px!important;font-size:16px!important;background:#fff;}
 .cts-sheet>input.input,.cts-sheet>input.input:focus{outline:none!important;box-shadow:none!important;border:1px solid #d1d1d6!important;border-radius:10px!important;}
-.cts-sheet>.cts-x{position:absolute;right:16px;top:41px;bottom:auto;transform:none;display:flex;align-items:center;justify-content:center;padding:0;border:none;width:30px;height:30px;border-radius:50%;background:#e5e5ea;color:#3c3c43;font-size:13px;font-weight:800;}
-.cts-sheet>.cts-list{position:static;min-width:0;margin-top:8px;box-shadow:none;background:transparent;border-radius:10px;animation:none;}
+.cts-sheet>.cts-x{position:absolute;right:12px;top:12px;bottom:auto;transform:none;display:flex;align-items:center;justify-content:center;padding:0;border:none;width:30px;height:30px;border-radius:50%;background:#e5e5ea;color:#3c3c43;font-size:13px;font-weight:800;}
+.cts-sheet>.cts-list{position:static;min-width:0;margin-top:4px;box-shadow:none;background:transparent;border-radius:10px;animation:none;}
 @keyframes ctsFade{from{opacity:0}to{opacity:1}}
 @keyframes ctsDrop{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 @keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
@@ -23885,7 +23885,6 @@ function fmtMemberBadgeD(memberStr) {
     if(sheet){
       const lab=isModel?'Model':isYear?'Year':isColor?'Color':'Make';
       w.className='cts-sheet';
-      w.insertAdjacentHTML('afterbegin','<div class="cts-sh-lab">'+lab+'</div>');
       const back=document.createElement('div'); back.className='cts-sheet-back';
       back.addEventListener('pointerdown',e=>{ e.preventDefault(); close(sel); });
       document.body.appendChild(back); document.body.appendChild(w); sel._ctsBack=back; sel._cts=w;
@@ -23940,7 +23939,7 @@ function fmtMemberBadgeD(memberStr) {
         const top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
         w.style.top=(top+8)+'px';
         const head=inp.getBoundingClientRect().bottom-w.getBoundingClientRect().top;
-        list.style.maxHeight=Math.max(120,h-16-head-10)+'px';
+        list.style.maxHeight=Math.max(110,Math.min(232,h-16-head-10))+'px';   // short list, about 5 rows
         return;
       }
       const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0;
