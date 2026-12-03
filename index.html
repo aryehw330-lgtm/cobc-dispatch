@@ -3600,11 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612030932';
-const APP_BUILD = 'Build 2026-12-03 09:32';
+const APP_BUILD_ID = '202612030939';
+const APP_BUILD = 'Build 2026-12-03 09:39';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before).',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
     'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
@@ -23716,6 +23717,78 @@ function fmtMemberBadgeD(memberStr) {
 </style>
 
 
+
+<script id="carTypeSearch">
+// Make / Model: optional "type to find" (owner, Dec 3 2026). The drop-down stays as is; a small
+// 🔍 next to the label swaps in a search box only when tapped. Picking a result sets the drop-down
+// (same as choosing it there). No match → "Use “…”" fills the Other box.
+(function(){
+  const IDS=['carMake','carModel','editCarMake','editCarModel'];
+  const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+  const st=document.createElement('style');
+  st.textContent=`.cts-btn{float:right;border:1px solid rgba(212,169,58,.45);background:rgba(212,169,58,.12);color:var(--gold-light,#e6c463);border-radius:7px;font-size:11px;font-weight:800;padding:1px 7px;line-height:1.5;cursor:pointer;font-family:inherit;}
+.cts-wrap{position:relative;}
+.cts-row{display:flex!important;gap:6px;width:100%!important;}
+.cts-row input{flex:1 1 0!important;min-width:0!important;width:auto!important;}
+.cts-x{flex-shrink:0;width:36px;border-radius:10px;border:1px solid #cfd8e3;background:#eef2f7;color:#0f2540;font-size:15px;font-weight:800;cursor:pointer;}
+.cts-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#123056,#0a1d33);border:1px solid rgba(212,169,58,.55);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:180px;}
+.cts-opt{padding:10px 12px;font-size:14px;font-weight:600;color:#fff;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;}
+.cts-opt:last-child{border-bottom:none;}
+.cts-opt b{color:var(--gold-light,#e6c463);}
+.cts-use{color:var(--gold-light,#e6c463);font-weight:800;}
+.cts-none{padding:10px 12px;font-size:13px;color:#9fb3c8;}`;
+  document.head.appendChild(st);
+  function close(sel){
+    const w=sel._cts; if(!w) return; w.remove(); sel._cts=null; sel.style.display='';
+  }
+  function choose(sel,val,typed){
+    close(sel);
+    if(sel.value!==val){ sel.value=val; sel.dispatchEvent(new Event('change',{bubbles:true})); }
+    if(val==='Other' && typed){
+      const other=document.getElementById(sel.id+'Other'); if(other){ other.style.display='block'; other.value=typed; }
+    }
+  }
+  function open(sel){
+    if(sel._cts) return;
+    if(sel.disabled){ try{ showToast('Pick the make first'); }catch(e){} return; }
+    const w=document.createElement('div'); w.className='cts-wrap';
+    w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="Type…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
+    sel.parentNode.insertBefore(w,sel.nextSibling); sel.style.display='none'; sel._cts=w;
+    const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
+    const opts=[...sel.options].filter(o=>o.value && o.value!=='Other');
+    const hasOther=[...sel.options].some(o=>o.value==='Other');
+    function draw(){
+      const q=inp.value.trim().toLowerCase();
+      let hits=q?opts.filter(o=>o.text.toLowerCase().includes(q)):opts;
+      hits=hits.slice().sort((a,b)=>(b.text.toLowerCase().startsWith(q))-(a.text.toLowerCase().startsWith(q))).slice(0,40);
+      list.innerHTML=hits.map(o=>{ const t=esc(o.text); const i=q?o.text.toLowerCase().indexOf(q):-1;
+          const lab=i>=0?esc(o.text.slice(0,i))+'<b>'+esc(o.text.slice(i,i+q.length))+'</b>'+esc(o.text.slice(i+q.length)):t;
+          return `<div class="cts-opt" data-v="${esc(o.value)}">${lab}</div>`; }).join('')
+        +(q&&hasOther?`<div class="cts-opt cts-use" data-other="1">✏️ Use “${esc(inp.value.trim())}”</div>`:'')
+        +(!hits.length&&!(q&&hasOther)?'<div class="cts-none">No match</div>':'');
+    }
+    list.addEventListener('mousedown',e=>e.preventDefault());   // keep the keyboard while tapping a result
+    list.addEventListener('click',e=>{ const o=e.target.closest('.cts-opt'); if(!o) return;
+      if(o.dataset.other) choose(sel,'Other',inp.value.trim()); else choose(sel,o.dataset.v); });
+    w.querySelector('.cts-x').onclick=()=>close(sel);
+    inp.addEventListener('input',draw);
+    inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
+    draw(); inp.focus();
+  }
+  function init(){
+    IDS.forEach(id=>{
+      const sel=document.getElementById(id); if(!sel || sel._ctsBtn) return;
+      const lab=sel.parentNode && sel.parentNode.querySelector('.input-label'); if(!lab) return;
+      const b=document.createElement('button'); b.type='button'; b.className='cts-btn'; b.textContent='🔍 Type';
+      b.onclick=e=>{ e.preventDefault(); if(sel._cts) close(sel); else open(sel); };
+      lab.appendChild(b); sel._ctsBtn=b;
+      // Form reset / list reloaded (e.g. reopening New Call) → back to the plain drop-down.
+      new MutationObserver(()=>{ if(sel._cts) close(sel); }).observe(sel,{childList:true});
+    });
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
+</script>
 <script id="cobcUpdateBar">
 // Update bar (owner, Dec 3 2026): each publish writes version.json with the new build id. The app
 // checks it when opened, when brought back to the screen, and every 5 minutes while open. If a
