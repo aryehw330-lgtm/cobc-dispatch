@@ -3601,12 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031318';
-const APP_BUILD = 'Build 2026-12-03 13:18';
+const APP_BUILD_ID = '202612031319';
+const APP_BUILD = 'Build 2026-12-03 13:19';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'On Scene: once you\'re marked on scene the button goes away (undo is in Details). Dispatchers keep the button when several members are on the call, to pick who arrived.',
+    'On Scene: once you\'re marked on scene the button goes away (undo is in Details). Dispatchers keep the button when several members are on the call, to pick who arrived; undo is only in Details.',
     'Dispatcher on duty: bigger icons. 📞 Call Dispatcher lets you choose Call, Text or WhatsApp; 🏢 Hotline calls right away, and the box shows “Calling COBC Hotline” while iPhone asks to call. ☎️ at the top is Important Numbers.',
     'Members: "Admin" now only shows for admins and dispatchers (gold ADMIN tag next to the name). Chiefs say CHIEF. Everyone else sees Chief, Dispatcher, Search Supervisor or Responder.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
@@ -9425,13 +9425,15 @@ function markMeOnScene(callId){ _setOnScene(callId,[SESSION.unit],true); showToa
 function undoMyOnScene(callId){ try{ _autoSceneUndone[callId]=1; }catch(e){} _setOnScene(callId,[SESSION.unit],false); showToast('Back to en route'); }
 // Dispatch/admin: one responder → mark them; several (or undo) → pop-up to confirm who's on scene.
 // Card button: hidden once the only responder is on scene; always there with several.
-function openOnSceneSheet(callId){
+// allowUndo: only from Details — on the card a dispatcher can only ADD on-scene (owner, Dec 3 2026).
+function openOnSceneSheet(callId, allowUndo){
   const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
   const resp=call.responders||[];
   if(!resp.length){ showToast('No responders on this call yet'); return; }
   const waiting=resp.filter(r=>!_isOnScene(r));
   // One responder, not yet on scene → mark right away. Already on scene → the list below (undo lives
   // there / in Details, never a card toggle — owner, Dec 3 2026).
+  if(!allowUndo && !waiting.length){ showToast('Everyone is on scene · to undo, open Details'); return; }
   if(resp.length===1 && !_isOnScene(resp[0])){
     const r=resp[0]; _setOnScene(callId,[r.unit],true); showToast('📍 BC-'+_normU(r.unit)+' on scene');
     return;
@@ -9443,10 +9445,10 @@ function openOnSceneSheet(callId){
   o.onclick=e=>{ if(e.target===o) o.remove(); };
   o.innerHTML='<div style="background:#1c1c1e;border:1px solid rgba(255,255,255,.15);border-radius:18px 18px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));width:100%;max-width:520px;color:#fff;">'
     +'<div style="font-size:17px;font-weight:800;margin-bottom:4px;">📍 Who’s on scene?</div>'
-    +'<div style="font-size:12.5px;color:rgba(255,255,255,.6);margin-bottom:12px;">Call #'+esc(call.callNum)+' · check everyone who arrived (84). No alert is sent.</div>'
+    +'<div style="font-size:12.5px;color:rgba(255,255,255,.6);margin-bottom:12px;">Call #'+esc(call.callNum)+' · check everyone who arrived (84). No alert is sent.'+(allowUndo?' Uncheck to undo.':' To undo, open Details.')+'</div>'
     +resp.map(r=>{ const u=_normU(r.unit), on=_isOnScene(r);
       return '<label style="display:flex;align-items:center;gap:12px;padding:12px 10px;border:1px solid rgba(255,255,255,.12);border-radius:12px;margin-bottom:8px;cursor:pointer;">'
-        +'<input type="checkbox" data-u="'+esc(u)+'" '+(on?'checked':(waiting.length?'checked':''))+' style="width:22px;height:22px;accent-color:#16a34a;">'
+        +'<input type="checkbox" data-u="'+esc(u)+'" '+(on?'checked':(waiting.length?'checked':''))+((on&&!allowUndo)?' disabled':'')+' style="width:22px;height:22px;accent-color:#16a34a;">'
         +'<span style="flex:1;font-size:15px;font-weight:700;">BC-'+esc(u)+' '+esc(r.name)+'</span>'
         +'<span style="font-size:12px;font-weight:700;color:'+(on?'#86efac':'#fcd34d')+';">'+(on?'on scene '+_sceneTime(r.onSceneAt):'en route')+'</span></label>'; }).join('')
     +'<div style="display:flex;gap:10px;margin-top:6px;">'
@@ -9458,7 +9460,7 @@ function openOnSceneSheet(callId){
     const boxes=[...o.querySelectorAll('input[data-u]')];
     const nowOn=boxes.filter(b=>b.checked).map(b=>b.dataset.u), nowOff=boxes.filter(b=>!b.checked).map(b=>b.dataset.u);
     const wasOn=new Set(resp.filter(_isOnScene).map(r=>_normU(r.unit)));
-    const add=nowOn.filter(u=>!wasOn.has(u)), remove=nowOff.filter(u=>wasOn.has(u));
+    const add=nowOn.filter(u=>!wasOn.has(u)), remove=allowUndo?nowOff.filter(u=>wasOn.has(u)):[];
     if(add.length) _setOnScene(callId,add,true);
     if(remove.length) _setOnScene(callId,remove,false);
     o.remove();
@@ -12342,7 +12344,7 @@ function _openCallDetailInner(id) {
     if(_meR && !_isOnScene(_meR)) html+=`<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="markMeOnScene('${id}')">📍 On Scene</button>`;
     else if(_meR && _isOnScene(_meR)) html+=`<button class="btn-sm btn-ghost" onclick="undoMyOnScene('${id}')">✅ On scene ${_sceneTime(_meR.onSceneAt)} · undo</button>`;
     // Open Calls details = member view (admins/dispatchers act as members there); Dispatch tab keeps it.
-    if(isDispatchRole() && (call.responders||[]).length) html+=`<button class="btn-sm" style="background:rgba(22,163,74,.15);color:#16a34a;border:1px solid rgba(22,163,74,.45);font-weight:800;" onclick="openOnSceneSheet('${id}')">📍 Mark on scene</button>`;
+    if(isDispatchRole() && (call.responders||[]).length) html+=`<button class="btn-sm" style="background:rgba(22,163,74,.15);color:#16a34a;border:1px solid rgba(22,163,74,.45);font-weight:800;" onclick="openOnSceneSheet('${id}',true)">📍 Mark on scene</button>`;
   }
   if(_iAmApprovedDetail && call.status!=='done') html+=`<button class="btn-sm" style="background:#25d366;color:#fff;border:none;" onclick="shareMyLocationOnCall('${id}')">📍 Send Live Location</button>`;
 
