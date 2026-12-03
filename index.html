@@ -3600,12 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031155';
-const APP_BUILD = 'Build 2026-12-03 11:55';
+const APP_BUILD_ID = '202612031157';
+const APP_BUILD = 'Build 2026-12-03 11:57';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'Android: Call Dispatcher now lets you choose Call, Text or WhatsApp.',
+    'Call Dispatcher now lets you choose Call, Text or WhatsApp.',
     'Members: "Admin" now only shows for admins and dispatchers (gold ADMIN tag next to the name). Chiefs say CHIEF. Everyone else sees Chief, Dispatcher, Search Supervisor or Responder.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
     'New call: Transport button removed (12 even buttons). Other now searches as you type: pick a real call type (e.g. Flat Tire – Has Spare) and the call switches to it with its questions; anything else stays a typed-in Other.',
@@ -8511,12 +8511,9 @@ function updateOnDutyBanner() {
   if (btn2) btn2.style.display = phone2 ? '' : 'none';
 }
 
-// Android goes straight to the dialer with tel:, so offer Call / Text / WhatsApp there
-// (owner, Dec 3 2026). iPhone keeps the direct call.
+// Call Dispatcher offers Call / Text / WhatsApp on every phone (owner, Dec 3 2026).
 function _dialDispatcher(phone, name){
-  const nm=String(name||'').replace(/[—'"<>]/g,'').trim();
-  if (typeof _isAndroid==='function' && _isAndroid()) { contactMember(phone, nm); return; }
-  window.location = `tel:${String(phone).replace(/\D/g,'')}`;
+  contactMember(phone, String(name||'').replace(/[—'"<>]/g,'').trim());
 }
 function callDispatchOnDuty() {
   // Use the same resolution order as updateOnDutyBanner():
