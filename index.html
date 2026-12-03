@@ -654,6 +654,7 @@ textarea.input{min-height:80px;resize:vertical;}
   .home-newcall{font-size:14px;padding:10px 16px;}
 }
 .home-top-row .scroll-row{flex:0 1 auto;}
+.home-top-row .mini-stat{text-align:center;}
 .on-duty-name{font-size:14px;font-weight:700;}
 .on-duty-sub{font-size:11px;color:rgba(255,255,255,.6);margin-top:1px;}
 .btn-label-short{display:none;}
@@ -1221,26 +1222,26 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="ds-pending-card" style="display:none;"></div>
       <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px;">
         <!-- Open / Active / Pending stacked vertically -->
-        <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;width:58px;overflow:hidden;">
-          <div class="mini-stat stat-amber" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;min-width:0;">
+        <div id="dsStatBoxes" style="display:flex;flex-direction:row;gap:6px;flex-shrink:0;">   <!-- side by side, short (Dec 2026) -->
+          <div class="mini-stat stat-amber" style="width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 3px;min-width:0;">
             <div class="mini-stat-num" id="ds-open" style="font-size:20px;">0</div>
             <div class="mini-stat-label" style="font-size:9px;">Open</div>
           </div>
-          <div class="mini-stat stat-green" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;min-width:0;">
+          <div class="mini-stat stat-green" style="width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 3px;min-width:0;">
             <div class="mini-stat-num" id="ds-active" style="font-size:20px;">0</div>
             <div class="mini-stat-label" style="font-size:8px;letter-spacing:-.2px;white-space:nowrap;">Responding</div>
           </div>
-          <div class="mini-stat" id="ds-pending-inline" onclick="openPendingModal()" style="display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;cursor:pointer;border:2px solid var(--amber);background:linear-gradient(135deg,#fef3c7,#fef9c3);animation:pendingPulse 1.8s ease-in-out infinite;min-width:0;width:100%;">
+          <div class="mini-stat" id="ds-pending-inline" onclick="openPendingModal()" style="display:none;flex-direction:column;align-items:center;justify-content:center;padding:4px 3px;cursor:pointer;border:2px solid var(--amber);background:linear-gradient(135deg,#fef3c7,#fef9c3);animation:pendingPulse 1.8s ease-in-out infinite;min-width:0;width:58px;">
             <div class="mini-stat-num" id="ds-pending" style="color:var(--amber);font-size:20px;">0</div>
             <div class="mini-stat-label" style="color:var(--amber);font-weight:700;font-size:9px;">Wait</div>
           </div>
         </div>
         <!-- On Duty full card with Call + Hotline + optional secondary -->
-        <div class="on-duty-banner" id="dispatchOnDutyRow" style="flex:1;min-width:0;margin-bottom:0;">
+        <div class="on-duty-banner" id="dispatchOnDutyRow" style="flex:1;min-width:0;margin-bottom:0;padding:6px 10px;gap:8px;">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:11px;color:rgba(255,255,255,.6);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:1px;">Dispatcher on Duty</div>
-            <div class="on-duty-name" id="dispOnDutyName">—</div>
-            <div class="on-duty-sub" id="dispOnDutyPhone">No dispatcher set</div>
+            <div style="font-size:9.5px;color:rgba(255,255,255,.6);font-weight:600;text-transform:uppercase;letter-spacing:.4px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Dispatcher on Duty</div>
+            <div class="on-duty-name" id="dispOnDutyName" style="line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">—</div>
+            <div class="on-duty-sub" id="dispOnDutyPhone" style="line-height:1.2;">No dispatcher set</div>
             <!-- Secondary dispatcher (shown when set) -->
             <div id="dispOnDuty2Wrap" style="display:none;margin-top:7px;padding-top:6px;border-top:1px solid rgba(255,255,255,.15);">
               <div style="font-size:9px;color:rgba(255,255,255,.5);font-weight:700;text-transform:uppercase;letter-spacing:.5px;">Secondary</div>
@@ -8359,7 +8360,7 @@ function updateOnDutyBanner() {
   const phoneEl = document.getElementById('onDutyPhone');
   const dispEl  = document.getElementById('dispOnDutyName');
   const dispPhEl= document.getElementById('dispOnDutyPhone');
-  if(nameEl)  nameEl.textContent  = name || '—';
+  if(nameEl)  nameEl.textContent  = name ? ((String(name).match(/^BC-?\s*\d+/i)||[name])[0].replace(/\s+/g,'')) : '—';   // home: BC number only (Dec 2026)
   if(dispEl)  dispEl.textContent  = name || '—';
   if(phoneEl) phoneEl.textContent = phone || (name ? (source==='schedule' ? 'From schedule · no phone' : 'No phone') : 'No dispatcher set');
   if(dispPhEl) dispPhEl.textContent = phone || (name ? '' : 'No dispatcher set');
@@ -9511,12 +9512,12 @@ function _callCardHTMLInner(call, mini=false) {
     const miniComplete = (_isLinkedMissing) ? '' : (iAmApproved && call.status!=='done' && !isDraft)
       ? (_cr
           ? `<div style="flex:1 1 calc(50% - 3px);text-align:center;padding:7px 10px;font-size:12px;font-weight:700;color:#7c3aed;background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);border-radius:8px;">${_cr._unsynced?'🔄 Confirming…':'⏳ '+_cr.outcome+' sent — awaiting dispatch'}</div>`
-          : `<button class="call-action" style="background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ Mark CC or CNC</button>`)
+          : `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ Mark CC or CNC</button>`)
       : '';
     // On Scene button on the member's own card (Dec 2026)
     const _meResp=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit));
     const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp && !_isOnScene(_meResp))
-      ? `<button class="call-action" style="background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:800;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>` : '';
+      ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>` : '';
     // Dispatch approval banner — shown to dispatch/admin when a member has requested completion
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
