@@ -3599,9 +3599,23 @@ textarea.input{min-height:80px;resize:vertical;}
 // ═══════════════════════════════════════════════════════
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
-const APP_BUILD = 'Build 2026-07-23a · auto-update';
+// Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
+const APP_BUILD_ID = '202612030932';
+const APP_BUILD = 'Build 2026-12-03 09:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-03', notes:[
+    'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button.',
+    'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
+    'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
+    '"Active" is now called "Responding" everywhere.',
+    'Tap the vehicle on a call to see a picture of that car.',
+    'Calls refresh by themselves if the connection drops, so a closed or deleted call never stays stuck on your screen.',
+    'New COBC-style drop-downs. Equipment Category and Location let you pick several at once.',
+    'Members: smaller cards, a filter drop-down (Responders, Observers, Dispatch, Admin, Chiefs, Search Supervisors), every role shown, CHIEF tags.',
+    'Dispatch tabs (Responding / History / Draft / Schedule) fit the screen. Equipment pills are now All / In / Out.',
+    'More → Info: look up any car\'s EZ-Spare size, or open the EZ-Spare website.',
+  ]},
   { date:'2026-07-23', notes:[
     'Multi-vehicle Car tab: COBC Truck 2/3 (and future COBC vehicles) now have their own shift schedule, live status, and sign-in/out — pick the vehicle at the top of the Car tab.',
     'Faster notifications: broad alerts now fan out to everyone at once (FCM topics) instead of one-by-one.',
@@ -3639,6 +3653,9 @@ function _buildToken(s){ const m=String(s||'').match(/(\d{4}-\d{2}-\d{2}[a-z]?)/
 // foreground, so the page can never reload out from under you later in a session.
 let _verChecked=false;
 function _checkAppVersion(){
+  // Dec 2026: replaced by the update bar (version.json) — no Firestore read needed.
+  try{ if(window._checkUpdateBar) window._checkUpdateBar(); }catch(e){}
+  return;
   try{
     if(typeof firebase==='undefined' || !_firebaseReady) return;
     _verChecked=true;
@@ -23698,6 +23715,47 @@ function fmtMemberBadgeD(memberStr) {
 .ezf-relookup{width:100%;padding:13px;border:1px solid rgba(255,255,255,.25);border-radius:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.08);color:#fff;}
 </style>
 
+
+<script id="cobcUpdateBar">
+// Update bar (owner, Dec 3 2026): each publish writes version.json with the new build id. The app
+// checks it when opened, when brought back to the screen, and every 5 minutes while open. If a
+// newer build is out, a bar at the top says so with an Update button. Never reloads by itself.
+(function(){
+  let lastCheck=0, hiddenUntil=0, shown=false;
+  function bar(id){
+    if(shown || Date.now()<hiddenUntil) return; shown=true;
+    const b=document.createElement('div'); b.id='updateBar';
+    b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:linear-gradient(135deg,#123056,#0a1d33);border-bottom:2px solid #d4a93a;box-shadow:0 4px 16px rgba(0,0,0,.45);display:flex;align-items:center;gap:10px;color:#fff;font-family:inherit;';
+    b.innerHTML='<div style="font-size:20px;">🔄</div><div style="flex:1;min-width:0;font-size:13.5px;font-weight:700;line-height:1.25;">New version of COBC is ready<div style="font-size:11.5px;font-weight:600;color:#9fb3c8;">What changed: More → Settings → What\'s New</div></div>'
+      +'<button type="button" id="updateBarGo" style="flex-shrink:0;border:none;border-radius:10px;padding:9px 14px;font-family:inherit;font-size:14px;font-weight:800;color:#0f2540;background:linear-gradient(135deg,#e6c463,#b8902a);cursor:pointer;">Update</button>'
+      +'<button type="button" id="updateBarX" aria-label="Later" style="flex-shrink:0;border:none;background:none;color:#9fb3c8;font-size:18px;padding:4px 2px;cursor:pointer;">✕</button>';
+    document.body.appendChild(b);
+    document.getElementById('updateBarX').onclick=()=>{ b.remove(); shown=false; hiddenUntil=Date.now()+30*60000; };
+    document.getElementById('updateBarGo').onclick=async()=>{
+      const g=document.getElementById('updateBarGo'); g.textContent='Updating…'; g.disabled=true;
+      try{ localStorage.setItem('cobc_just_updated', String(id)); }catch(e){}
+      try{ const rs=await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r=>r.update().catch(()=>{}))); }catch(e){}
+      try{ await fetch(location.pathname,{cache:'reload'}); }catch(e){}
+      location.replace(location.pathname+'?v='+encodeURIComponent(id)+location.hash);
+    };
+  }
+  async function check(force){
+    if(document.visibilityState!=='visible') return;
+    if(!force && Date.now()-lastCheck<60000) return; lastCheck=Date.now();
+    try{
+      const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
+      if(!r.ok) return; const v=await r.json();
+      if(v && v.id && String(v.id)>String(APP_BUILD_ID)) bar(v.id);
+    }catch(e){}
+  }
+  window._checkUpdateBar=()=>check(false);
+  setTimeout(()=>check(true),4000);
+  setInterval(()=>check(false),5*60000);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(false); });
+  try{ const j=localStorage.getItem('cobc_just_updated'); if(j){ localStorage.removeItem('cobc_just_updated');
+    if(String(j)<=String(APP_BUILD_ID)) setTimeout(()=>{ try{ showToast('✅ Updated to the latest version'); }catch(e){} },2500); } }catch(e){}
+})();
+</script>
 <script id="cobcDropdowns">
 // COBC drop-downs (owner, Dec 3 2026): every filter drop-down (.eq-filter-select) opens our own
 // COBC-styled list instead of the phone's native menu. A <select multiple data-multi="fnName"> gets
@@ -24111,7 +24169,7 @@ function fmtMemberBadgeD(memberStr) {
   document.title='COBC TEST';
   var b=document.createElement('div'); b.id='testAppBanner';
   b.textContent='🧪 TEST APP — not real calls';
-  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:2147483000;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;background:#dc2626;color:#fff;font:800 11px/1.2 -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.5px;pointer-events:none;';
+  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:1500;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;background:#dc2626;color:#fff;font:800 11px/1.2 -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.5px;pointer-events:none;';
   document.body.appendChild(b);
 }catch(e){} })();
 </script>
