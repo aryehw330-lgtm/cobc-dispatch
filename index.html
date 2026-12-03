@@ -2800,7 +2800,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="input-group" style="margin-bottom:0;">
           <label class="input-label">Model</label>
           <select class="input" id="carModel" onchange="onCarModelChange()" disabled>
-            <option value="">Select make first</option>
+            <option value="">Type model…</option>
           </select>
           <input class="input" type="text" id="carModelOther" placeholder="Enter model..." autocomplete="off" style="display:none;margin-top:6px;"/>
         </div>
@@ -3086,7 +3086,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="input-group" style="margin-bottom:0;">
           <label class="input-label">Model</label>
           <select class="input" id="editCarModel" onchange="onCarModelChange('editCarModel','editCarModelOther')" disabled>
-            <option value="">Select make first</option>
+            <option value="">Type model…</option>
           </select>
           <input class="input" type="text" id="editCarModelOther" placeholder="Enter model..." autocomplete="off" style="display:none;margin-top:6px;"/>
         </div>
@@ -3601,12 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031001';
-const APP_BUILD = 'Build 2026-12-03 10:01';
+const APP_BUILD_ID = '202612031006';
+const APP_BUILD = 'Build 2026-12-03 10:06';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before). Only know the model? Type it under Model and the make fills in by itself.',
+    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before). Only know the model? Tap the Model box (or its 🔍 Type) and type it; the make fills in by itself.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
     'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
@@ -6160,7 +6160,7 @@ function onCarMakeChange(makeId, modelId, makeOtherId, modelOtherId) {
   else { makeOther.style.display='none'; makeOther.value=''; }
   modelSel.innerHTML='';
   modelOther.style.display='none'; modelOther.value='';
-  if(!val){ modelSel.disabled=true; modelSel.innerHTML='<option value="">Select make first</option>'; return; }
+  if(!val){ modelSel.disabled=true; modelSel.innerHTML='<option value="">Type model…</option>'; return; }
   modelSel.disabled=false;
   modelSel.appendChild(new Option('Select model...',''));
   const key = val.replace(/ /g,'_');
@@ -6266,7 +6266,7 @@ function readEditCar(){
   if(make==='Other') make=(document.getElementById('editCarMakeOther')?.value||'').trim();
   let model=(document.getElementById('editCarModel')?.value||'').trim();
   if(model==='Other'||model==='') model=(document.getElementById('editCarModelOther')?.value||model||'').trim();
-  if(model==='Select model...'||model==='Select make first') model='';
+  if(model==='Select model...'||model==='Type model…') model='';
   return {
     carMake: make||null,
     carModel: model||null,
@@ -10182,7 +10182,7 @@ function clearNewCallForm() {
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
-  const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Select make first</option>';_md.disabled=true;}
+  const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Type model…</option>';_md.disabled=true;}
   const _mdo=document.getElementById('carModelOther'); if(_mdo)_mdo.style.display='none';
   const zb=document.getElementById('callZoneBadge'); if(zb){zb.style.display='none';zb.textContent='';}
   _lastCallLatLng=null;
@@ -10740,7 +10740,7 @@ async function _createCallInner() {
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
-  const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Select make first</option>';_md.disabled=true;}
+  const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Type model…</option>';_md.disabled=true;}
   try{ setColorPick('carColorPick',''); }catch(e){}
   document.querySelectorAll('.flood-need-btn.active').forEach(b=>{b.classList.remove('active');b.dataset.qty='';});
   const _fqw=document.getElementById('floodQtyWrap'); if(_fqw) _fqw.innerHTML='';
@@ -23777,7 +23777,7 @@ function fmtMemberBadgeD(memberStr) {
     const allMakes=sel.disabled && /Model$/.test(sel.id);   // no make yet → search models of every make
     const w=document.createElement('div'); w.className='cts-wrap';
     w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="Type…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
-    sel.parentNode.insertBefore(w,sel.nextSibling); sel.style.display='none'; sel._cts=w;
+    const anchor=sel._ctsWrap||sel; anchor.parentNode.insertBefore(w,anchor.nextSibling); sel.style.display='none'; sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
     let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
     let hasOther=[...sel.options].some(o=>o.value==='Other');
@@ -23809,6 +23809,18 @@ function fmtMemberBadgeD(memberStr) {
       const b=document.createElement('button'); b.type='button'; b.className='cts-btn'; b.textContent='🔍 Type';
       b.onclick=e=>{ e.preventDefault(); if(sel._cts) close(sel); else open(sel); };
       lab.appendChild(b); lab.classList.add('cts-lab'); sel._ctsBtn=b;
+      // Model with no make yet (locked drop-down): tapping it opens the type-to-find search instead
+      // of doing nothing (owner, Dec 3 2026). A see-through cover sits on the locked box only.
+      if(/Model$/.test(id)){
+        const wrap=document.createElement('div'); wrap.style.position='relative'; sel._ctsWrap=wrap;
+        sel.parentNode.insertBefore(wrap,sel); wrap.appendChild(sel);
+        const cover=document.createElement('div');
+        cover.style.cssText='position:absolute;inset:0;cursor:pointer;display:none;';
+        cover.onclick=e=>{ e.preventDefault(); open(sel); };
+        wrap.appendChild(cover);
+        const sync=()=>{ cover.style.display=sel.disabled?'block':'none'; };
+        new MutationObserver(sync).observe(sel,{attributes:true,attributeFilter:['disabled']}); sync();
+      }
       // Form reset / list reloaded (e.g. reopening New Call) → back to the plain drop-down.
       new MutationObserver(()=>{ if(sel._cts) close(sel); }).observe(sel,{childList:true});
     });
