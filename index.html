@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031058';
-const APP_BUILD = 'Build 2026-12-03 10:58';
+const APP_BUILD_ID = '202612031110';
+const APP_BUILD = 'Build 2026-12-03 11:10';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23785,7 +23785,7 @@ function fmtMemberBadgeD(memberStr) {
   function close(sel){
     const w=sel._cts; if(!w) return; w.remove(); sel._cts=null;
     if(sel._ctsOut){ document.removeEventListener('pointerdown',sel._ctsOut,true); sel._ctsOut=null; }
-    if(sel._ctsVV && window.visualViewport){ window.visualViewport.removeEventListener('resize',sel._ctsVV); sel._ctsVV=null; }
+    if(sel._ctsVV && window.visualViewport){ window.visualViewport.removeEventListener('resize',sel._ctsVV); window.visualViewport.removeEventListener('scroll',sel._ctsVV); sel._ctsVV=null; }
   }
   function choose(sel,val,typed){
     close(sel);
@@ -23870,16 +23870,18 @@ function fmtMemberBadgeD(memberStr) {
     // ABOVE it when the keyboard leaves no room underneath, like iPhone menus do (Dec 3 2026).
     const vv=window.visualViewport;
     const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
-    let first=true;
+    // Decide above/below ONCE when tapped (planning for the keyboard), then only resize the list —
+    // it never switches sides while the keyboard opens (owner: it jumped above, then shot down).
+    let dir=null;
     const fit=()=>{
       if(sel._cts!==w) return;
       const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0;
       let h=vv?vv.height:window.innerHeight;
-      // Before the keyboard has opened, plan for it (about 45% of the screen on a phone).
-      if(first && touch && h>window.innerHeight*0.8) h=window.innerHeight*0.55;
-      first=false;
+      // Keyboard not up yet: plan for it (iPhone keyboard + bar is about 380 points tall).
+      if(touch && h>window.innerHeight-120) h=Math.max(200,window.innerHeight-380);
       const below=top+h-r.bottom-12, above=r.top-top-12;
-      if(below<170 && above>below){
+      if(!dir) dir=(below<170 && above>below)?'up':'down';
+      if(dir==='up'){
         list.style.top='auto'; list.style.bottom='calc(100% + 6px)';
         list.style.maxHeight=Math.max(120,Math.min(290,above))+'px';
       } else {
@@ -23888,7 +23890,7 @@ function fmtMemberBadgeD(memberStr) {
       }
     };
     fit();
-    if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); }
+    if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); vv.addEventListener('scroll',sel._ctsVV); }
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
     // Tap anywhere else → close, nothing changes.
     sel._ctsOut=e=>{ if(!w.contains(e.target) && !(sel._ctsWrap && sel._ctsWrap.contains(e.target))) close(sel); };
