@@ -3600,12 +3600,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612030945';
-const APP_BUILD = 'Build 2026-12-03 09:45';
+const APP_BUILD_ID = '202612030948';
+const APP_BUILD = 'Build 2026-12-03 09:48';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before).',
+    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before). Only know the model? Type it under Model and the make fills in by itself.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
     'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
@@ -23749,27 +23749,51 @@ function fmtMemberBadgeD(memberStr) {
       const other=document.getElementById(sel.id+'Other'); if(other){ other.style.display='block'; other.value=typed; }
     }
   }
+  // Every model we know (built-in list + full lists already downloaded on this phone), with its make.
+  function _allModels(){
+    const out=[], seen=new Set();
+    const add=(make,model)=>{ make=String(make).replace(/_/g,' '); const k=make.toLowerCase().replace(/[^a-z0-9]/g,'')+'|'+String(model).toLowerCase().replace(/[^a-z0-9]/g,''); if(!model||seen.has(k)) return; seen.add(k); out.push({value:model,text:String(model),make}); };
+    try{ Object.keys(CAR_DATA||{}).forEach(mk=>{ if(mk!=='Other') (CAR_DATA[mk]||[]).forEach(m=>add(mk,m)); }); }catch(e){}
+    try{ const c=_nhtsaCache(); Object.keys(c).forEach(k=>{ const mk=k.replace(/\b\w/g,x=>x.toUpperCase()); ((c[k]||{}).m||[]).forEach(m=>add(mk,m)); }); }catch(e){}
+    return out;
+  }
+  // Model picked with no make: set the make first (that loads its models), then the model.
+  function pickModelAnyMake(modelSel,make,model,typed){
+    close(modelSel);
+    const makeSel=document.getElementById(modelSel.id.replace(/Model$/,'Make')); if(!makeSel) return;
+    let mv='Other';
+    if(make){ const hit=[...makeSel.options].find(o=>o.value.toLowerCase()===make.toLowerCase()||o.text.toLowerCase()===make.toLowerCase()); if(hit) mv=hit.value; else { makeSel.appendChild(new Option(make,make)); mv=make; } }
+    makeSel.value=mv; makeSel.dispatchEvent(new Event('change',{bubbles:true}));
+    if(model!=='Other' && ![...modelSel.options].some(o=>o.value===model)){ const oth=[...modelSel.options].find(o=>o.value==='Other'); modelSel.insertBefore(new Option(model,model),oth||null); }
+    if(model==='Other' && ![...modelSel.options].some(o=>o.value==='Other')) modelSel.appendChild(new Option('Other...','Other'));
+    modelSel.disabled=false; modelSel.value=model; modelSel.dispatchEvent(new Event('change',{bubbles:true}));
+    if(model==='Other' && typed){ const ot=document.getElementById(modelSel.id+'Other'); if(ot){ ot.style.display='block'; ot.value=typed; } }
+    if(mv==='Other'){ const mo=document.getElementById(makeSel.id+'Other'); if(mo){ mo.style.display='block'; mo.placeholder='Make (if known)…'; } }
+  }
   function open(sel){
     if(sel._cts) return;
-    if(sel.disabled){ try{ showToast('Pick the make first'); }catch(e){} return; }
+    const allMakes=sel.disabled && /Model$/.test(sel.id);   // no make yet → search models of every make
     const w=document.createElement('div'); w.className='cts-wrap';
     w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="Type…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
     sel.parentNode.insertBefore(w,sel.nextSibling); sel.style.display='none'; sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
-    const opts=[...sel.options].filter(o=>o.value && o.value!=='Other');
-    const hasOther=[...sel.options].some(o=>o.value==='Other');
+    let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
+    let hasOther=[...sel.options].some(o=>o.value==='Other');
+    if(allMakes){ opts=_allModels(); hasOther=true; }
     function draw(){
       const q=inp.value.trim().toLowerCase();
       let hits=q?opts.filter(o=>o.text.toLowerCase().includes(q)):opts;
       hits=hits.slice().sort((a,b)=>(b.text.toLowerCase().startsWith(q))-(a.text.toLowerCase().startsWith(q))).slice(0,40);
+      if(allMakes && !q){ list.innerHTML='<div class="cts-none">Type the model — the make fills in by itself</div>'; return; }
       list.innerHTML=hits.map(o=>{ const t=esc(o.text); const i=q?o.text.toLowerCase().indexOf(q):-1;
           const lab=i>=0?esc(o.text.slice(0,i))+'<b>'+esc(o.text.slice(i,i+q.length))+'</b>'+esc(o.text.slice(i+q.length)):t;
-          return `<div class="cts-opt" data-v="${esc(o.value)}">${lab}</div>`; }).join('')
+          return `<div class="cts-opt" data-v="${esc(o.value)}"${o.make?` data-make="${esc(o.make)}"`:''}>${lab}${o.make?` <span style="color:#9fb3c8;font-weight:600;">· ${esc(o.make)}</span>`:''}</div>`; }).join('')
         +(q&&hasOther?`<div class="cts-opt cts-use" data-other="1">✏️ Use “${esc(inp.value.trim())}”</div>`:'')
         +(!hits.length&&!(q&&hasOther)?'<div class="cts-none">No match</div>':'');
     }
     list.addEventListener('mousedown',e=>e.preventDefault());   // keep the keyboard while tapping a result
     list.addEventListener('click',e=>{ const o=e.target.closest('.cts-opt'); if(!o) return;
+      if(allMakes){ pickModelAnyMake(sel,o.dataset.other?'':o.dataset.make,o.dataset.other?'Other':o.dataset.v,o.dataset.other?inp.value.trim():''); return; }
       if(o.dataset.other) choose(sel,'Other',inp.value.trim()); else choose(sel,o.dataset.v); });
     w.querySelector('.cts-x').onclick=()=>close(sel);
     inp.addEventListener('input',draw);
