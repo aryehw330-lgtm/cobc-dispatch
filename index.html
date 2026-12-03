@@ -9267,7 +9267,7 @@ function _setOnScene(callId, units, on){
   return attempt(0);
 }
 function markMeOnScene(callId){ _setOnScene(callId,[SESSION.unit],true); showToast('📍 You’re marked on scene'); }
-function undoMyOnScene(callId){ _setOnScene(callId,[SESSION.unit],false); showToast('Back to en route'); }
+function undoMyOnScene(callId){ try{ _autoSceneUndone[callId]=1; }catch(e){} _setOnScene(callId,[SESSION.unit],false); showToast('Back to en route'); }
 // Dispatch/admin: one responder → mark them; several → pop-up to confirm who's on scene.
 function openOnSceneSheet(callId){
   const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
@@ -13064,6 +13064,7 @@ function stopLocationSharing(callId){
   } catch(e){}
 }
 
+const _autoSceneHits = {}, _autoSceneUndone = {}; // auto on-scene counters / member pressed undo
 const _liveEtaLast = {}; // callId -> last real drive time while sharing location
 async function _writeLiveLocation(callId, lat, lng){
   const now = Date.now();
@@ -13088,6 +13089,21 @@ async function _writeLiveLocation(callId, lat, lng){
     // Fall back to OSRM if Google routing is unavailable
     try { const d=_locDestCache[callId]; if(d) liveEtaMin = await calcOsrmEtaMin(lat, lng, d.lat, d.lng); } catch(e2){}
   }
+
+  // Auto on scene (84): 2 readings in a row within ~150 m of the call (Dec 2 2026). No alert.
+  try {
+    const d = _locDestCache[callId];
+    const meR = (call.responders||[]).find(r => _normU(r.unit) === _normU(SESSION.unit));
+    if (d && meR && !_isOnScene(meR) && !(_autoSceneUndone[callId])) {
+      const near = _haversineMi(d.lat, d.lng, lat, lng) * 1609.34 <= 150;
+      _autoSceneHits[callId] = near ? (_autoSceneHits[callId]||0) + 1 : 0;
+      if (_autoSceneHits[callId] >= 2) {
+        _autoSceneHits[callId] = 0;
+        _setOnScene(callId, [SESSION.unit], true);
+        showToast('📍 You’re at the call — marked on scene');
+      }
+    }
+  } catch(eS){}
 
   const payload = { lat, lng, locationAt: now, name: SESSION.name };
   if (liveEtaMin != null){ payload.liveEtaMin = liveEtaMin; payload.liveEtaAt = now; }
