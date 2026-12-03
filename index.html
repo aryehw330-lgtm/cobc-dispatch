@@ -7105,6 +7105,15 @@ function initFirestore(){
       }catch(e){ console.warn('calls resync merge:',e); }
     }).catch(e=>console.warn('calls resync:',e)).finally(()=>{ _resyncInFlight=false; });
   };
+  // Safety net (Dec 3 2026): a phone's live connection can freeze silently (Android after the
+  // screen was off, Wi-Fi <-> cell). While the app is open, if nothing has arrived for a minute,
+  // quietly re-check for changed / finished / deleted calls. Only a few reads per minute.
+  if(!window._callsWatchdog){ window._callsWatchdog=setInterval(function(){
+    try{ if(document.visibilityState!=='visible' || typeof SESSION==='undefined' || !SESSION || !SESSION.unit) return;
+      if(Date.now()-(window._callsSnapAt||0) < 60000) return;
+      window._callsSnapAt=Date.now();
+      window._forceCallsResync && window._forceCallsResync();
+    }catch(e){} }, 60000); }
   // Members loaded from Google Sheet (loadMembersFromSheet) — Sheet is source of truth.
   // Start fallback timer: if onSnapshot hasn't fired in 5s, begin get() polling
   _snapTimer=setTimeout(()=>{if(!_snapDelivered){console.warn('Firestore onSnapshot silent — starting get() fallback');_pollFirestore();}},5000);
