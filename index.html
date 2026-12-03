@@ -1636,11 +1636,16 @@ textarea.input{min-height:80px;resize:vertical;}
         <div><div class="section-title">Members</div><div class="section-sub">Directory &amp; Contact</div></div>
       </div>
       <div class="search-bar"><span class="search-icon">🔍</span><input type="text" id="memberSearch" placeholder="Search by name or unit #…" oninput="renderMemberDir()"/></div>
-      <div class="filter-chips" id="memberFilters">
-        <div class="chip active" onclick="setMemberFilter('all',this)">All</div>
-        <div class="chip" onclick="setMemberFilter('member',this)">Responders</div>
-        <div class="chip" onclick="setMemberFilter('observer',this)">Observers</div>
-        <div class="chip" onclick="setMemberFilter('dispatch',this)">Dispatch</div>
+      <div class="filter-chips" id="memberFilters" style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;">   <!-- drop-down instead of pills (Dec 2026) -->
+        <select class="eq-filter-select" id="memberFilterSelect" aria-label="Show" style="flex:1;" onchange="setMemberFilter(this.value)">
+          <option value="all">All members</option>
+          <option value="member">Responders</option>
+          <option value="observer">Observers</option>
+          <option value="dispatch">Dispatch</option>
+          <option value="admin">Admin</option>
+          <option value="chief">Chiefs</option>
+          <option value="searchsup">Search Supervisors</option>
+        </select>
         <div class="chip" id="addMemberChip" onclick="showModal('addMemberModal')" style="display:none;background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;">+ Add Member</div>
       </div>
       <div id="memberDir"></div>
@@ -14438,8 +14443,8 @@ function deleteMemberLocal(unit){
 function addMemberLocal(){const modal=document.getElementById('addMemberModal');if(modal)showModal('addMemberModal');else showToast('Use admin panel to add members');}
 function setMemberFilter(f,el) {
   memberFilter=f;
-  document.querySelectorAll('#memberFilters .chip').forEach(c=>c.classList.remove('active'));
-  el.classList.add('active'); renderMemberDir();
+  try{ const s=document.getElementById('memberFilterSelect'); if(s && s.value!==f) s.value=f; }catch(e){}
+  renderMemberDir();
 }
 const CALL_TYPES_FOR_MEMBER=[
   {value:'flat_tire_spare',label:'Flat Tire - Has Spare'},
@@ -14681,8 +14686,12 @@ function renderMemberDir() {
   let list=[...STATE.members];
   if(memberFilter!=='all') {
     list=list.filter(m=>{
-      const roles=(m.role||'member').toLowerCase();
-      if(memberFilter==='dispatch') return roles.includes('dispatch')||roles.includes('admin');
+      const roles=(String(m.roleStr||'')+','+String(m.role||'member')).toLowerCase();
+      const u=String(m.unit||'').replace(/^BC-?/i,'');
+      if(memberFilter==='dispatch') return roles.includes('dispatch');
+      if(memberFilter==='admin') return roles.includes('admin');
+      if(memberFilter==='chief') return CHIEF_UNITS.includes(u);
+      if(memberFilter==='searchsup') return roles.includes('search supervisor');
       if(memberFilter==='observer') return roles.includes('observer');
       if(memberFilter==='member') return !roles.includes('dispatch')&&!roles.includes('admin')&&!roles.includes('observer');
       return true;
