@@ -1176,7 +1176,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="scroll-row" style="margin-bottom:0;">
           <div class="mini-stat stat-amber" id="hs-pending-card" onclick="showTab('dispatch')" style="display:none;cursor:pointer;border:2px solid var(--amber);background:linear-gradient(135deg,#fef3c7,#fef9c3);animation:pendingPulse 1.8s ease-in-out infinite;"><div class="mini-stat-num" id="hs-pending" style="color:var(--amber);">0</div><div class="mini-stat-label" style="color:var(--amber);font-weight:700;">⏳ Pending</div></div>
           <div class="mini-stat stat-amber"><div class="mini-stat-num" id="hs-open">0</div><div class="mini-stat-label">Open</div></div>
-          <div class="mini-stat stat-green"><div class="mini-stat-num" id="hs-active">0</div><div class="mini-stat-label">Active</div></div>
+          <div class="mini-stat stat-green"><div class="mini-stat-num" id="hs-active">0</div><div class="mini-stat-label" style="letter-spacing:0;white-space:nowrap;">Responding</div></div>
         </div>
         <!-- On-Duty Dispatcher Banner -->
         <div class="on-duty-banner" id="onDutyBanner" style="margin-bottom:0;">
@@ -1202,7 +1202,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="shiftSlotDispatch" style="display:none;"></div>
       <div id="cmChatMountDispatch" class="cm-chat-mount"></div>
       <div class="section-header">
-        <div><div class="section-title">Dispatch</div><div class="section-sub" id="dispatchSubtitle">Active &amp; Open Calls</div></div>
+        <div><div class="section-title">Dispatch</div><div class="section-sub" id="dispatchSubtitle">Responding &amp; Open Calls</div></div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
           <button id="telzioSignInBtn" onclick="openTelzio()" title="Open Telzio" style="display:none;background:linear-gradient(160deg,rgba(37,99,235,.55),rgba(37,99,235,.2));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(147,197,253,.6);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.15);">📞 Telzio</button>
           <button id="newCallBtn" class="metal-gold" onclick="showModal('newCallModal')" style="background:var(--red);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:-.2px;display:none">+ New Call</button>
@@ -1211,7 +1211,7 @@ textarea.input{min-height:80px;resize:vertical;}
 
       <!-- Filter chips — own scrollable row -->
       <div class="filter-chips" id="dispatchFilters" style="overflow-x:auto;flex-wrap:nowrap;margin-bottom:12px;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
-        <div class="chip active" data-filter="active" onclick="setDispatchFilter('active',this)">Active</div>
+        <div class="chip active" data-filter="active" onclick="setDispatchFilter('active',this)">Responding</div>
         <div class="chip" id="historyChip" onclick="openHistoryModal()" style="background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;">🗂️ History</div>
         <div class="chip" data-filter="draft" onclick="setDispatchFilter('draft',this)" id="draftFilterChip">Draft</div>
         <button id="schedFromDispatchBtn" onclick="goToDispatchSchedule()" title="Dispatch Schedule" style="background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.15));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.15);flex-shrink:0;">📅 Schedule</button>
@@ -1228,7 +1228,7 @@ textarea.input{min-height:80px;resize:vertical;}
           </div>
           <div class="mini-stat stat-green" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;min-width:0;">
             <div class="mini-stat-num" id="ds-active" style="font-size:20px;">0</div>
-            <div class="mini-stat-label" style="font-size:9px;">Active</div>
+            <div class="mini-stat-label" style="font-size:8px;letter-spacing:-.2px;white-space:nowrap;">Responding</div>
           </div>
           <div class="mini-stat" id="ds-pending-inline" onclick="openPendingModal()" style="display:none;flex:1;flex-direction:column;align-items:center;justify-content:center;padding:6px 4px;cursor:pointer;border:2px solid var(--amber);background:linear-gradient(135deg,#fef3c7,#fef9c3);animation:pendingPulse 1.8s ease-in-out infinite;min-width:0;width:100%;">
             <div class="mini-stat-num" id="ds-pending" style="color:var(--amber);font-size:20px;">0</div>
@@ -10077,7 +10077,7 @@ function renderCalls() {
   }
   el.innerHTML=list.map(c=>callCardHTML(c)).join('');
   setTimeout(fitCardAddresses, 0);
-  document.getElementById('dispatchSubtitle').textContent=`${list.filter(c=>c.status==='active').length} active · ${list.filter(c=>c.status==='open').length} open`;
+  document.getElementById('dispatchSubtitle').textContent=`${list.filter(c=>c.status==='active').length} responding · ${list.filter(c=>c.status==='open').length} open`;
   setTimeout(fillCardETAs, 50); // async fill ETAs after cards render
   setTimeout(_checkPendingApprovals, 0);
 }
