@@ -3601,12 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031029';
-const APP_BUILD = 'Build 2026-12-03 10:29';
+const APP_BUILD_ID = '202612031032';
+const APP_BUILD = 'Build 2026-12-03 10:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'New call / edit call: Make and Model open the COBC list. Scroll it, or tap the box on top to type and find. Only know the model? Tap Model and type it; the make fills in by itself.',
+    'New call / edit call: tap Make or Model and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself.',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
@@ -23732,14 +23732,12 @@ function fmtMemberBadgeD(memberStr) {
   const st=document.createElement('style');
   st.textContent=`.input-label.cts-lab{display:flex!important;justify-content:space-between;align-items:center;margin-bottom:7px!important;}
 .cts-btn{border:1px solid rgba(212,169,58,.45);background:rgba(212,169,58,.12);color:var(--gold-light,#e6c463);border-radius:7px;font-size:11px;font-weight:800;padding:1px 7px;line-height:1.5;cursor:pointer;font-family:inherit;}
-.cts-wrap{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;min-width:230px;padding:8px;background:linear-gradient(180deg,#123056,#0a1d33);border:1px solid rgba(212,169,58,.55);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:ctsIn .12s ease-out;}
-.cts-wrap.cts-right{left:auto;right:0;}
+.cts-wrap{position:absolute;inset:0;z-index:61;}
+.cts-wrap>input.input{width:100%!important;height:100%!important;padding-right:38px!important;font-size:16px!important;}
+.cts-wrap .cts-list.cts-right{left:auto;right:0;}
 @keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
-.cts-wrap .input{padding:9px 11px!important;font-size:16px!important;}
-.cts-row{display:flex!important;gap:6px;width:100%!important;}
-.cts-row input{flex:1 1 0!important;min-width:0!important;width:auto!important;}
-.cts-x{flex-shrink:0;width:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:800;cursor:pointer;}
-.cts-list{margin-top:6px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:8px;}
+.cts-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:none;background:#e5eaf1;color:#0f2540;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
+.cts-list{position:absolute;left:0;right:0;top:calc(100% + 4px);min-width:230px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:linear-gradient(180deg,#123056,#0a1d33);border:1px solid rgba(212,169,58,.55);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:ctsIn .12s ease-out;}
 .cts-opt{padding:10px 12px;font-size:14px;font-weight:600;color:#fff;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;}
 .cts-opt:last-child{border-bottom:none;}
 .cts-opt b{color:var(--gold-light,#e6c463);}
@@ -23784,9 +23782,9 @@ function fmtMemberBadgeD(memberStr) {
     const _mk=/Model$/.test(sel.id)?document.getElementById(sel.id.replace(/Model$/,'Make')):null;
     const allMakes=!!_mk && !_mk.value;                    // no make yet → search models of every make
     const w=document.createElement('div'); w.className='cts-wrap';
-    w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="🔍 Type to find…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
-    // Floats over the form (nothing below moves). Model column opens toward the left edge.
-    if(/Model$/.test(sel.id)) w.classList.add('cts-right');
+    const isModel=/Model$/.test(sel.id);
+    w.innerHTML='<input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="'+(isModel?'Type model…':'Type make…')+'"><button type="button" class="cts-x" aria-label="Close">✕</button><div class="cts-list'+(isModel?' cts-right':'')+'"></div>';
+    // Typing box sits right on the drop-down; the list floats under it (nothing below moves).
     sel._ctsWrap.appendChild(w); sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
     let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
@@ -23796,7 +23794,7 @@ function fmtMemberBadgeD(memberStr) {
       const q=inp.value.trim().toLowerCase();
       let hits=q?opts.filter(o=>o.text.toLowerCase().includes(q)):opts;
       if(q) hits=hits.slice().sort((a,b)=>(b.text.toLowerCase().startsWith(q))-(a.text.toLowerCase().startsWith(q))).slice(0,60);
-      if(allMakes && !q){ list.innerHTML='<div class="cts-none">Type the model — the make fills in by itself</div>'; return; }
+      if(allMakes && !q){ list.innerHTML='<div class="cts-none">No make yet: type the model, the make fills in by itself</div>'; return; }
       list.innerHTML=hits.map(o=>{ const t=esc(o.text); const i=q?o.text.toLowerCase().indexOf(q):-1;
           const lab=i>=0?esc(o.text.slice(0,i))+'<b>'+esc(o.text.slice(i,i+q.length))+'</b>'+esc(o.text.slice(i+q.length)):t;
           const cur=!o.make && o.value===sel.value;
@@ -23813,7 +23811,7 @@ function fmtMemberBadgeD(memberStr) {
     inp.addEventListener('input',draw);
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
     draw();
-    if(allMakes){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); } }   // typing is the only way here
+    try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }   // keyboard comes up right away
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
     // Tap anywhere else → close, nothing changes.
     sel._ctsOut=e=>{ if(!w.contains(e.target) && !(sel._ctsWrap && sel._ctsWrap.contains(e.target))) close(sel); };
