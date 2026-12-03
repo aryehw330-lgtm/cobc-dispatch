@@ -3601,11 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031302';
-const APP_BUILD = 'Build 2026-12-03 13:02';
+const APP_BUILD_ID = '202612031317';
+const APP_BUILD = 'Build 2026-12-03 13:17';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'On Scene: once you\'re marked on scene the button goes away (undo is in Details). Dispatchers keep the button when several members are on the call, to pick who arrived.',
     'Dispatcher on duty: bigger icons. 📞 Call Dispatcher lets you choose Call, Text or WhatsApp; 🏢 Hotline calls right away, and the box shows “Calling COBC Hotline” while iPhone asks to call. ☎️ at the top is Important Numbers.',
     'Members: "Admin" now only shows for admins and dispatchers (gold ADMIN tag next to the name). Chiefs say CHIEF. Everyone else sees Chief, Dispatcher, Search Supervisor or Responder.',
     'Members: the green 📞 button now asks how to reach them: Call or Text by phone, or open their WhatsApp (message or call from there). Filter now says Dispatchers / Admins.',
@@ -9422,16 +9423,17 @@ function _setOnScene(callId, units, on){
 }
 function markMeOnScene(callId){ _setOnScene(callId,[SESSION.unit],true); showToast('📍 You’re marked on scene'); }
 function undoMyOnScene(callId){ try{ _autoSceneUndone[callId]=1; }catch(e){} _setOnScene(callId,[SESSION.unit],false); showToast('Back to en route'); }
-// Dispatch/admin: one responder → mark them; several → pop-up to confirm who's on scene.
+// Dispatch/admin: one responder → mark them; several (or undo) → pop-up to confirm who's on scene.
+// Card button: hidden once the only responder is on scene; always there with several.
 function openOnSceneSheet(callId){
   const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
   const resp=call.responders||[];
   if(!resp.length){ showToast('No responders on this call yet'); return; }
   const waiting=resp.filter(r=>!_isOnScene(r));
-  if(resp.length===1){
-    const r=resp[0];
-    if(_isOnScene(r)){ _setOnScene(callId,[r.unit],false); showToast('BC-'+_normU(r.unit)+' back to en route'); }
-    else { _setOnScene(callId,[r.unit],true); showToast('📍 BC-'+_normU(r.unit)+' on scene'); }
+  // One responder, not yet on scene → mark right away. Already on scene → the list below (undo lives
+  // there / in Details, never a card toggle — owner, Dec 3 2026).
+  if(resp.length===1 && !_isOnScene(resp[0])){
+    const r=resp[0]; _setOnScene(callId,[r.unit],true); showToast('📍 BC-'+_normU(r.unit)+' on scene');
     return;
   }
   const old=document.getElementById('onSceneSheet'); if(old) old.remove();
@@ -9758,7 +9760,7 @@ function _callCardHTMLInner(call, mini=false) {
       <div style="display:flex;gap:5px;">
         <button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>
         ${call.address && !isDispatch && iAmApproved?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#fef3c7;color:var(--amber);" onclick="event.stopPropagation();openLiveDirections('${call.id}')">🗺️ Navigate</button>`:''}
-        ${(isDispatch && call.status==='active' && (call.responders||[]).length)?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#dcfce7;color:#15803d;" onclick="event.stopPropagation();openOnSceneSheet('${call.id}')">📍 On Scene</button>`:''}
+        ${(isDispatch && call.status==='active' && (call.responders||[]).length && ((call.responders||[]).length>1 || !(call.responders||[]).every(_isOnScene)))?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#dcfce7;color:#15803d;" onclick="event.stopPropagation();openOnSceneSheet('${call.id}')">📍 On Scene</button>`:''}
         ${call.phone && (isDispatch || iAmApproved)?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();callCaller('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}
       </div>
     </div>
