@@ -3600,8 +3600,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031116';
-const APP_BUILD = 'Build 2026-12-03 11:16';
+const APP_BUILD_ID = '202612031122';
+const APP_BUILD = 'Build 2026-12-03 11:22';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23808,6 +23808,16 @@ function fmtMemberBadgeD(memberStr) {
 .cts-in::-webkit-search-cancel-button,.cts-in::-webkit-search-decoration{-webkit-appearance:none;display:none;}
 .cts-in{-webkit-appearance:none;appearance:none;}
 .cts-wrap .cts-list.cts-right{left:auto;right:0;}
+.cts-sheet-back{position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.28);animation:ctsFade .15s ease-out;}
+.cts-sheet{position:fixed;left:10px;right:10px;top:8px;z-index:100001;background:rgba(246,246,248,.98);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.3);padding:10px 10px 6px;animation:ctsDrop .18s ease-out;}
+.cts-sh-lab{font-size:11px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#8e8e93;margin:0 2px 6px;}
+.cts-sheet{display:flex;flex-direction:column;}
+.cts-sheet>input.input{position:relative;width:100%!important;height:46px;padding-right:44px!important;font-size:16px!important;background:#fff;}
+.cts-sheet>input.input,.cts-sheet>input.input:focus{outline:none!important;box-shadow:none!important;border:1px solid #d1d1d6!important;border-radius:10px!important;}
+.cts-sheet>.cts-x{position:absolute;right:16px;top:41px;bottom:auto;transform:none;display:flex;align-items:center;justify-content:center;padding:0;border:none;width:30px;height:30px;border-radius:50%;background:#e5e5ea;color:#3c3c43;font-size:13px;font-weight:800;}
+.cts-sheet>.cts-list{position:static;min-width:0;margin-top:8px;box-shadow:none;background:transparent;border-radius:10px;animation:none;}
+@keyframes ctsFade{from{opacity:0}to{opacity:1}}
+@keyframes ctsDrop{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:none}}
 @keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
 .cts-x{position:absolute;right:0;top:0;bottom:0;width:38px;border:none;background:transparent;color:#8e8e93;font-size:13px;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;}
 .cts-list{position:absolute;left:0;right:0;top:calc(100% + 6px);min-width:210px;max-height:290px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:rgba(246,246,248,.94);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-radius:13px;box-shadow:0 10px 38px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.08);padding:0;animation:ctsIn .14s ease-out;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','DM Sans',sans-serif;}
@@ -23822,8 +23832,9 @@ function fmtMemberBadgeD(memberStr) {
   document.head.appendChild(st);
   function close(sel){
     const w=sel._cts; if(!w) return; w.remove(); sel._cts=null;
+    if(sel._ctsBack){ sel._ctsBack.remove(); sel._ctsBack=null; }
     if(sel._ctsOut){ document.removeEventListener('pointerdown',sel._ctsOut,true); sel._ctsOut=null; }
-    if(sel._ctsVV && window.visualViewport){ window.visualViewport.removeEventListener('resize',sel._ctsVV); window.visualViewport.removeEventListener('scroll',sel._ctsVV); sel._ctsVV=null; }
+    if(sel._ctsVV){ window.removeEventListener('resize',sel._ctsVV); if(window.visualViewport){ window.visualViewport.removeEventListener('resize',sel._ctsVV); window.visualViewport.removeEventListener('scroll',sel._ctsVV); } sel._ctsVV=null; }
   }
   function choose(sel,val,typed){
     close(sel);
@@ -23867,11 +23878,22 @@ function fmtMemberBadgeD(memberStr) {
     const ph=isModel?'Type model…':isYear?'Type year…':isColor?'Type color…':'Type make…';
     // type=search + a made-up name: stops iPhone's "AutoFill Contact" bar from showing over the list.
     w.innerHTML='<input class="input cts-in" type="search" name="cobc-find-'+Date.now()+'" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" enterkeyhint="done" role="combobox"'+(isYear?' inputmode="numeric"':'')+' placeholder="'+ph+'"><button type="button" class="cts-x" aria-label="Close"></button><div class="cts-list'+((isModel||isColor)?' cts-right':'')+'"></div>';
-    // Typing box sits right on the drop-down; the list floats under it (nothing below moves).
-    sel._ctsWrap.appendChild(w); sel._cts=w;
+    // Phone (owner, Dec 3 2026): a panel at the TOP of the screen with the typing box and the list
+    // filling the space down to the keyboard — nothing scrolls or flips, nothing hides under the keyboard.
+    // Computer: typing box sits right on the drop-down, list floats under it.
+    const sheet=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+    if(sheet){
+      const lab=isModel?'Model':isYear?'Year':isColor?'Color':'Make';
+      w.className='cts-sheet';
+      w.insertAdjacentHTML('afterbegin','<div class="cts-sh-lab">'+lab+'</div>');
+      const back=document.createElement('div'); back.className='cts-sheet-back';
+      back.addEventListener('pointerdown',e=>{ e.preventDefault(); close(sel); });
+      document.body.appendChild(back); document.body.appendChild(w); sel._ctsBack=back; sel._cts=w;
+      w.querySelector('.cts-x').textContent='✕';
+    } else { sel._ctsWrap.appendChild(w); sel._cts=w; }
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
     // Look exactly like the drop-down it sits on: same border, colors and ▾ arrow (no blue outline).
-    try{
+    if(!sheet) try{
       // Color copies the Year box next to it, so all four look the same.
       const src=isColor?(document.getElementById(sel._ctsColor.replace('ColorPick','Year'))||sel):sel, cs=getComputedStyle(src);
       ['borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','borderWidth','borderStyle','borderRadius','backgroundColor','color','fontWeight'].forEach(k=>{ inp.style[k]=cs[k]; });
@@ -23914,6 +23936,13 @@ function fmtMemberBadgeD(memberStr) {
     let dir=null;
     const fit=()=>{
       if(sel._cts!==w) return;
+      if(sheet){   // panel pinned to the top of what's visible; list fills down to the keyboard
+        const top=vv?vv.offsetTop:0, h=vv?vv.height:window.innerHeight;
+        w.style.top=(top+8)+'px';
+        const head=inp.getBoundingClientRect().bottom-w.getBoundingClientRect().top;
+        list.style.maxHeight=Math.max(120,h-16-head-10)+'px';
+        return;
+      }
       const r=sel._ctsWrap.getBoundingClientRect(), top=vv?vv.offsetTop:0;
       let h=vv?vv.height:window.innerHeight;
       const below=top+h-r.bottom-12, above=r.top-top-12;
@@ -23926,7 +23955,8 @@ function fmtMemberBadgeD(memberStr) {
         list.style.maxHeight=Math.max(120,Math.min(290,below))+'px';
       }
     };
-    if(touch && vv && vv.height>window.innerHeight-150){   // keyboard not open yet → wait for it
+    if(sheet) fit();
+    else if(touch && vv && vv.height>window.innerHeight-150){   // keyboard not open yet → wait for it
       list.style.visibility='hidden';
       let settle=null, done=false;
       const show=()=>{ if(done||sel._cts!==w) return; done=true; dir=null; fit(); list.style.visibility=''; list.style.animation='none'; void list.offsetWidth; list.style.animation=''; };
@@ -23935,7 +23965,7 @@ function fmtMemberBadgeD(memberStr) {
       setTimeout(show,550);                                   // keyboard already open / no resize event
       dir='down'; fit(); dir=null;                            // size it (hidden) meanwhile
     } else fit();
-    if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); vv.addEventListener('scroll',sel._ctsVV); }
+    sel._ctsVV=()=>fit(); window.addEventListener('resize',sel._ctsVV); if(vv){ vv.addEventListener('resize',sel._ctsVV); vv.addEventListener('scroll',sel._ctsVV); }
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
     // Tap anywhere else → close, nothing changes.
     sel._ctsOut=e=>{ if(!w.contains(e.target) && !(sel._ctsWrap && sel._ctsWrap.contains(e.target))) close(sel); };
