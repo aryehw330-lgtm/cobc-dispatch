@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031036';
-const APP_BUILD = 'Build 2026-12-03 10:36';
+const APP_BUILD_ID = '202612031040';
+const APP_BUILD = 'Build 2026-12-03 10:40';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23758,17 +23758,20 @@ function fmtMemberBadgeD(memberStr) {
   st.textContent=`.input-label.cts-lab{display:flex!important;justify-content:space-between;align-items:center;margin-bottom:7px!important;}
 .cts-btn{border:1px solid rgba(212,169,58,.45);background:rgba(212,169,58,.12);color:var(--gold-light,#e6c463);border-radius:7px;font-size:11px;font-weight:800;padding:1px 7px;line-height:1.5;cursor:pointer;font-family:inherit;}
 .cts-wrap{position:absolute;inset:0;z-index:61;}
-.cts-wrap>input.input{width:100%!important;height:100%!important;padding-right:38px!important;font-size:16px!important;}
+.cts-wrap>input.input{width:100%!important;height:100%!important;padding-right:34px!important;font-size:16px!important;}
+.cts-wrap>input.input:focus{outline:none!important;box-shadow:none!important;}
 .cts-wrap .cts-list.cts-right{left:auto;right:0;}
 @keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
-.cts-x{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:28px;height:28px;border-radius:50%;border:none;background:#e5eaf1;color:#0f2540;font-size:13px;font-weight:900;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;}
-.cts-list{position:absolute;left:0;right:0;top:calc(100% + 4px);min-width:200px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:#fff;border:1px solid var(--border2);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:4px;animation:ctsIn .12s ease-out;}
-.cts-opt{display:flex;align-items:center;padding:9px 10px;border-radius:8px;font-size:14px;color:var(--text);cursor:pointer;}
-.cts-opt b{color:var(--text);font-weight:800;}
-.cts-opt:active{background:var(--border2);}
-.cts-opt.cts-cur{background:var(--border2);font-weight:700;}
-.cts-use{color:var(--text2);font-weight:700;}
-.cts-none{padding:9px 10px;font-size:13px;color:var(--text3);}`;
+.cts-x{position:absolute;right:0;top:0;bottom:0;width:38px;border:none;background:transparent;color:#8e8e93;font-size:13px;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center;}
+.cts-list{position:absolute;left:0;right:0;top:calc(100% + 6px);min-width:210px;max-height:290px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:rgba(246,246,248,.94);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border-radius:13px;box-shadow:0 10px 38px rgba(0,0,0,.22),0 0 0 .5px rgba(0,0,0,.08);padding:0;animation:ctsIn .14s ease-out;font-family:-apple-system,BlinkMacSystemFont,'SF Pro Text','DM Sans',sans-serif;}
+.cts-opt{position:relative;display:flex;align-items:center;padding:11px 14px 11px 36px;font-size:16px;line-height:1.25;color:#111;cursor:pointer;}
+.cts-opt+.cts-opt{box-shadow:inset 0 .5px 0 rgba(60,60,67,.29);}
+.cts-chk{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:15px;font-weight:700;color:#111;}
+.cts-opt b{color:#111;font-weight:700;}
+.cts-opt:active{background:rgba(0,0,0,.07);}
+.cts-opt.cts-cur{font-weight:600;}
+.cts-use{color:#007aff;}
+.cts-none{padding:11px 14px;font-size:14px;color:#8e8e93;}`;
   document.head.appendChild(st);
   function close(sel){
     const w=sel._cts; if(!w) return; w.remove(); sel._cts=null;
@@ -23814,10 +23817,18 @@ function fmtMemberBadgeD(memberStr) {
     const w=document.createElement('div'); w.className='cts-wrap';
     const isModel=/Model$/.test(sel.id), isYear=/Year$/.test(sel.id), isColor=!!sel._ctsColor;
     const ph=isModel?'Type model…':isYear?'Type year…':isColor?'Type color…':'Type make…';
-    w.innerHTML='<input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"'+(isYear?' inputmode="numeric"':'')+' placeholder="'+ph+'"><button type="button" class="cts-x" aria-label="Close">✕</button><div class="cts-list'+((isModel||isColor)?' cts-right':'')+'"></div>';
+    w.innerHTML='<input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words"'+(isYear?' inputmode="numeric"':'')+' placeholder="'+ph+'"><button type="button" class="cts-x" aria-label="Close"></button><div class="cts-list'+((isModel||isColor)?' cts-right':'')+'"></div>';
     // Typing box sits right on the drop-down; the list floats under it (nothing below moves).
     sel._ctsWrap.appendChild(w); sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
+    // Look exactly like the drop-down it sits on: same border, colors and ▾ arrow (no blue outline).
+    try{
+      // Color copies the Year box next to it, so all four look the same.
+      const src=isColor?(document.getElementById(sel._ctsColor.replace('ColorPick','Year'))||sel):sel, cs=getComputedStyle(src);
+      ['borderTopColor','borderRightColor','borderBottomColor','borderLeftColor','borderWidth','borderStyle','borderRadius','backgroundColor','color','fontWeight'].forEach(k=>{ inp.style[k]=cs[k]; });
+      if(cs.backgroundImage!=='none'){ inp.style.backgroundImage=cs.backgroundImage; inp.style.backgroundRepeat=cs.backgroundRepeat; inp.style.backgroundPosition=cs.backgroundPosition; inp.style.backgroundSize=cs.backgroundSize; }
+      else w.querySelector('.cts-x').textContent='▾';
+    }catch(e){}
     let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
     let hasOther=[...sel.options].some(o=>o.value==='Other');
     if(allMakes){ opts=_allModels(); hasOther=true; }
@@ -23830,7 +23841,7 @@ function fmtMemberBadgeD(memberStr) {
           const lab=i>=0?esc(o.text.slice(0,i))+'<b>'+esc(o.text.slice(i,i+q.length))+'</b>'+esc(o.text.slice(i+q.length)):t;
           const cur=!o.make && o.value===sel.value;
           const dot=isColor?`<span style="display:inline-block;width:16px;height:16px;border-radius:50%;margin-right:10px;flex-shrink:0;box-shadow:0 0 0 1px rgba(0,0,0,.12) inset;background:${_colorHex(o.value)};"></span>`:'';
-          return `<div class="cts-opt${cur?' cts-cur':''}" data-v="${esc(o.value)}"${o.make?` data-make="${esc(o.make)}"`:''}>${cur?'✓ ':''}${dot}${lab}${o.make?` <span style="color:var(--text3);font-weight:600;margin-left:4px;">· ${esc(o.make)}</span>`:''}</div>`; }).join('')
+          return `<div class="cts-opt${cur?' cts-cur':''}" data-v="${esc(o.value)}"${o.make?` data-make="${esc(o.make)}"`:''}>${cur?'<span class="cts-chk">✓</span>':''}${dot}${lab}${o.make?` <span style="color:#8e8e93;font-weight:400;margin-left:5px;">· ${esc(o.make)}</span>`:''}</div>`; }).join('')
         +(q&&hasOther?`<div class="cts-opt cts-use" data-other="1">✏️ Use “${esc(inp.value.trim())}”</div>`:'')
         +(!q&&hasOther&&!allMakes?`<div class="cts-opt cts-use" data-other="1">✏️ Other (type it in)</div>`:'')
         +(!hits.length&&!(q&&hasOther)?'<div class="cts-none">No match</div>':'');
