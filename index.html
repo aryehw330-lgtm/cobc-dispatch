@@ -1873,10 +1873,10 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="card" style="margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div style="flex:1;min-width:0;">
-              <div class="card-title">🔄 Refresh App</div>
-              <div class="card-desc">Something not working? Clears stored data and loads the newest version. You stay signed in.</div>
+              <div class="card-title">🛠 Fix App</div>
+              <div class="card-desc">Acting strange or alerts stopped? This resets the app on this phone and signs it up for alerts again. You stay signed in.</div>
             </div>
-            <button class="btn-sm btn-primary" onclick="forceGetLatestVersion(this)" style="flex-shrink:0;">Refresh</button>
+            <button class="btn-sm btn-primary" onclick="forceGetLatestVersion(this)" style="flex-shrink:0;">Fix App</button>
           </div>
         </div>
 
@@ -3601,12 +3601,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031006';
-const APP_BUILD = 'Build 2026-12-03 10:06';
+const APP_BUILD_ID = '202612031022';
+const APP_BUILD = 'Build 2026-12-03 10:22';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
     'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before). Only know the model? Tap the Model box (or its 🔍 Type) and type it; the make fills in by itself.',
+    'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
     'Auto on scene: when you reach the call (within about 150 m), you are marked on scene automatically. Undo stops it for that call.',
@@ -15574,7 +15575,7 @@ function requestLocationPermission() {
 // a cache-busting URL so the freshest index.html is fetched. Stays signed in.
 async function forceGetLatestVersion(btn){
   const orig=btn?btn.textContent:'';
-  if(btn){ btn.disabled=true; btn.textContent='Refreshing…'; }
+  if(btn){ btn.disabled=true; btn.textContent='Fixing…'; }
   try{ Object.keys(localStorage).forEach(k=>{ if(k.startsWith('cobc_v')||k.startsWith('cobc_eq')||k.startsWith('cobc_calls')) localStorage.removeItem(k); }); }catch(e){}
   try{
     if('serviceWorker' in navigator){
@@ -15583,7 +15584,7 @@ async function forceGetLatestVersion(btn){
     if(window.caches && caches.keys){
       try{ const keys=await caches.keys(); for(const k of keys){ try{ await caches.delete(k); }catch(e){} } }catch(e){}
     }
-    showToast('⬆️ Fetching latest version…');
+    showToast('🛠 Resetting the app…');
   }catch(e){}
   // Unregistering the service worker cancels this phone's alert sign-up. Clear the "already
   // signed up this session" flag so the reloaded app signs the phone up again right away (Nov 2026).
