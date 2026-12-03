@@ -9900,11 +9900,11 @@ async function fillDetailETA(call) {
       const color = m<=5?'var(--green)':m<=12?'var(--amber)':'#6b7280';
       const bg    = m<=5?'#dcfce7':m<=12?'#fef3c7':'#f3f4f6';
       box.style.display = 'block';
-      box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:${bg};color:#0f172a;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">📍 Your Est. ETA: ${approx?'~':''}${m} min</span>`;
+      box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:${bg};color:#0f172a;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">📍 Your Est. ETA: ${approx?'~':''}${m} min</span>`;
       box.firstChild.onclick = (e) => { e.stopPropagation(); openMyRouteMap(call); };
     };
     box.style.display = 'block';
-    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:#f3f4f6;color:#6b7280;padding:6px 12px;border-radius:9px;font-size:13px;font-weight:700;">📍 Your Est. ETA: …</span>`;
+    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:#f3f4f6;color:#6b7280;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;">📍 Your Est. ETA: …</span>`;
     // Straight-line distance is misleading for river crossings / limited-access parkways —
     // wait for the real traffic-aware Google route rather than showing a bogus number first.
     _googleRouteInfo({ lat:_myLoc.lat, lng:_myLoc.lng }, pt).then(i => { paint(i.mins, !i.traffic); _callEtaSave(call.id, i.mins, i.traffic); if(i.traffic) _saveCallTraffic(call, { lat:_myLoc.lat, lng:_myLoc.lng }, pt, i.mins); try{ fillCardETAs(); }catch(e){} }).catch(()=>{
@@ -11897,7 +11897,7 @@ function _openCallDetailInner(id) {
 
   // ── Approved Responders ──
   const resp=call.responders||[];
-  html+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;"><div class="section-label" style="margin:0;">✅ Responders (${resp.length})</div><div id="detail-eta-${call.id}" style="display:none;flex-shrink:0;"></div></div>`;
+  html+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 8px;"><div class="section-label" style="margin:0;">✅ Responders (${resp.length})</div><div id="detail-eta-${call.id}" style="display:none;flex-shrink:0;"></div></div>`;
   if(resp.length) {
     resp.forEach(r=>{
       const m=STATE.members.find(x=>_normUnit(x.unit)===_normUnit(r.unit));
