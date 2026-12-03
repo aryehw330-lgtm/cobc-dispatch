@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031246';
-const APP_BUILD = 'Build 2026-12-03 12:46';
+const APP_BUILD_ID = '202612031254';
+const APP_BUILD = 'Build 2026-12-03 12:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -8536,6 +8536,13 @@ function _hotlineTap(a){
     const onVis=()=>{ if(!document.hidden) restore(); };
     const onFoc=()=>restore();
     const onTouch=()=>restore();   // after Cancel, the first touch anywhere switches it back
+    // iPhone's "Call…?" prompt takes focus from the page; when focus comes back (Cancel), switch back at once.
+    let sawBlur=false;
+    const onBlur=()=>{ sawBlur=true; };
+    window.addEventListener('blur',onBlur);
+    const poll=setInterval(()=>{ if(done){ clearInterval(poll); window.removeEventListener('blur',onBlur); return; }
+      let f=true; try{ f=document.hasFocus(); }catch(_){}
+      if(!f || document.hidden) sawBlur=true; else if(sawBlur) restore(); },150);
     setTimeout(()=>{ document.addEventListener('visibilitychange',onVis); window.addEventListener('focus',onFoc); document.addEventListener('pointerdown',onTouch,true); },600);
     setTimeout(restore,6000);
   }catch(e){}
