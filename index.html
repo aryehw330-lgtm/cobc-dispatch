@@ -10384,6 +10384,59 @@ const CAR_COLORS=[
   ['Gold','#c8a951'],['Beige','#d9c8a9'],['Brown','#7c4a21'],['Orange','#ea580c'],
   ['Yellow','#eab308'],['Maroon','#7f1d1d'],['Tan','#cda878'],['Other','#9ca3af']
 ];
+// Car picture pop-up (Dec 2026): free Wikipedia photo of the model + Google Images for exact year/color.
+const _carPhotoCache = {};
+function _carEsc(t){ return String(t==null?'':t).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+const _CAR_DESC_RE=/\b(car|cars|vehicle|automobile|suv|truck|trucks|van|minivan|pickup|crossover|sedan|coupe|hatchback|roadster|wagon|convertible)\b/i;
+async function _carWikiPhoto(make, model){
+  if(!make || !model) return null;
+  const key=(make+' '+model).trim().toLowerCase();
+  if(key in _carPhotoCache) return _carPhotoCache[key];
+  let out=null;
+  // 1) exact page "Make Model" if Wikipedia says it's a car
+  try{
+    const r=await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent((make+' '+model).replace(/ /g,'_')));
+    if(r.ok){ const d=await r.json(); if(d.type!=='disambiguation' && _CAR_DESC_RE.test(d.description||'') && d.thumbnail) out={src:d.thumbnail.source}; }
+  }catch(e){}
+  // 2) otherwise search, first car page whose title has the model name
+  if(!out){
+    try{
+      const q=encodeURIComponent(make+' '+model+' automobile');
+      const d=await (await fetch('https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+q+'&gsrlimit=5&prop=pageimages|description&piprop=thumbnail&pithumbsize=640&format=json&origin=*')).json();
+      const first=String(model).toLowerCase().split(' ')[0];
+      const hit=Object.values((d.query||{}).pages||{}).sort((x,y)=>x.index-y.index)
+        .find(pg=>pg.thumbnail && _CAR_DESC_RE.test(pg.description||'') && pg.title.toLowerCase().includes(first));
+      if(hit) out={src:hit.thumbnail.source};
+    }catch(e){}
+  }
+  _carPhotoCache[key]=out; return out;
+}
+function closeCarPhoto(){ const o=document.getElementById('carPhotoOverlay'); if(o) o.remove(); }
+async function openCarPhoto(callId){
+  const call=(STATE.calls||[]).find(c=>String(c.id)===String(callId)); if(!call||!call.carMake) return;
+  const make=String(call.carMake||'').replace(/_/g,' ').trim(), model=String(call.carModel||'').trim();
+  const year=String(call.carYear||'').trim(), color=String(call.carColor||'').trim();
+  const title=[year,make,model,call.carTrim].filter(Boolean).join(' ');
+  const gq=encodeURIComponent([year,make,model,color].filter(Boolean).join(' '));
+  closeCarPhoto();
+  const o=document.createElement('div'); o.id='carPhotoOverlay';
+  o.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
+  o.onclick=e=>{ if(e.target===o) closeCarPhoto(); };
+  o.innerHTML=`<div style="background:var(--card,#fff);color:var(--text,#111);border-radius:16px;width:100%;max-width:380px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.4);">
+    <div id="carPhotoImg" style="height:210px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#64748b;font-size:13px;">Loading picture…</div>
+    <div style="padding:14px 16px 16px;">
+      <div style="font-size:18px;font-weight:800;">${_carEsc(title)}</div>
+      ${color?`<div style="display:flex;align-items:center;gap:6px;margin-top:4px;font-size:14px;font-weight:600;"><span style="width:14px;height:14px;border-radius:50%;border:1px solid rgba(0,0,0,.25);background:${_colorHex(color)};"></span>${_carEsc(color)}</div>`:''}
+      <div style="font-size:11.5px;color:var(--text3,#64748b);margin-top:8px;">Picture shows the model, not the exact year or color.</div>
+      <a href="https://www.google.com/search?tbm=isch&q=${gq}" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:12px;padding:11px;border-radius:10px;background:#2563eb;color:#fff;font-weight:700;text-decoration:none;font-size:14px;">🔍 See exact year &amp; color</a>
+      <button type="button" onclick="closeCarPhoto()" style="display:block;width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--border,#e2e8f0);background:transparent;color:inherit;font-weight:700;font-size:14px;">Close</button>
+    </div></div>`;
+  document.body.appendChild(o);
+  const ph=await _carWikiPhoto(make, model);
+  const box=document.getElementById('carPhotoImg'); if(!box) return;
+  if(ph) box.innerHTML=`<img src="${_carEsc(ph.src)}" alt="${_carEsc(make+' '+model)}" style="width:100%;height:100%;object-fit:cover;" onerror="this.parentNode.textContent='No picture found - use the button below'">`;
+  else box.textContent='No picture found - use the button below';
+}
 function _colorHex(name){ const f=CAR_COLORS.find(c=>c[0].toLowerCase()===String(name||'').toLowerCase()); return f?f[1]:'#9ca3af'; }
 function buildColorMenu(pickId){
   const pick=document.getElementById(pickId); if(!pick) return;
@@ -11913,7 +11966,7 @@ function _openCallDetailInner(id) {
     <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
     ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span></div>`:''}
     ${(call.caller && _seeCaller)?`<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}</span></div>`:''}
-    ${call.carMake?`<div class="detail-row"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}</span></div>`:''}
+    ${call.carMake?`<div class="detail-row" onclick="openCarPhoto('${call.id}')" style="cursor:pointer;"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')} <span style="font-size:12px;opacity:.75;">📷</span></span></div>`:''}
     ${call.safeLocation==='no'?`<div class="detail-row"><span class="detail-key">Safety</span><span class="detail-val" style="color:#dc2626;font-weight:800;">⚠️ Vehicle NOT in a safe location</span></div>`:''}
     ${(call.floodNeeds&&call.floodNeeds.length)?`<div class="detail-row"><span class="detail-key">Needs</span><span class="detail-val">${call.floodNeeds.join(', ')}</span></div>`:''}
     ${call.noSpareAction==='plug'?`<div class="detail-row"><span class="detail-key">Action</span><span class="detail-val" style="color:var(--orange);font-weight:700;">🔧 Possible Plug</span></div>`:''}
