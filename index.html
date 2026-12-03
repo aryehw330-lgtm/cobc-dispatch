@@ -3601,8 +3601,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031052';
-const APP_BUILD = 'Build 2026-12-03 10:52';
+const APP_BUILD_ID = '202612031055';
+const APP_BUILD = 'Build 2026-12-03 10:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
@@ -23866,8 +23866,9 @@ function fmtMemberBadgeD(memberStr) {
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
     draw();
     try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); }   // keyboard comes up right away
-    // Never move the screen (that felt like a jump). If the keyboard leaves no room under the box,
-    // the list opens ABOVE the box instead, like iPhone menus do (Dec 3 2026).
+    // Slide the box up smoothly, together with the keyboard (our own eased animation, started on the
+    // tap so it moves with the keyboard instead of jumping after it). If there's still no room under
+    // the box (very bottom of the form), the list opens ABOVE the box, like iPhone menus (Dec 3 2026).
     const vv=window.visualViewport;
     const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
     let first=true;
@@ -23887,6 +23888,16 @@ function fmtMemberBadgeD(memberStr) {
         list.style.maxHeight=Math.max(120,Math.min(290,below))+'px';
       }
     };
+    const scroller=(()=>{ let n=sel._ctsWrap.parentNode; while(n&&n!==document.body){ const cs=getComputedStyle(n); if(/(auto|scroll)/.test(cs.overflowY)&&n.scrollHeight>n.clientHeight) return n; n=n.parentNode; } return null; })();
+    const r0=sel._ctsWrap.getBoundingClientRect();
+    if(touch && scroller && r0.top>window.innerHeight*0.28){
+      const start=scroller.scrollTop, maxS=scroller.scrollHeight-scroller.clientHeight;
+      const target=Math.max(0,Math.min(maxS,start+(r0.top-(vv?vv.offsetTop:0)-80)));
+      const dist=target-start, t0=performance.now(), D=340;
+      const ease=t=>1-Math.pow(1-t,3);
+      const step=now=>{ if(sel._cts!==w) return; const t=Math.min(1,(now-t0)/D); scroller.scrollTop=start+dist*ease(t); if(t<1) requestAnimationFrame(step); else { first=false; fit(); } };
+      if(Math.abs(dist)>4){ first=false; requestAnimationFrame(step); }
+    }
     fit();
     if(vv){ sel._ctsVV=()=>fit(); vv.addEventListener('resize',sel._ctsVV); }
     const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
