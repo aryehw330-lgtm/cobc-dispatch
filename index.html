@@ -3601,12 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031022';
-const APP_BUILD = 'Build 2026-12-03 10:22';
+const APP_BUILD_ID = '202612031029';
+const APP_BUILD = 'Build 2026-12-03 10:29';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
-    'New call / edit call: tap 🔍 Type next to Make or Model to type and find it (the drop-down still works as before). Only know the model? Tap the Model box (or its 🔍 Type) and type it; the make fills in by itself.',
+    'New call / edit call: Make and Model open the COBC list. Scroll it, or tap the box on top to type and find. Only know the model? Tap Model and type it; the make fills in by itself.',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
     'Waiting calls: when 2+ calls are waiting, one combined reminder every 5 minutes lists each call and how long the caller has waited. Urgent calls still get their own alerts.',
@@ -23722,28 +23722,34 @@ function fmtMemberBadgeD(memberStr) {
 
 
 <script id="carTypeSearch">
-// Make / Model: optional "type to find" (owner, Dec 3 2026). The drop-down stays as is; a small
-// 🔍 next to the label swaps in a search box only when tapped. Picking a result sets the drop-down
-// (same as choosing it there). No match → "Use “…”" fills the Other box.
+// Make / Model (owner, Dec 3 2026): tapping the box opens our COBC list instead of the phone's menu.
+// The whole list shows so you can scroll; the type box on top only brings up the keyboard if tapped.
+// Picking sets the real (hidden-behind) drop-down, same as before. No match → "Use “…”" → Other box.
+// Model with no make: type the model and the make fills in by itself.
 (function(){
   const IDS=['carMake','carModel','editCarMake','editCarModel'];
   const esc=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   const st=document.createElement('style');
   st.textContent=`.input-label.cts-lab{display:flex!important;justify-content:space-between;align-items:center;margin-bottom:7px!important;}
 .cts-btn{border:1px solid rgba(212,169,58,.45);background:rgba(212,169,58,.12);color:var(--gold-light,#e6c463);border-radius:7px;font-size:11px;font-weight:800;padding:1px 7px;line-height:1.5;cursor:pointer;font-family:inherit;}
-.cts-wrap{position:relative;}
+.cts-wrap{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;min-width:230px;padding:8px;background:linear-gradient(180deg,#123056,#0a1d33);border:1px solid rgba(212,169,58,.55);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.5);animation:ctsIn .12s ease-out;}
+.cts-wrap.cts-right{left:auto;right:0;}
+@keyframes ctsIn{from{opacity:0;transform:translateY(-4px);}to{opacity:1;transform:none;}}
+.cts-wrap .input{padding:9px 11px!important;font-size:16px!important;}
 .cts-row{display:flex!important;gap:6px;width:100%!important;}
 .cts-row input{flex:1 1 0!important;min-width:0!important;width:auto!important;}
-.cts-x{flex-shrink:0;width:36px;border-radius:10px;border:1px solid #cfd8e3;background:#eef2f7;color:#0f2540;font-size:15px;font-weight:800;cursor:pointer;}
-.cts-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:230px;overflow-y:auto;-webkit-overflow-scrolling:touch;background:linear-gradient(180deg,#123056,#0a1d33);border:1px solid rgba(212,169,58,.55);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.5);min-width:180px;}
+.cts-x{flex-shrink:0;width:36px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:15px;font-weight:800;cursor:pointer;}
+.cts-list{margin-top:6px;max-height:260px;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;border-radius:8px;}
 .cts-opt{padding:10px 12px;font-size:14px;font-weight:600;color:#fff;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;}
 .cts-opt:last-child{border-bottom:none;}
 .cts-opt b{color:var(--gold-light,#e6c463);}
+.cts-opt.cts-cur{color:var(--gold-light,#e6c463);font-weight:800;background:rgba(212,169,58,.1);}
 .cts-use{color:var(--gold-light,#e6c463);font-weight:800;}
 .cts-none{padding:10px 12px;font-size:13px;color:#9fb3c8;}`;
   document.head.appendChild(st);
   function close(sel){
-    const w=sel._cts; if(!w) return; w.remove(); sel._cts=null; sel.style.display='';
+    const w=sel._cts; if(!w) return; w.remove(); sel._cts=null;
+    if(sel._ctsOut){ document.removeEventListener('pointerdown',sel._ctsOut,true); sel._ctsOut=null; }
   }
   function choose(sel,val,typed){
     close(sel);
@@ -23775,10 +23781,13 @@ function fmtMemberBadgeD(memberStr) {
   }
   function open(sel){
     if(sel._cts) return;
-    const allMakes=sel.disabled && /Model$/.test(sel.id);   // no make yet → search models of every make
+    const _mk=/Model$/.test(sel.id)?document.getElementById(sel.id.replace(/Model$/,'Make')):null;
+    const allMakes=!!_mk && !_mk.value;                    // no make yet → search models of every make
     const w=document.createElement('div'); w.className='cts-wrap';
-    w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="Type…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
-    const anchor=sel._ctsWrap||sel; anchor.parentNode.insertBefore(w,anchor.nextSibling); sel.style.display='none'; sel._cts=w;
+    w.innerHTML='<div class="cts-row"><input class="input" type="text" autocomplete="off" autocorrect="off" spellcheck="false" autocapitalize="words" placeholder="🔍 Type to find…"><button type="button" class="cts-x" aria-label="Back to list">✕</button></div><div class="cts-list"></div>';
+    // Floats over the form (nothing below moves). Model column opens toward the left edge.
+    if(/Model$/.test(sel.id)) w.classList.add('cts-right');
+    sel._ctsWrap.appendChild(w); sel._cts=w;
     const inp=w.querySelector('input'), list=w.querySelector('.cts-list');
     let opts=[...sel.options].filter(o=>o.value && o.value!=='Other').map(o=>({value:o.value,text:o.text}));
     let hasOther=[...sel.options].some(o=>o.value==='Other');
@@ -23786,12 +23795,14 @@ function fmtMemberBadgeD(memberStr) {
     function draw(){
       const q=inp.value.trim().toLowerCase();
       let hits=q?opts.filter(o=>o.text.toLowerCase().includes(q)):opts;
-      hits=hits.slice().sort((a,b)=>(b.text.toLowerCase().startsWith(q))-(a.text.toLowerCase().startsWith(q))).slice(0,40);
+      if(q) hits=hits.slice().sort((a,b)=>(b.text.toLowerCase().startsWith(q))-(a.text.toLowerCase().startsWith(q))).slice(0,60);
       if(allMakes && !q){ list.innerHTML='<div class="cts-none">Type the model — the make fills in by itself</div>'; return; }
       list.innerHTML=hits.map(o=>{ const t=esc(o.text); const i=q?o.text.toLowerCase().indexOf(q):-1;
           const lab=i>=0?esc(o.text.slice(0,i))+'<b>'+esc(o.text.slice(i,i+q.length))+'</b>'+esc(o.text.slice(i+q.length)):t;
-          return `<div class="cts-opt" data-v="${esc(o.value)}"${o.make?` data-make="${esc(o.make)}"`:''}>${lab}${o.make?` <span style="color:#9fb3c8;font-weight:600;">· ${esc(o.make)}</span>`:''}</div>`; }).join('')
+          const cur=!o.make && o.value===sel.value;
+          return `<div class="cts-opt${cur?' cts-cur':''}" data-v="${esc(o.value)}"${o.make?` data-make="${esc(o.make)}"`:''}>${cur?'✓ ':''}${lab}${o.make?` <span style="color:#9fb3c8;font-weight:600;">· ${esc(o.make)}</span>`:''}</div>`; }).join('')
         +(q&&hasOther?`<div class="cts-opt cts-use" data-other="1">✏️ Use “${esc(inp.value.trim())}”</div>`:'')
+        +(!q&&hasOther&&!allMakes?`<div class="cts-opt cts-use" data-other="1">✏️ Other (type it in)</div>`:'')
         +(!hits.length&&!(q&&hasOther)?'<div class="cts-none">No match</div>':'');
     }
     list.addEventListener('mousedown',e=>e.preventDefault());   // keep the keyboard while tapping a result
@@ -23801,27 +23812,24 @@ function fmtMemberBadgeD(memberStr) {
     w.querySelector('.cts-x').onclick=()=>close(sel);
     inp.addEventListener('input',draw);
     inp.addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); const f=list.querySelector('.cts-opt'); if(f) f.click(); } if(e.key==='Escape') close(sel); });
-    draw(); inp.focus();
+    draw();
+    if(allMakes){ try{ inp.focus({preventScroll:true}); }catch(e){ inp.focus(); } }   // typing is the only way here
+    const cur=list.querySelector('.cts-cur'); if(cur) list.scrollTop=Math.max(0,cur.offsetTop-60);
+    // Tap anywhere else → close, nothing changes.
+    sel._ctsOut=e=>{ if(!w.contains(e.target) && !(sel._ctsWrap && sel._ctsWrap.contains(e.target))) close(sel); };
+    setTimeout(()=>{ if(sel._cts===w) document.addEventListener('pointerdown',sel._ctsOut,true); },0);
   }
   function init(){
     IDS.forEach(id=>{
       const sel=document.getElementById(id); if(!sel || sel._ctsBtn) return;
-      const lab=sel.parentNode && sel.parentNode.querySelector('.input-label'); if(!lab) return;
-      const b=document.createElement('button'); b.type='button'; b.className='cts-btn'; b.textContent='🔍 Type';
-      b.onclick=e=>{ e.preventDefault(); if(sel._cts) close(sel); else open(sel); };
-      lab.appendChild(b); lab.classList.add('cts-lab'); sel._ctsBtn=b;
-      // Model with no make yet (locked drop-down): tapping it opens the type-to-find search instead
-      // of doing nothing (owner, Dec 3 2026). A see-through cover sits on the locked box only.
-      if(/Model$/.test(id)){
-        const wrap=document.createElement('div'); wrap.style.position='relative'; sel._ctsWrap=wrap;
-        sel.parentNode.insertBefore(wrap,sel); wrap.appendChild(sel);
-        const cover=document.createElement('div');
-        cover.style.cssText='position:absolute;inset:0;cursor:pointer;display:none;';
-        cover.onclick=e=>{ e.preventDefault(); open(sel); };
-        wrap.appendChild(cover);
-        const sync=()=>{ cover.style.display=sel.disabled?'block':'none'; };
-        new MutationObserver(sync).observe(sel,{attributes:true,attributeFilter:['disabled']}); sync();
-      }
+      sel._ctsBtn=true;
+      // A see-through cover on the box: tapping it opens our list, so the phone's menu never opens.
+      const wrap=document.createElement('div'); wrap.style.position='relative'; sel._ctsWrap=wrap;
+      sel.parentNode.insertBefore(wrap,sel); wrap.appendChild(sel);
+      const cover=document.createElement('div');
+      cover.style.cssText='position:absolute;inset:0;cursor:pointer;';
+      cover.onclick=e=>{ e.preventDefault(); if(sel._cts) close(sel); else open(sel); };
+      wrap.appendChild(cover);
       // Form reset / list reloaded (e.g. reopening New Call) → back to the plain drop-down.
       new MutationObserver(()=>{ if(sel._cts) close(sel); }).observe(sel,{childList:true});
     });
