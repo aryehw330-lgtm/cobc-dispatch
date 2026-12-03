@@ -3601,11 +3601,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612031032';
-const APP_BUILD = 'Build 2026-12-03 10:32';
+const APP_BUILD_ID = '202612031033';
+const APP_BUILD = 'Build 2026-12-03 10:33';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-03', notes:[
+    'Color → Other now opens a box to type the color (e.g. Teal).',
     'New call / edit call: tap Make or Model and type right in the box; matches show underneath (or scroll the list). Only know the model? Type it under Model and the make fills in by itself.',
     'Settings: "Refresh App" is now "🛠 Fix App": use it when the app acts strange or alerts stop. For new versions, use Update.',
     'Update bar: when a newer version of the app is out, a bar shows at the top with an Update button. Settings (under the build number) also shows whether you are on the latest version, with an Update button.',
@@ -10182,6 +10183,7 @@ function clearNewCallForm() {
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
+  try{ setColorPick('carColorPick',''); }catch(e){}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
   const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Type model…</option>';_md.disabled=true;}
   const _mdo=document.getElementById('carModelOther'); if(_mdo)_mdo.style.display='none';
@@ -10540,6 +10542,27 @@ function selectColor(pickId,name){
   if(dot){ dot.style.background=_colorHex(name); dot.style.border='none'; }
   if(lbl){ lbl.textContent=name; lbl.style.color='var(--text)'; }
   pick.classList.remove('open');
+  _colorOtherBox(pickId, name==='Other');
+}
+// Color "Other" (owner, Dec 3 2026): a box appears under the picker to type the color; what's
+// typed becomes the call's color (e.g. "Teal"). Picking a listed color hides it again.
+function _colorOtherBox(pickId, show, val){
+  const pick=document.getElementById(pickId); if(!pick) return;
+  let box=document.getElementById(pickId+'Other');
+  if(!show){ if(box){ box.style.display='none'; box.value=''; } return; }
+  if(!box){
+    box=document.createElement('input'); box.type='text'; box.id=pickId+'Other'; box.className='input';
+    box.placeholder='Type the color…'; box.autocomplete='off'; box.setAttribute('autocapitalize','words');
+    box.style.marginTop='6px';
+    box.addEventListener('input',()=>{
+      const t=box.value.trim(), hid=pick.querySelector('input[type=hidden]'), lbl=pick.querySelector('.color-pick-btn .cp-label');
+      if(hid) hid.value=t||'Other';
+      if(lbl) lbl.textContent=t||'Other';
+    });
+    pick.parentNode.insertBefore(box,pick.nextSibling);
+  }
+  box.style.display='block'; box.value=val||'';
+  if(!val) setTimeout(()=>{ try{ box.focus(); }catch(e){} },50);
 }
 // Reflect a stored value into the picker button (used when opening the edit modal)
 function setColorPick(pickId,name){
@@ -10549,6 +10572,8 @@ function setColorPick(pickId,name){
   const lbl=pick.querySelector('.color-pick-btn .cp-label');
   if(name){ if(dot){dot.style.background=_colorHex(name);dot.style.border='none';} if(lbl){lbl.textContent=name;lbl.style.color='var(--text)';} }
   else { if(dot){dot.style.background='transparent';dot.style.border='1px dashed var(--border2)';} if(lbl){lbl.textContent='Select color…';lbl.style.color='var(--text3)';} }
+  // Reopening a call with a typed color (not on the list): keep the picker on it, no extra box.
+  _colorOtherBox(pickId,false);
 }
 document.addEventListener('click',e=>{ if(!e.target.closest('.color-pick')) document.querySelectorAll('.color-pick.open').forEach(p=>p.classList.remove('open')); });
 // Dispatch button wrapper: one call per tap. The button stays locked until the call is fully
