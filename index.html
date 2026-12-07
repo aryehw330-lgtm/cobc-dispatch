@@ -3626,11 +3626,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071037';
-const APP_BUILD = 'Build 2026-12-07 10:37';
+const APP_BUILD_ID = '202612071638';
+const APP_BUILD = 'Build 2026-12-07 16:38';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'Tapping an alert now opens Open Calls (not the call\'s Details). Member requests open the Dispatch tab for dispatchers.',
     'Open Calls / Dispatch: the box now says ON DUTY (shorter, so names and numbers fit).',
     'New call: Silent Dispatch and Send to Interstate are now switches. Turn one on and the big button becomes that action (gray / green); Save as Draft turns it purple. Nothing goes out from a stray tap.',
     'Settings: "vibrate" instead of "buzz"; calendar card heading and Apple Calendar button are easier to see (gold outline).',
@@ -12227,19 +12228,13 @@ function tryOpenPendingDeepLink() {
   if (!call) return; // data not loaded yet — will retry on next snapshot
   window._pendingDeepLink = null;
   try { sessionStorage.removeItem('cobc_pending_call'); } catch(e) {}
-  // A push can arrive/be tapped after the call already wrapped up — opening its detail
-  // card then just shows a stale "done" call. Send them to Open Calls instead.
-  if (call.status === 'done' || call.status === 'cancelled') {
-    showTab('dispatch');
-    showToast('That call has already been completed — showing Open Calls');
-    window._pendingDeepPage = null;
-    return;
-  }
-  // Staff alert (member request etc.): open the call INSIDE Dispatch for dispatchers/admins,
-  // not the member view on the home screen (Dec 2026).
+  // Owner (Dec 7 2026): a tapped alert no longer opens the call's Details card.
+  // Everyone lands on Open Calls; a staff alert (member request) lands dispatchers/admins on Dispatch.
   const _pg = window._pendingDeepPage; window._pendingDeepPage = null;
-  if (_pg === 'dispatch' && isDispatchRole()) { try { showTab('dispatch'); } catch(e) {} }
-  openCallDetail(callId);
+  try { hideModal('callDetailModal'); } catch(e) {}
+  const _tab = (_pg === 'dispatch' && isDispatchRole()) ? 'dispatch' : 'home';
+  try { showTab(_tab); } catch(e) {}
+  if (call.status === 'done' || call.status === 'cancelled') showToast('That call has already been completed');
 }
 
 // ── Call Detail ──
