@@ -711,10 +711,11 @@ textarea.input{min-height:80px;resize:vertical;}
 }
 .call-dispatch-btn{background:linear-gradient(180deg,rgba(95,224,154,.5) 0%,rgba(30,178,87,.42) 48%,rgba(20,145,68,.42) 52%,rgba(16,119,58,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(120,230,160,.5);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
 .wa-ico{width:1.25em;height:1.25em;display:inline-block;vertical-align:-0.25em;flex-shrink:0;}
-.send-mode-btn{flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;display:flex;align-items:center;justify-content:center;gap:9px;text-align:left;background:transparent;color:var(--text2);border:none;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.send-mode-btn{flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;display:flex;align-items:center;justify-content:center;gap:9px;text-align:left;background:transparent;color:var(--text2);border:none;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:default;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;}
 .send-mode-btn .sm-sub{display:block;font-size:10.5px;font-weight:500;color:var(--text3);margin-top:1px;}
 .send-mode-btn .sm-txt{min-width:0;}
-.send-mode-btn .sm-sw{flex:0 0 auto;width:40px;height:24px;border-radius:12px;background:#cbd5e1;position:relative;transition:background .15s;}
+.send-mode-btn .sm-sw{flex:0 0 auto;width:40px;height:24px;border-radius:12px;background:#cbd5e1;position:relative;transition:background .15s;cursor:pointer;}
+.send-mode-btn .sm-sw::before{content:'';position:absolute;inset:-8px -6px;}   /* finger-sized touch area around the switch only */
 .send-mode-btn .sm-sw::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s;}
 .send-mode-btn.on .sm-sw::after{left:18px;}
 .send-mode-btn.on{color:var(--text);}
@@ -2907,8 +2908,8 @@ textarea.input{min-height:80px;resize:vertical;}
 
     <button id="callSubmitBtn" class="btn-full btn-primary metal-gold" onclick="_mainSendTap()" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:16px;font-weight:700;padding:16px;letter-spacing:-.2px;">Dispatch Call</button>
     <div id="callAltSendRow" style="display:flex;gap:8px;margin-top:6px;justify-content:center;">   <!-- Silent + Interstate side by side, smaller than Dispatch Call (owner, Dec 7 2026) -->
-      <button type="button" id="modeSilentBtn" class="send-mode-btn" onclick="_toggleSendMode('silent')"><span class="sm-sw"></span><span class="sm-txt">Silent Dispatch<span class="sm-sub">no alerts</span></span></button>
-      <button type="button" id="modeInterstateBtn" class="send-mode-btn" onclick="_toggleSendMode('interstate')"><span class="sm-sw"></span><span class="sm-txt">🌐 Interstate<span class="sm-sub">another Chaverim</span></span></button>
+      <div id="modeSilentBtn" class="send-mode-btn"><span class="sm-sw" role="switch" aria-label="Silent Dispatch" onclick="_toggleSendMode('silent')"></span><span class="sm-txt">Silent Dispatch<span class="sm-sub">no alerts</span></span></div>
+      <div id="modeInterstateBtn" class="send-mode-btn"><span class="sm-sw" role="switch" aria-label="Interstate" onclick="_toggleSendMode('interstate')"></span><span class="sm-txt">🌐 Interstate<span class="sm-sub">another Chaverim</span></span></div>
     </div>
     <button class="btn-full btn-ghost" onclick="hideModal('newCallModal')" style="margin-top:8px;">Cancel</button>
   </div>
@@ -3625,8 +3626,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071036';
-const APP_BUILD = 'Build 2026-12-07 10:36';
+const APP_BUILD_ID = '202612071037';
+const APP_BUILD = 'Build 2026-12-07 10:37';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
