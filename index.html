@@ -711,6 +711,17 @@ textarea.input{min-height:80px;resize:vertical;}
 }
 .call-dispatch-btn{background:linear-gradient(180deg,rgba(95,224,154,.5) 0%,rgba(30,178,87,.42) 48%,rgba(20,145,68,.42) 52%,rgba(16,119,58,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(120,230,160,.5);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
 .wa-ico{width:1.25em;height:1.25em;display:inline-block;vertical-align:-0.25em;flex-shrink:0;}
+.send-mode-btn{flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;display:flex;align-items:center;justify-content:center;gap:9px;text-align:left;background:transparent;color:var(--text2);border:none;padding:10px 4px;font:inherit;font-size:13px;font-weight:700;line-height:1.2;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.send-mode-btn .sm-sub{display:block;font-size:10.5px;font-weight:500;color:var(--text3);margin-top:1px;}
+.send-mode-btn .sm-txt{min-width:0;}
+.send-mode-btn .sm-sw{flex:0 0 auto;width:40px;height:24px;border-radius:12px;background:#cbd5e1;position:relative;transition:background .15s;}
+.send-mode-btn .sm-sw::after{content:'';position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s;}
+.send-mode-btn.on .sm-sw::after{left:18px;}
+.send-mode-btn.on{color:var(--text);}
+#modeSilentBtn.on .sm-sw{background:#475569;}
+#modeInterstateBtn.on .sm-sw{background:#059669;}
+#callSubmitBtn.mode-silent{background:linear-gradient(180deg,#64748b 0%,#475569 50%,#334155 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#334155!important;}
+#callSubmitBtn.mode-interstate{background:linear-gradient(180deg,#34d399 0%,#059669 50%,#047857 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#047857!important;}
 #callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
 .cbtn-ico{font-size:1.55em;line-height:1;vertical-align:-0.18em;}
 .call-hotline-btn{display:block;text-align:center;background:linear-gradient(180deg,rgba(230,196,99,.5) 0%,rgba(212,169,58,.42) 50%,rgba(176,134,30,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(230,196,99,.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;}
@@ -2894,10 +2905,10 @@ textarea.input{min-height:80px;resize:vertical;}
       <div><div style="font-size:13px;font-weight:600;">Save as Draft</div><div style="font-size:11px;color:var(--text3);">Won't dispatch to members</div></div>
     </div>
 
-    <button id="callSubmitBtn" class="btn-full btn-primary metal-gold" onclick="createCall()" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:16px;font-weight:700;padding:16px;letter-spacing:-.2px;">Dispatch Call</button>
-    <div id="callAltSendRow" style="display:flex;gap:8px;margin-top:8px;">   <!-- Silent + Interstate side by side, smaller than Dispatch Call (owner, Dec 7 2026) -->
-      <button type="button" class="btn-full" onclick="createSilentCall()" style="flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;background:transparent;color:var(--text2);border:1px solid var(--border2,#e2e2e2);font-size:13px;font-weight:700;padding:8px 6px;border-radius:10px;line-height:1.2;font-family:inherit;">Silent Dispatch<div style="font-size:10.5px;font-weight:500;color:var(--text3);margin-top:1px;">logged as done, no alerts</div></button>
-      <button type="button" class="btn-full" onclick="sendToInterstate()" style="flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;background:linear-gradient(135deg,#047857,#059669);color:#fff;border:1px solid transparent;font-size:13px;font-weight:700;padding:8px 6px;border-radius:10px;line-height:1.2;">🌐 Send to Interstate</button>
+    <button id="callSubmitBtn" class="btn-full btn-primary metal-gold" onclick="_mainSendTap()" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:16px;font-weight:700;padding:16px;letter-spacing:-.2px;">Dispatch Call</button>
+    <div id="callAltSendRow" style="display:flex;gap:8px;margin-top:6px;justify-content:center;">   <!-- Silent + Interstate side by side, smaller than Dispatch Call (owner, Dec 7 2026) -->
+      <button type="button" id="modeSilentBtn" class="send-mode-btn" onclick="_toggleSendMode('silent')"><span class="sm-sw"></span><span class="sm-txt">Silent Dispatch<span class="sm-sub">no alerts</span></span></button>
+      <button type="button" id="modeInterstateBtn" class="send-mode-btn" onclick="_toggleSendMode('interstate')"><span class="sm-sw"></span><span class="sm-txt">🌐 Interstate<span class="sm-sub">another Chaverim</span></span></button>
     </div>
     <button class="btn-full btn-ghost" onclick="hideModal('newCallModal')" style="margin-top:8px;">Cancel</button>
   </div>
@@ -3614,16 +3625,15 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071034';
-const APP_BUILD = 'Build 2026-12-07 10:34';
+const APP_BUILD_ID = '202612071036';
+const APP_BUILD = 'Build 2026-12-07 10:36';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
     'Open Calls / Dispatch: the box now says ON DUTY (shorter, so names and numbers fit).',
-    'New call: ticking Save as Draft turns the button purple and hides Silent Dispatch / Send to Interstate (so the call can\'t go out by mistake).',
+    'New call: Silent Dispatch and Send to Interstate are now switches. Turn one on and the big button becomes that action (gray / green); Save as Draft turns it purple. Nothing goes out from a stray tap.',
     'Settings: "vibrate" instead of "buzz"; calendar card heading and Apple Calendar button are easier to see (gold outline).',
     'New call / edit call: field titles are bolder, and empty drop-downs (Select make…, Year…) are gray so they don\'t look filled in.',
-    'New call: Silent Dispatch and Send to Interstate sit side by side, smaller than Dispatch Call.',
     'Dispatch: the Draft pill only shows when there is a draft. Missing Person calls waiting for approval (or ready to dispatch) get their own red 🔍 MP pill; the banners stay.',
     'Dispatcher on duty box: long text no longer runs under the call buttons on iPhone.',
     'WhatsApp buttons now show the WhatsApp logo instead of an emoji.',
@@ -10308,6 +10318,7 @@ function populateModels() {
 
 
 function clearNewCallForm() {
+  window._sendMode=''; try{ updateDispatchBtn(); }catch(e){}
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
@@ -10483,14 +10494,36 @@ function renderFloodQty(){
   }).join('');
 }
 // ── Create Call ──
+// Silent Dispatch / Send to Interstate are switches (owner, Dec 7 2026): turning one on changes the
+// big button to that action, so nothing goes out from a stray tap. One at a time; Save as Draft off.
+window._sendMode='';
+function _toggleSendMode(m){
+  window._sendMode = (window._sendMode===m) ? '' : m;
+  if(window._sendMode){ const cb=document.getElementById('callDontPublish'); if(cb) cb.checked=false; }
+  updateDispatchBtn();
+}
+function _mainSendTap(){
+  const m=window._sendMode||'';
+  if(m==='silent') return createSilentCall();
+  if(m==='interstate') return sendToInterstate();
+  return createCall();
+}
 function updateDispatchBtn() {
   const cb = document.getElementById('callDontPublish');
   const btn = document.getElementById('callSubmitBtn');
   if(!cb || !btn) return;
   // Save as Draft ticked: purple button (beats the gold style) and Silent / Interstate hidden —
   // both would send the call out, ignoring the draft box (owner, Dec 7 2026).
+  if(cb.checked) window._sendMode='';                 // draft and the send switches are one-or-the-other
+  const mode=window._sendMode||'';
   btn.classList.toggle('draft-mode', !!cb.checked);
-  const alt=document.getElementById('callAltSendRow'); if(alt) alt.style.display = cb.checked ? 'none' : 'flex';
+  btn.classList.toggle('mode-silent', mode==='silent');
+  btn.classList.toggle('mode-interstate', mode==='interstate');
+  const sb=document.getElementById('modeSilentBtn'), ib=document.getElementById('modeInterstateBtn');
+  if(sb) sb.classList.toggle('on', mode==='silent');
+  if(ib) ib.classList.toggle('on', mode==='interstate');
+  if(mode==='silent'){ btn.textContent='Silent Dispatch'; return; }
+  if(mode==='interstate'){ btn.textContent='🌐 Send to Interstate'; return; }
   const _isMP = (document.getElementById('callType')||{}).value==='missing_person';
   if(_isMP && !cb.checked) {   // Missing Person never goes straight to members (Nov 2026)
     btn.textContent = '🔍 Submit for Approval';
