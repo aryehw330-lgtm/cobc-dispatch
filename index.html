@@ -375,8 +375,9 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
 select.input{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2394a3b8' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center;padding-right:36px;}
 textarea.input{min-height:80px;resize:vertical;}
 /* Dispatch tab row (Responding / History / Draft / Schedule): 4 equal buttons that fit, never scroll (Dec 2026) */
-#dispatchFilters{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px!important;overflow:visible!important;padding-bottom:0!important;}
-#dispatchFilters>*{display:flex!important;align-items:center;justify-content:center;text-align:center;min-width:0;padding:7px 4px!important;font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:20px!important;margin:0!important;}
+#dispatchFilters{display:grid!important;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px!important;overflow:visible!important;padding-bottom:0!important;}
+#dispatchFilters>.chip-off{display:none!important;}
+#dispatchFilters>*:not(.chip-off){display:flex!important;align-items:center;justify-content:center;text-align:center;min-width:0;padding:7px 4px!important;font-size:12px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-radius:20px!important;margin:0!important;}
 .list-item{background:var(--card);border-radius:var(--radius);padding:12px 14px;margin-bottom:8px;box-shadow:var(--shadow);display:flex;align-items:center;gap:12px;cursor:pointer;transition:transform .1s;}
 .list-item:active{transform:scale(.98);}
 .list-icon{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;}
@@ -658,6 +659,8 @@ textarea.input{min-height:80px;resize:vertical;}
 .on-duty-banner{background:linear-gradient(135deg,rgba(212,169,58,.2),rgba(18,15,9,.7));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(230,196,99,.4);border-radius:var(--radius);padding:10px 12px;margin-bottom:8px;color:#fff;display:flex;justify-content:flex-start;align-items:center;gap:14px;width:fit-content;max-width:100%;}
 .home-top-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;}
 .home-top-row .on-duty-banner{flex:1 1 auto;width:auto;justify-content:space-between;}
+#onDutyBanner > div:first-child,#dispatchOnDutyRow > div:first-child{flex:1 1 auto;min-width:0;overflow:hidden;}
+#onDutyBanner > div:first-child > div,#dispatchOnDutyRow > div:first-child > div:not(#dispOnDuty2Wrap){white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 /* ── HOME CLOCK + WEATHER WIDGETS (gold/black glass) ── */
 .home-meta{display:flex;gap:8px;align-items:stretch;}
 .home-clock,.home-weather{background:linear-gradient(135deg,rgba(212,169,58,.2),rgba(18,15,9,.72));-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid rgba(230,196,99,.4);border-radius:14px;padding:8px 13px;color:#fff;display:flex;flex-direction:column;justify-content:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.14),0 4px 14px rgba(0,0,0,.3);}
@@ -1256,7 +1259,8 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="filter-chips" id="dispatchFilters" style="margin-bottom:12px;">   <!-- fits the screen, no sideways scroll (Dec 2026) -->
         <div class="chip active" data-filter="active" onclick="setDispatchFilter('active',this)">Responding</div>
         <div class="chip" id="historyChip" onclick="openHistoryModal()" style="background:var(--navy);color:#fff;border-color:var(--navy);font-weight:700;">🗂️ History</div>
-        <div class="chip" data-filter="draft" onclick="setDispatchFilter('draft',this)" id="draftFilterChip">Draft</div>
+        <div class="chip chip-off" data-filter="draft" onclick="setDispatchFilter('draft',this)" id="draftFilterChip" style="display:none;">Draft</div>
+        <div class="chip chip-off" data-filter="mp" onclick="setDispatchFilter('mp',this)" id="mpFilterChip" style="display:none;background:#7f1d1d;color:#fff;border-color:#dc2626;font-weight:800;">🔍 MP</div>
         <button id="schedFromDispatchBtn" onclick="goToDispatchSchedule()" title="Dispatch Schedule" style="background:linear-gradient(160deg,rgba(255,255,255,.45),rgba(255,255,255,.15));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:20px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.15);flex-shrink:0;">📅 Schedule</button>
       </div>
 
@@ -3602,11 +3606,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612070955';
-const APP_BUILD = 'Build 2026-12-07 09:55';
+const APP_BUILD_ID = '202612070957';
+const APP_BUILD = 'Build 2026-12-07 09:57';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'Dispatch: the Draft pill only shows when there is a draft. Missing Person calls waiting for approval (or ready to dispatch) get their own red 🔍 MP pill; the banners stay.',
+    'Dispatcher on duty box: long text no longer runs under the call buttons on iPhone.',
     'WhatsApp buttons now show the WhatsApp logo instead of an emoji.',
   ]},
   { date:'2026-12-03', notes:[
@@ -7454,7 +7460,7 @@ function _applyRoleUI(role) {
   const mgmtBtn = document.getElementById('adminMgmtBtnWrap');
   if (mgmtBtn) mgmtBtn.style.display = (role==='admin') ? 'block' : 'none';
   const draftChip = document.getElementById('draftFilterChip');
-  if (draftChip) draftChip.style.display = isDispatch ? '' : 'none';
+  try{ _updateDraftChips(); }catch(e){}
   // Members: rebrand bottom "Admin" tab as "My Stats"; hide admin-only sub-tabs
   // Members: hide the Dispatch bottom tab entirely
   const tabDispatch = document.getElementById('tab-dispatch');
@@ -8028,7 +8034,7 @@ function finishLogin(member){const _rawRole=(member.roleStr||member.role||'membe
 // Show Management Panel button for admins
 const mgmtBtn=document.getElementById('adminMgmtBtnWrap');if(mgmtBtn)mgmtBtn.style.display=(role==='admin')?'block':'none';
 // Hide draft filter chip for non-dispatch
-const draftChip=document.getElementById('draftFilterChip');if(draftChip)draftChip.style.display=['admin','dispatch'].includes(role)?'':'none';
+try{ _updateDraftChips(); }catch(e){}
 const alltimeBanner2=document.getElementById('alltimeBanner');if(alltimeBanner2)alltimeBanner2.style.display=(role==='admin')?'':'none';
 // Show submit checklist button for equipment/admin
 const chkSubmitBtn=document.getElementById('chkSubmitBtn');if(chkSubmitBtn)chkSubmitBtn.style.display=(role.includes('admin')||role.includes('equipment'))?'block':'none';
@@ -8485,7 +8491,7 @@ function updateOnDutyBanner() {
   const dispPhEl= document.getElementById('dispOnDutyPhone');
   if(nameEl)  nameEl.textContent  = name || '—';
   if(dispEl)  dispEl.textContent  = name || '—';
-  if(phoneEl) phoneEl.textContent = phone || (name ? (!(STATE.members||[]).length ? '' : (source==='schedule' ? 'From schedule · no phone' : 'No phone')) : 'No dispatcher set');   // blank while the member list (phone numbers) is still loading
+  if(phoneEl) phoneEl.textContent = phone || (name ? (!(STATE.members||[]).length ? '' : (source==='schedule' ? 'No phone' : 'No phone')) : 'No dispatcher set');   // blank while the member list (phone numbers) is still loading
   if(dispPhEl) dispPhEl.textContent = phone || (name ? '' : 'No dispatcher set');
 
   // Secondary dispatcher — prefer schedule slot.s, fall back to manual STATE.onDuty2
@@ -9355,6 +9361,27 @@ function renderMoreHistory(){
     </div>`;
   }).join('');
 }
+// Draft pill only when there's a regular draft; Missing Person drafts get their own red 🔍 MP pill,
+// shown to whoever acts on them (approvers: waiting approval; dispatch: approved → dispatch).
+// The Missing Person banners stay as they are (owner, Dec 7 2026).
+function _isMpDraft(c){ return c && c.type==='missing_person' && c.status==='draft'; }
+function _mpDraftsForMe(){
+  const canAppr=(typeof _canApproveMissing==='function') && _canApproveMissing();
+  const disp=_isRealDispatchRole();
+  return (STATE.calls||[]).filter(c=>_isMpDraft(c) && ((c.needsApproval && canAppr) || (!c.needsApproval && c.mpApprovedAt && disp)));
+}
+function _updateDraftChips(){
+  const disp=_isRealDispatchRole();
+  const nDraft=disp ? (STATE.calls||[]).filter(c=>c && c.status==='draft' && c.type!=='missing_person').length : 0;
+  const nMp=disp ? _mpDraftsForMe().length : 0;
+  const d=document.getElementById('draftFilterChip'), m=document.getElementById('mpFilterChip');
+  if(d){ d.style.display=nDraft?'':'none'; d.classList.toggle('chip-off',!nDraft); d.textContent=nDraft>1?'Draft ('+nDraft+')':'Draft'; }
+  if(m){ m.style.display=nMp?'':'none'; m.classList.toggle('chip-off',!nMp); m.textContent='🔍 MP'+(nMp>1?' ('+nMp+')':''); }
+  if((dispatchFilter==='draft' && !nDraft) || (dispatchFilter==='mp' && !nMp)){
+    dispatchFilter='active';
+    document.querySelectorAll('#dispatchFilters .chip').forEach(c=>c.classList.toggle('active',c.dataset.filter==='active'));
+  }
+}
 function setDispatchFilter(f,el) {
   dispatchFilter=f;
   document.querySelectorAll('#dispatchFilters .chip').forEach(c=>c.classList.remove('active'));
@@ -10206,6 +10233,7 @@ function renderCalls() {
     if(c.status==='draft') return 3;
     return 4; // active / in-progress → bottom of live calls
   };
+  try{ _updateDraftChips(); }catch(e){}   // also resets the filter if its pill just disappeared
   const isDispatch = isDispatchRole && isDispatchRole();
   const todayStart = _todayStartMs();
   let list = [...STATE.calls]
@@ -10231,6 +10259,10 @@ function renderCalls() {
       );
     } else if (dispatchFilter==='done') {
       list = list.filter(c=>c.status==='done'||c.status==='cancelled');
+    } else if (dispatchFilter==='mp') {
+      const ids=new Set(_mpDraftsForMe().map(c=>c.id)); list = list.filter(c=>ids.has(c.id));
+    } else if (dispatchFilter==='draft') {
+      list = list.filter(c=>c.status==='draft' && c.type!=='missing_person');
     } else {
       list = list.filter(c=>c.status===dispatchFilter);
     }
