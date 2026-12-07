@@ -2904,7 +2904,7 @@ textarea.input{min-height:80px;resize:vertical;}
 
     <div class="input-group">
       <label class="input-label">Notes</label>
-      <textarea class="input" id="callNotes" placeholder="Additional details..." style="min-height:60px;resize:none;"></textarea>
+      <textarea class="input" id="callNotes" rows="1" placeholder="Additional details..." style="min-height:0;resize:none;overflow:hidden;" oninput="_growNotes(this)"></textarea>
     </div>
 
     <!-- Draft toggle -->
@@ -3633,11 +3633,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071653';
-const APP_BUILD = 'Build 2026-12-07 16:53';
+const APP_BUILD_ID = '202612071655';
+const APP_BUILD = 'Build 2026-12-07 16:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'New call: the Notes box starts one line tall and grows as you type.',
     'New call: "Safe location?" Yes / No now sits right next to the vehicle call type you picked (Boost, Flat Tire, Lockout…).',
     'Dispatch: the caller\'s phone number is back in the call details (tap it to call, text or WhatsApp) instead of a Call caller button.',
     'Open Calls: the On Duty box shows just the dispatcher\'s BC number.',
@@ -5982,6 +5983,8 @@ function _placeSafeLoc(){
   const ci=document.getElementById('carInfoSection');
   row.style.display = (row.parentNode===g && !(ci && ci.style.display==='block')) ? 'none' : 'flex';
 }
+// Notes start one line tall and grow as you type (owner, Dec 7 2026).
+function _growNotes(el){ if(!el) return; el.style.height='auto'; if(el.value) el.style.height=Math.min(el.scrollHeight+2,220)+'px'; else el.style.height=''; el.style.overflowY=(el.scrollHeight>220)?'auto':'hidden'; }
 function _resetSafeLocAndTrim(){
   const h=document.getElementById('carSafeLoc'); if(h) h.value='';
   document.querySelectorAll('.safe-btn').forEach(b=>b.classList.remove('on-yes','on-no'));
@@ -10341,7 +10344,7 @@ function populateModels() {
 
 function clearNewCallForm() {
   window._sendMode=''; try{ updateDispatchBtn(); }catch(e){}
-  ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
   try{ setColorPick('carColorPick',''); }catch(e){}
@@ -10997,7 +11000,7 @@ async function _createCallInner() {
   if(_silent) logCallEvent(call, 'completed', {outcome:'CC', silent:true, responders:(call.responders||[]).length, by:(call.responders||[]).map(r=>r.unit).join(','), durationMin:0});
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
   hideModal('newCallModal');
-  ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});
+  ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
