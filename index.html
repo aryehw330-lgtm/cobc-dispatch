@@ -3613,11 +3613,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071009';
-const APP_BUILD = 'Build 2026-12-07 10:09';
+const APP_BUILD_ID = '202612071010';
+const APP_BUILD = 'Build 2026-12-07 10:10';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'Settings: "vibrate" instead of "buzz"; calendar card heading and Apple Calendar button are easier to see.',
     'New call / edit call: field titles are bolder, and empty drop-downs (Select make…, Year…) are gray so they don\'t look filled in.',
     'New call: Silent Dispatch and Send to Interstate sit side by side, smaller than Dispatch Call.',
     'Dispatch: the Draft pill only shows when there is a draft. Missing Person calls waiting for approval (or ready to dispatch) get their own red 🔍 MP pill; the banners stay.',
@@ -15593,12 +15594,12 @@ async function _loadNotifPrefs(){
   try{ const j=await _notifPrefsCall('getPrefs'); if(j&&j.ok&&j.prefs){ localStorage.setItem('cobc_notif_prefs',JSON.stringify(j.prefs)); renderNotifTypes(); } }catch(e){}
 }
 // ── 📅 Calendar subscription links (owner, Nov 30 2026) ──
-function _calBtn(label, href, bg){ return `<a href="${href}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:${bg};color:#fff;border-radius:10px;padding:12px;font-size:14px;font-weight:800;margin-bottom:8px;">${label}</a>`; }
+function _calBtn(label, href, bg, fg){ return `<a href="${href}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none;background:${bg};color:${fg||'#fff'};border:1px solid rgba(128,128,128,.45);border-radius:10px;padding:12px;font-size:14px;font-weight:800;margin-bottom:8px;">${label}</a>`; }
 function _calBlock(title, url){
   const webcal=url.replace(/^https:/,'webcal:');
   const google='https://calendar.google.com/calendar/render?cid='+encodeURIComponent(webcal);
-  return `<div style="font-size:14px;font-weight:800;color:var(--text,inherit);margin:4px 0 8px;">${title}</div>`
-    + _calBtn('Add to Apple Calendar (iPhone / Mac)', webcal, '#111')
+  return `<div style="font-size:14px;font-weight:800;color:var(--gold-light,#e6c463);margin:4px 0 8px;">${title}</div>`
+    + _calBtn(' Add to Apple Calendar (iPhone / Mac)', webcal, '#fff', '#111')
     + _calBtn('Add to Google Calendar', google, '#1a73e8')
     + `<button onclick="navigator.clipboard&&navigator.clipboard.writeText('${url}').then(()=>showToast('📋 Link copied'))" style="width:100%;background:transparent;border:1px solid var(--border2,rgba(128,128,128,.35));border-radius:10px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;color:inherit;font-family:inherit;">Copy link (other calendar apps)</button>`;
 }
