@@ -3636,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071658';
-const APP_BUILD = 'Build 2026-12-07 16:58';
+const APP_BUILD_ID = '202612071730';
+const APP_BUILD = 'Build 2026-12-07 17:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'Alerts and messages call Chaverim Interstate "Interstate" (never "BC-INT").',
     'New call: Save as Draft is now a switch too (purple when on).',
     'New call: the Notes box starts one line tall and grows as you type.',
     'New call: "Safe location?" Yes / No now sits right next to the vehicle call type you picked (Boost, Flat Tire, Lockout…).',
@@ -4730,7 +4731,7 @@ function _sendGroupWA(){
 function _thanksBody(call){
   try{
     const seen=new Set(), units=[];
-    (call.responders||[]).forEach(r=>{ const u=String((r&&r.unit)||r||'').replace(/^BC-?/i,'').trim(); if(u && !seen.has(u)){ seen.add(u); units.push('BC-'+u); } });
+    (call.responders||[]).forEach(r=>{ const u=String((r&&r.unit)||r||'').replace(/^BC-?/i,'').trim(); if(u && !seen.has(u)){ seen.add(u); units.push(_bcName(u)); } });
     if(units.length) return `Thank you ${_waJoinUnits(units)} for responding`;
   }catch(e){}
   return `Thank you for responding`;
@@ -4741,6 +4742,8 @@ function _callUnits(call){
   [...(call&&call.responders||[]), ...(call&&call.pendingResponders||[])].forEach(r=>{ const u=String((r&&r.unit)||r||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); if(u) out.add(u); });
   return [...out];
 }
+// Interstate isn't a BC unit: show it as "Interstate", never "BC-INT" (owner, Dec 7 2026).
+function _bcName(u){ const d=String(u||'').replace(/^BC-?/i,'').trim(); return (d.toUpperCase()==='INT') ? 'Interstate' : 'BC-'+d; }
 function _waJoinUnits(units){ const l=units.filter(Boolean); return l.length<=1 ? (l[0]||'') : l.slice(0,-1).join(', ')+' and '+l[l.length-1]; }
 // WhatsApp line when member(s) get on a call (owner's wording, Nov 24 2026):
 //   first on the call:        *BC-38 responding to call #330*
@@ -4751,7 +4754,7 @@ function _waMsgRespondersJoined(call, newUnits, observerOnly){
   const newSet = new Set(newUnits.map(_norm));
   const all = (call.responders||[]).map(r => String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && !(typeof _isInterstateUnit==='function' && _isInterstateUnit(u)));
   const others = all.some(u => !newSet.has(_norm(u)));
-  const who = _waJoinUnits(newUnits.map(u=>'BC-'+String(u).replace(/^BC-?/i,'')));
+  const who = _waJoinUnits(newUnits.map(u=>_bcName(u)));
   const num = call.callNum ? `call #${call.callNum}` : 'the call';
   let msg;
   if (observerOnly)      msg = `*${who} observing ${num}*`;
@@ -9170,7 +9173,7 @@ function renderHistoryDay() {
     const t = new Date(c.completedAt || c.createdAt);
     const time = t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const statusColor = c.status==='done'?'#7c3aed':c.status==='active'?'#16a34a':c.status==='open'?'#d97706':c.status==='cancelled'?'#dc2626':'#94a3b8';
-    const responders = (c.responders||[]).map(r => 'BC-'+String(r.unit||'').replace(/^BC-?/i,'')).join(', ') || '—';
+    const responders = (c.responders||[]).map(r => _bcName(r.unit)).join(', ') || '—';
     const _isDispatch = ['admin','dispatch'].includes(SESSION.role);
     const _isClosed = c.status==='done'||c.status==='cancelled';
     const reopenBtn = (_isDispatch && _isClosed)
@@ -9395,7 +9398,7 @@ function renderMoreHistory(){
     const t=new Date(c.completedAt||c.createdAt);
     const time=t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const statusColor=c.status==='done'?'#7c3aed':c.status==='active'?'#16a34a':c.status==='open'?'#d97706':c.status==='cancelled'?'#dc2626':'#94a3b8';
-    const responders=(c.responders||[]).map(r=>{const u='BC-'+String(r.unit||'').replace(/^BC-?/i,'');const fn=(r.name||'').split(' ')[0];return fn?`${u} ${fn}`:u;}).join(', ')||'—';
+    const responders=(c.responders||[]).map(r=>{const u=_bcName(r.unit);const fn=_isInterstateUnit(r.unit)?'':(r.name||'').split(' ')[0];return fn?`${u} ${fn}`:u;}).join(', ')||'—';
     const reopenBtn=(_isDispatch&&(c.status==='done'||c.status==='cancelled'))?`<button onclick="event.stopPropagation();reopenCall('${c.id}')" style="margin-top:6px;background:linear-gradient(180deg,rgba(230,196,99,.95),rgba(212,169,58,.95));color:#3a2c05;border:none;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🔄 Re-open</button>`:'';
     return `<div onclick="openCallDetail('${c.id}')" style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);cursor:pointer;border-left:3px solid ${statusColor};">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
@@ -12040,7 +12043,7 @@ const INTERSTATE_UNIT='INT';
 const INTERSTATE_MEMBER={unit:'INT',first:'Chaverim',last:'Interstate',firstName:'Chaverim',lastName:'Interstate',role:'member',roleStr:'Interstate',phone:'',virtual:true};
 function _isInterstateUnit(u){ return String(u||'').replace(/^BC-?/i,'').trim().toUpperCase()===INTERSTATE_UNIT; }
 function _assignPool(){ return [...(STATE.members||[]), INTERSTATE_MEMBER]; }
-function _unitTag(u){ const d=String(u||'').replace(/^BC-?/i,''); return _isInterstateUnit(d)?'🌐 INT':'BC-'+d; }
+function _unitTag(u){ const d=String(u||'').replace(/^BC-?/i,''); return _isInterstateUnit(d)?'🌐 Interstate':'BC-'+d; }
 function renderRadioSearch() {
   const q=(document.getElementById('radioSearch').value||'').toLowerCase().trim();
   const res=document.getElementById('radioSearchResults');
@@ -12190,7 +12193,7 @@ async function submitRadioResponders() {
   if(!_newMembers.length){ return; }
   // Single clean push to all with call number — only the newly-added members
   const _rLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const _rNames=_newMembers.map(m=>`BC-${String(m.unit).replace(/^BC-/i,'')}`).join(', ');
+  const _rNames=_newMembers.map(m=>_bcName(m.unit)).join(', ');
   const _newSet=new Set(_newMembers.map(m=>_normU(m.unit)));
   const _alsoOn=[...new Set((call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && !_newSet.has(_normU(u)) && !_isInterstateUnit(u)))];
   setTimeout(()=>sendPush({target:'all',category:'covered',always:_callUnits(call),callId:call.id,title:'Assigned to Call',body:`#${call.callNum||''} · ${_rNames} responding — ${_rLabel}, ${call.town}`+(_alsoOn.length?` · Also on call: ${_alsoOn.map(u=>'BC-'+u).join(', ')}`:''),url:'/cobc-dispatch/',callId:id}),0);
@@ -16963,7 +16966,7 @@ function _kuRender(){
       +'<div style="display:flex;flex-direction:column;gap:6px;max-height:170px;overflow-y:auto;">'
       +cs.map(c=>'<button type="button" onclick="_kuPick(\''+_rcEsc(c.id)+'\')" style="text-align:left;padding:9px 10px;border-radius:9px;cursor:pointer;font-family:inherit;color:#fff;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.22);">'
         +'<div style="font-size:14px;font-weight:900;">'+(c.callNum?'Call #'+_rcEsc(c.callNum)+' · ':'')+lbl(c)+(c.priority==='urgent'?' · URGENT':'')+'</div>'
-        +'<div style="font-size:11px;color:rgba(255,255,255,.7);">'+_rcEsc(c.town||c.address||'')+((c.responders||[]).length?' · On call: '+(c.responders||[]).map(r=>'BC-'+_rcEsc(_normUnit(r.unit))).join(', '):'')+'</div></button>').join('')
+        +'<div style="font-size:11px;color:rgba(255,255,255,.7);">'+_rcEsc(c.town||c.address||'')+((c.responders||[]).length?' · On call: '+(c.responders||[]).map(r=>_rcEsc(_bcName(_normUnit(r.unit)))).join(', '):'')+'</div></button>').join('')
       +'</div>'+back;
   } else { // eta
     const c=all.find(x=>x.id===_ku.sel); if(!c){ _ku.step='role'; return _kuRender(); }
@@ -19566,7 +19569,7 @@ function renderMyStats(bcArg, opts) {
       const rTag=myR&&_statKind(c,myR)==='o'?'<span style="font-size:9px;font-weight:800;color:#7c3aed;background:rgba(124,58,237,.12);border-radius:5px;padding:1px 5px;margin-left:6px;">OBSERVED</span>':'';
       // Other members who responded with you on this call
       const withOthers=(c.responders||[]).filter(r=>String(r.unit).replace(/^BC-?/i,'')!==bc)
-        .map(r=>'BC-'+String(r.unit).replace(/^BC-?/i,'')+(r.name?' '+r.name.split(' ')[0]:'')).join(', ');
+        .map(r=>_bcName(r.unit)+(r.name&&!_isInterstateUnit(r.unit)?' '+r.name.split(' ')[0]:'')).join(', ');
       const diaryKey='cobc_diary_'+bc+'_'+c.id;
       const savedNote=(function(){ try{ return localStorage.getItem(diaryKey)||''; }catch(e){ return ''; } })();
       return `<div style="padding:9px 0;border-bottom:1px solid var(--border2);">
