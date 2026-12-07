@@ -711,6 +711,7 @@ textarea.input{min-height:80px;resize:vertical;}
 }
 .call-dispatch-btn{background:linear-gradient(180deg,rgba(95,224,154,.5) 0%,rgba(30,178,87,.42) 48%,rgba(20,145,68,.42) 52%,rgba(16,119,58,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(120,230,160,.5);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;white-space:nowrap;}
 .wa-ico{width:1.25em;height:1.25em;display:inline-block;vertical-align:-0.25em;flex-shrink:0;}
+#callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
 .cbtn-ico{font-size:1.55em;line-height:1;vertical-align:-0.18em;}
 .call-hotline-btn{display:block;text-align:center;background:linear-gradient(180deg,rgba(230,196,99,.5) 0%,rgba(212,169,58,.42) 50%,rgba(176,134,30,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(230,196,99,.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;}
 
@@ -2894,7 +2895,7 @@ textarea.input{min-height:80px;resize:vertical;}
     </div>
 
     <button id="callSubmitBtn" class="btn-full btn-primary metal-gold" onclick="createCall()" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:16px;font-weight:700;padding:16px;letter-spacing:-.2px;">Dispatch Call</button>
-    <div style="display:flex;gap:8px;margin-top:8px;">   <!-- Silent + Interstate side by side, smaller than Dispatch Call (owner, Dec 7 2026) -->
+    <div id="callAltSendRow" style="display:flex;gap:8px;margin-top:8px;">   <!-- Silent + Interstate side by side, smaller than Dispatch Call (owner, Dec 7 2026) -->
       <button type="button" class="btn-full" onclick="createSilentCall()" style="flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;background:transparent;color:var(--text2);border:1px solid var(--border2,#e2e2e2);font-size:13px;font-weight:700;padding:8px 6px;border-radius:10px;line-height:1.2;font-family:inherit;">Silent Dispatch<div style="font-size:10.5px;font-weight:500;color:var(--text3);margin-top:1px;">logged as done, no alerts</div></button>
       <button type="button" class="btn-full" onclick="sendToInterstate()" style="flex:1 1 0;width:0;min-width:0;box-sizing:border-box;margin:0;background:linear-gradient(135deg,#047857,#059669);color:#fff;border:1px solid transparent;font-size:13px;font-weight:700;padding:8px 6px;border-radius:10px;line-height:1.2;">🌐 Send to Interstate</button>
     </div>
@@ -3613,11 +3614,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071012';
-const APP_BUILD = 'Build 2026-12-07 10:12';
+const APP_BUILD_ID = '202612071013';
+const APP_BUILD = 'Build 2026-12-07 10:13';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'New call: ticking Save as Draft turns the button purple and hides Silent Dispatch / Send to Interstate (so the call can\'t go out by mistake).',
     'Settings: "vibrate" instead of "buzz"; calendar card heading and Apple Calendar button are easier to see (gold outline).',
     'New call / edit call: field titles are bolder, and empty drop-downs (Select make…, Year…) are gray so they don\'t look filled in.',
     'New call: Silent Dispatch and Send to Interstate sit side by side, smaller than Dispatch Call.',
@@ -10484,6 +10486,10 @@ function updateDispatchBtn() {
   const cb = document.getElementById('callDontPublish');
   const btn = document.getElementById('callSubmitBtn');
   if(!cb || !btn) return;
+  // Save as Draft ticked: purple button (beats the gold style) and Silent / Interstate hidden —
+  // both would send the call out, ignoring the draft box (owner, Dec 7 2026).
+  btn.classList.toggle('draft-mode', !!cb.checked);
+  const alt=document.getElementById('callAltSendRow'); if(alt) alt.style.display = cb.checked ? 'none' : 'flex';
   const _isMP = (document.getElementById('callType')||{}).value==='missing_person';
   if(_isMP && !cb.checked) {   // Missing Person never goes straight to members (Nov 2026)
     btn.textContent = '🔍 Submit for Approval';
