@@ -3626,11 +3626,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071638';
-const APP_BUILD = 'Build 2026-12-07 16:38';
+const APP_BUILD_ID = '202612071642';
+const APP_BUILD = 'Build 2026-12-07 16:42';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'Open Calls: the On Duty box shows just the dispatcher\'s BC number.',
     'Tapping an alert now opens Open Calls (not the call\'s Details). Member requests open the Dispatch tab for dispatchers.',
     'Open Calls / Dispatch: the box now says ON DUTY (shorter, so names and numbers fit).',
     'New call: Silent Dispatch and Send to Interstate are now switches. Turn one on and the big button becomes that action (gray / green); Save as Draft turns it purple. Nothing goes out from a stray tap.',
@@ -8514,7 +8515,7 @@ function updateOnDutyBanner() {
   const phoneEl = document.getElementById('onDutyPhone');
   const dispEl  = document.getElementById('dispOnDutyName');
   const dispPhEl= document.getElementById('dispOnDutyPhone');
-  if(nameEl)  nameEl.textContent  = name || '—';
+  if(nameEl)  nameEl.textContent  = name ? ((String(name).match(/^BC-?\s*\d+/i)||[name])[0].replace(/^BC-?\s*/i,'BC-')) : '—';   // Open Calls: BC number only (owner, Dec 7 2026)
   if(dispEl)  dispEl.textContent  = name || '—';
   if(phoneEl) phoneEl.textContent = phone || (name ? (!(STATE.members||[]).length ? '' : (source==='schedule' ? 'No phone' : 'No phone')) : 'No dispatcher set');   // blank while the member list (phone numbers) is still loading
   if(dispPhEl) dispPhEl.textContent = phone || (name ? '' : 'No dispatcher set');
