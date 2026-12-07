@@ -837,6 +837,12 @@ textarea.input{min-height:80px;resize:vertical;}
 .safe-btn{padding:7px 16px;border-radius:8px;border:1.5px solid var(--border,#d5d9e0);background:var(--card,#fff);color:var(--text);font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;}
 .safe-btn.on-yes{background:#16a34a;border-color:#16a34a;color:#fff;}
 .safe-btn.on-no{background:#dc2626;border-color:#dc2626;color:#fff;}
+/* Owner, Dec 7 2026: once a vehicle call type is picked, the safe-location question sits next to it */
+#safeLocRow .sl-short{display:none;}
+#callTypeGrid #safeLocRow{grid-column:span 2;margin:0!important;padding:6px 8px!important;gap:6px!important;min-width:0;}
+#callTypeGrid #safeLocRow .sl-long{display:none;}
+#callTypeGrid #safeLocRow .sl-short{display:inline;white-space:nowrap;}
+#callTypeGrid #safeLocRow .safe-btn{padding:7px 11px;}
 .qtype-btn.qtype-back{opacity:.75;}
 .eta-btn{padding:9px 4px;border-radius:8px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;transition:all .15s;}
 .eta-btn.active{background:var(--blue);border-color:var(--blue);color:#fff;}
@@ -2845,8 +2851,9 @@ textarea.input{min-height:80px;resize:vertical;}
         <input class="input" type="text" id="carTrim" placeholder="e.g. LX, Sport, Limited" autocomplete="off"/>
       </div>
       <!-- SAFE LOCATION -->
+      <span id="safeLocHome" style="display:none;"></span>
       <div id="safeLocRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;padding:10px 12px;border-radius:10px;background:var(--border2,#eef0f3);">
-        <span style="font-size:13px;font-weight:700;color:var(--text);">Is the vehicle in a safe location?</span>
+        <span style="font-size:13px;font-weight:700;color:var(--text);"><span class="sl-long">Is the vehicle in a safe location?</span><span class="sl-short">Safe location?</span></span>
         <span style="display:flex;gap:6px;flex-shrink:0;">
           <button type="button" class="safe-btn" data-safe="yes" onclick="setSafeLoc('yes',this)">Yes</button>
           <button type="button" class="safe-btn" data-safe="no" onclick="setSafeLoc('no',this)">No</button>
@@ -3626,11 +3633,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071649';
-const APP_BUILD = 'Build 2026-12-07 16:49';
+const APP_BUILD_ID = '202612071653';
+const APP_BUILD = 'Build 2026-12-07 16:53';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'New call: "Safe location?" Yes / No now sits right next to the vehicle call type you picked (Boost, Flat Tire, Lockout…).',
     'Dispatch: the caller\'s phone number is back in the call details (tap it to call, text or WhatsApp) instead of a Call caller button.',
     'Open Calls: the On Duty box shows just the dispatcher\'s BC number.',
     'Tapping an alert now opens Open Calls (not the call\'s Details). Member requests open the Dispatch tab for dispatchers.',
@@ -5963,6 +5971,16 @@ function setSafeLoc(v, btn){
   const same=(h.value===v); h.value = same ? '' : v;   // tap again to clear
   document.querySelectorAll('.safe-btn').forEach(b=>b.classList.remove('on-yes','on-no'));
   if(!same && btn) btn.classList.add(v==='yes'?'on-yes':'on-no');
+}
+// Safe-location question: beside the chosen vehicle call type when the grid is collapsed,
+// otherwise back in its normal spot in the car section (owner, Dec 7 2026).
+function _placeSafeLoc(){
+  const row=document.getElementById('safeLocRow'), home=document.getElementById('safeLocHome'), g=document.getElementById('callTypeGrid');
+  if(!row||!home||!g) return;
+  if(g.dataset.collapsed==='1'){ if(row.parentNode!==g) g.appendChild(row); }
+  else if(row.previousElementSibling!==home){ home.after(row); }
+  const ci=document.getElementById('carInfoSection');
+  row.style.display = (row.parentNode===g && !(ci && ci.style.display==='block')) ? 'none' : 'flex';
 }
 function _resetSafeLocAndTrim(){
   const h=document.getElementById('carSafeLoc'); if(h) h.value='';
@@ -10344,11 +10362,13 @@ function _ctShowTop(){
   const g=document.getElementById('callTypeGrid'); if(!g) return;
   g.querySelectorAll('.qtype-btn').forEach(b=>{ b.style.display = b.dataset.top ? '' : 'none'; });
   g.dataset.collapsed=''; g.dataset.group='';
+  try{ _placeSafeLoc(); }catch(e){}
 }
 function openCallTypeGroup(name){
   const g=document.getElementById('callTypeGrid'); if(!g) return;
   g.querySelectorAll('.qtype-btn').forEach(b=>{ b.style.display = (b.dataset.group===name || b.dataset.groupBack) ? '' : 'none'; });
   g.dataset.collapsed=''; g.dataset.group=name;
+  try{ _placeSafeLoc(); }catch(e){}
 }
 function resetCallTypeGrid() {
   document.querySelectorAll('#callTypeGrid .qtype-btn').forEach(b=>{b.classList.remove('active','urgent-active');});
@@ -10374,6 +10394,7 @@ function selectCallType(type, btn) {
     if(btn.dataset.group) openCallTypeGroup(btn.dataset.group); else _ctShowTop();
     const _mR=document.getElementById('callTypeMore'); if(_mR) _mR.style.display='none';
     _grid.dataset.collapsed='';
+    try{ _placeSafeLoc(); }catch(e){}
     return;
   }
   const prevType = document.getElementById('callType').value;
@@ -10426,6 +10447,7 @@ function selectCallType(type, btn) {
   try{ refreshNewCallEqAvail(); }catch(e){}
   // Collapse the grid to just the chosen type (tap it again to change)
   if(_grid && btn){ _grid.querySelectorAll('.qtype-btn').forEach(b=>{ if(b!==btn && b.id!=='callTypeMore') b.style.display='none'; }); btn.style.display=''; const _mS=document.getElementById('callTypeMore'); if(_mS) _mS.style.display=((type==='other'||_mS.value===type) && type)?'':'none'; _grid.dataset.collapsed='1'; }
+  try{ _placeSafeLoc(); }catch(e){}
 }
 
 // Tapping Other (owner, Dec 3 2026): keyboard up in its box right away, choices show as you type.
