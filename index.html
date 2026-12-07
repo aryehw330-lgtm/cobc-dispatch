@@ -721,6 +721,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .send-mode-btn.on{color:var(--text);}
 #modeSilentBtn.on .sm-sw{background:#475569;}
 #modeInterstateBtn.on .sm-sw{background:#059669;}
+#modeDraftBtn.on .sm-sw{background:#7c3aed;}
 #callSubmitBtn.mode-silent{background:linear-gradient(180deg,#64748b 0%,#475569 50%,#334155 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#334155!important;}
 #callSubmitBtn.mode-interstate{background:linear-gradient(180deg,#34d399 0%,#059669 50%,#047857 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#047857!important;}
 #callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
@@ -2908,9 +2909,11 @@ textarea.input{min-height:80px;resize:vertical;}
     </div>
 
     <!-- Draft toggle -->
-    <div style="display:flex;align-items:center;gap:10px;background:#f8fafc;border-radius:8px;padding:11px 14px;margin-bottom:14px;">
-      <input type="checkbox" id="callDontPublish" onchange="updateDispatchBtn()" style="width:18px;height:18px;cursor:pointer;accent-color:var(--blue);"/>
-      <div><div style="font-size:13px;font-weight:600;">Save as Draft</div><div style="font-size:11px;color:var(--text3);">Won't dispatch to members</div></div>
+    <!-- Save as Draft is a switch like Silent / Interstate; only the switch itself flips it (owner, Dec 7 2026) -->
+    <div id="modeDraftBtn" class="send-mode-btn" style="width:auto;flex:none;justify-content:flex-start;gap:12px;background:#f8fafc;border-radius:8px;padding:9px 14px;margin-bottom:14px;">
+      <input type="checkbox" id="callDontPublish" onchange="updateDispatchBtn()" style="display:none;"/>
+      <span class="sm-sw" role="switch" aria-label="Save as Draft" onclick="_toggleDraft()"></span>
+      <span class="sm-txt" style="font-weight:600;">Save as Draft<span class="sm-sub">Won't dispatch to members</span></span>
     </div>
 
     <button id="callSubmitBtn" class="btn-full btn-primary metal-gold" onclick="_mainSendTap()" style="background:linear-gradient(135deg,#1d4ed8,#2563eb);font-size:16px;font-weight:700;padding:16px;letter-spacing:-.2px;">Dispatch Call</button>
@@ -3633,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071655';
-const APP_BUILD = 'Build 2026-12-07 16:55';
+const APP_BUILD_ID = '202612071658';
+const APP_BUILD = 'Build 2026-12-07 16:58';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-07', notes:[
+    'New call: Save as Draft is now a switch too (purple when on).',
     'New call: the Notes box starts one line tall and grows as you type.',
     'New call: "Safe location?" Yes / No now sits right next to the vehicle call type you picked (Boost, Flat Tire, Lockout…).',
     'Dispatch: the caller\'s phone number is back in the call details (tap it to call, text or WhatsApp) instead of a Call caller button.',
@@ -10531,6 +10535,7 @@ function _toggleSendMode(m){
   if(window._sendMode){ const cb=document.getElementById('callDontPublish'); if(cb) cb.checked=false; }
   updateDispatchBtn();
 }
+function _toggleDraft(){ const cb=document.getElementById('callDontPublish'); if(!cb) return; cb.checked=!cb.checked; updateDispatchBtn(); }
 function _mainSendTap(){
   const m=window._sendMode||'';
   if(m==='silent') return createSilentCall();
@@ -10551,6 +10556,7 @@ function updateDispatchBtn() {
   const sb=document.getElementById('modeSilentBtn'), ib=document.getElementById('modeInterstateBtn');
   if(sb) sb.classList.toggle('on', mode==='silent');
   if(ib) ib.classList.toggle('on', mode==='interstate');
+  const db=document.getElementById('modeDraftBtn'); if(db) db.classList.toggle('on', !!cb.checked);
   if(mode==='silent'){ btn.textContent='Silent Dispatch'; return; }
   if(mode==='interstate'){ btn.textContent='🌐 Send to Interstate'; return; }
   const _isMP = (document.getElementById('callType')||{}).value==='missing_person';
