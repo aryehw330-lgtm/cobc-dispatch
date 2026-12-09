@@ -3702,8 +3702,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091221';
-const APP_BUILD = 'Build 2026-12-09 12:21';
+const APP_BUILD_ID = '202612091225';
+const APP_BUILD = 'Build 2026-12-09 12:25';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12561,7 +12561,7 @@ function _openCallDetailInner(id) {
     if(_meR && !_isOnScene(_meR)) html+=`<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="markMeOnScene('${id}')">📍 On Scene</button>`;
     else if(_meR && _isOnScene(_meR)) html+=`<button class="btn-sm btn-ghost" onclick="undoMyOnScene('${id}')">✅ On scene ${_sceneTime(_meR.onSceneAt)} · undo</button>`;
     // Open Calls details = member view (admins/dispatchers act as members there); Dispatch tab keeps it.
-    if(isDispatchRole() && (call.responders||[]).length) html+=`<button class="btn-sm" style="background:rgba(22,163,74,.15);color:#16a34a;border:1px solid rgba(22,163,74,.45);font-weight:800;" onclick="openOnSceneSheet('${id}',true)">📍 Mark on scene</button>`;
+    if(isDispatchRole() && (call.responders||[]).some(r=>!_isOnScene(r))) html+=`<button class="btn-sm" style="background:rgba(22,163,74,.15);color:#16a34a;border:1px solid rgba(22,163,74,.45);font-weight:800;" onclick="openOnSceneSheet('${id}',true)">📍 Mark on scene</button>`;
   }
   if(_iAmApprovedDetail && call.status!=='done') html+=`<button class="btn-sm" style="background:#25d366;color:#fff;border:none;" onclick="shareMyLocationOnCall('${id}')">📍 Send Live Location</button>`;
 
