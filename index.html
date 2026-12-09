@@ -565,10 +565,11 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-scene{background:rgba(22,163,74,.14)!important;border:1px solid rgba(74,222,128,.45)!important;color:#4ade80!important;}
 .dd-icons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:4px;}
 .dd-ic{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:8px 1px 7px;font:inherit;font-size:10px;font-weight:700;line-height:1.15;text-align:center;color:rgba(255,255,255,.9);cursor:pointer;min-height:56px;min-width:0;}
-.dd-ic span{display:block;letter-spacing:-.2px;}
+.dd-ic span{display:block;letter-spacing:-.2px;max-width:100%;overflow:hidden;word-break:keep-all;hyphens:none;}
 .dd-ic svg{flex-shrink:0;width:19px;height:19px;stroke:#e6c463;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .dd-ic.on{border-color:rgba(230,196,99,.6);background:rgba(230,196,99,.1);}
-.dd-morebox{grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;padding:8px;border:1px solid rgba(230,196,99,.25);border-radius:12px;background:rgba(255,255,255,.03);}
+.dd-morebox{gap:4px;margin-top:4px;}
+.dd-ic.dd-ic-red svg{stroke:#f87171;} .dd-ic.dd-ic-red{color:#fca5a5;border-color:rgba(248,113,113,.4);}
 #callDetailModal .modal.dd-dark .cd-danger-label{color:#fca5a5;font-size:11px;}
 .dd-morebox .btn-sm{min-height:44px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;white-space:normal;}
 #callDetailModal .modal.dd-dark .dd-morebox .btn-sm{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid rgba(230,196,99,.4)!important;box-shadow:none!important;font-weight:700!important;}
@@ -3689,8 +3690,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091153';
-const APP_BUILD = 'Build 2026-12-09 11:53';
+const APP_BUILD_ID = '202612091155';
+const APP_BUILD = 'Build 2026-12-09 11:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12723,12 +12724,24 @@ const _DD_ICONS={
   respond:'<path d="M12 21s-7-4.5-7-11a7 7 0 0 1 14 0c0 6.5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
   tire:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/>',
+  link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+  cancel:'<circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/>',
+  sos:'<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17v.5"/>',
+  reopen:'<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5"/><path d="M4 4v4.5h4.5"/>',
+  live:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
+  out:'<path d="M15 12H4M8 8l-4 4 4 4"/><path d="M14 4h6v16h-6"/>',
   more:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
 };
 function _ddIconBtn(b, icon, label){
   b.className='dd-ic'; b.removeAttribute('style');
   b.innerHTML=`<svg viewBox="0 0 24 24">${_DD_ICONS[icon]}</svg><span>${label}</span>`;
   return b;
+}
+// Shrink a label's text until the word fits its button (narrow phones / bigger text settings).
+function _ddFitLabels(scope){
+  try{ scope.querySelectorAll('.dd-ic span').forEach(sp=>{ sp.style.fontSize=''; let f=parseFloat(getComputedStyle(sp).fontSize)||10;
+    let guard=0; while(sp.scrollWidth>sp.clientWidth+0.5 && f>7 && guard++<12){ f-=0.5; sp.style.fontSize=f+'px'; } }); }catch(e){}
 }
 function _cdCleanDispatch(){
   const root=document.getElementById('callDetailContent'); if(!root) return;
@@ -12759,9 +12772,15 @@ function _cdCleanDispatch(){
   if(rest.length){
     const more=document.createElement('button'); more.type='button'; _ddIconBtn(more,'more','More');
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
-    rest.forEach(b=>{ b.classList.add('dd-more-item'); box.appendChild(b); });
-    more.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'grid':'none'; more.classList.toggle('on',open); };
-    row.appendChild(more); row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; wrap.appendChild(row); wrap.appendChild(box);
+    const _map=[[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],
+      [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
+      [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/openGroupWAMessage\(/,'group','Group Message'],
+      [/openCallEdit\(/,'edit','Edit Call'],[/openRespondModal\(/,'respond','Respond']];
+    rest.forEach(b=>{ const m=_map.find(x=>x[0].test(on(b))); const lbl=m?m[2]:b.textContent.replace(/[^\w\s()'-]/g,'').trim();
+      const dis=b.disabled; _ddIconBtn(b, m?m[1]:'more', lbl); b.disabled=dis; if(m&&m[1]==='cancel') b.classList.add('dd-ic-red'); box.appendChild(b); });
+    more.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'grid':'none'; more.classList.toggle('on',open); if(open) _ddFitLabels(box); };
+    row.appendChild(more); row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; box.style.gridTemplateColumns=`repeat(${Math.max(4,row.children.length)},minmax(0,1fr))`; wrap.appendChild(row); wrap.appendChild(box);
+    setTimeout(()=>_ddFitLabels(row),0);
   } else if(small.length){ row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; wrap.appendChild(row); }
   if(danger.length){
     const z=document.createElement('div'); z.className='cd-danger';
