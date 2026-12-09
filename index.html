@@ -60,6 +60,8 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
 /* Dec 2026: call-card buttons ("Request Backup") spilled past their box with larger text.
    Let a long label wrap onto two lines inside the button instead. */
 .call-card-footer .call-action{white-space:normal;line-height:1.15;text-align:center;overflow:hidden;word-break:normal;overflow-wrap:break-word;}
+/* Two-row card buttons: 'wrap' stretched the 2nd row (Details / Call Caller) taller than Assign Unit (owner, Dec 9 2026) */
+.call-card-footer[style*="flex-direction:column"]{flex-wrap:nowrap;}
 
 /* Dec 2026: Dispatch tabs (Active / History / Draft / Schedule) - words centered in the pills */
 #dispatchFilters{align-items:stretch;}
@@ -561,7 +563,11 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-gold{background:linear-gradient(180deg,#f2d27a,#c99a2e)!important;color:#1b1505!important;}
 .dd-green{background:linear-gradient(180deg,#22c55e,#15803d)!important;}
 .dd-wide{display:block;width:100%;border-radius:12px;padding:11px;font:inherit;font-size:14px;font-weight:800;margin-bottom:8px;cursor:pointer;}
-.dd-amber{background:rgba(245,158,11,.12)!important;border:1px solid rgba(245,158,11,.45)!important;color:#fbbf24!important;}
+.dd-wide.dd-amber,.dd-wide.dd-backup{display:flex;align-items:center;justify-content:center;gap:10px;padding:12px 14px;font-size:15.5px;text-align:left;line-height:1.15;}
+.dd-wide small{display:block;font-size:11px;font-weight:700;opacity:.75;margin-top:2px;}
+.dd-wide-ic{font-size:22px;line-height:1;}
+.dd-amber{background:linear-gradient(180deg,#fbbf24,#d97706)!important;border:1px solid rgba(255,220,130,.6)!important;color:#1f1300!important;box-shadow:0 3px 12px rgba(245,158,11,.3),inset 0 1px 0 rgba(255,255,255,.35)!important;}
+.dd-backup{background:linear-gradient(180deg,#ef4444,#b91c1c)!important;border:1px solid rgba(252,165,165,.5)!important;color:#fff!important;box-shadow:0 3px 12px rgba(239,68,68,.3),inset 0 1px 0 rgba(255,255,255,.25)!important;}
 .dd-scene{background:rgba(22,163,74,.14)!important;border:1px solid rgba(74,222,128,.45)!important;color:#4ade80!important;}
 .dd-icons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:4px;}
 .dd-ic{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:8px 1px 7px;font:inherit;font-size:10px;font-weight:700;line-height:1.15;text-align:center;color:rgba(255,255,255,.9);cursor:pointer;min-height:56px;min-width:0;}
@@ -3689,11 +3695,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091159';
-const APP_BUILD = 'Build 2026-12-09 11:59';
+const APP_BUILD_ID = '202612091204';
+const APP_BUILD = 'Build 2026-12-09 12:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
     'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
     'Dispatch: cleaner call screen — dark & gold, call # with waiting time, short waiver bar, big Assign Unit / Complete, labeled small buttons and a More menu.',
     'Settings → iPhone alerts: new check for alerts that come late or in a bunch (Scheduled Summary, Immediate delivery, Low Power Mode).',
@@ -12753,7 +12760,7 @@ function _cdCleanDispatch(){
   // Cancel Call (common) sits at the bottom next to Delete, away from Complete (owner, Dec 9 2026).
   // Delete (sends nothing) is a small red tile in More (owner, Dec 9 2026).
   const danger=btns.filter(b=>/cancelCall\(/.test(on(b))); danger.forEach(d=>btns.splice(btns.indexOf(d),1));
-  const assign=take(/openRadioModal\(/), complete=take(/openCompleteModal\(/), anyUnits=take(/resendCallAlert\(/), onScene=take(/openOnSceneSheet\(/);
+  const assign=take(/openRadioModal\(/), complete=take(/openCompleteModal\(/), anyUnits=take(/resendCallAlert\(/), backupB=take(/openBackupModal\(/), onScene=take(/openOnSceneSheet\(/);
   const navB=take(/openMaps\(/);   // Navigate lives in More (owner, Dec 9 2026)
   const small=[[take(/sendCallToInterstate\(/),'globe','Interstate'],[take(/openGroupWAMessage\(/),'group','Group Message'],
                [take(/openCallEdit\(/),'edit','Edit Call'],[take(/openRespondModal\(/),'respond','Respond'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
@@ -12766,7 +12773,8 @@ function _cdCleanDispatch(){
     if(assign){ assign.className='dd-btn dd-gold'; assign.removeAttribute('style'); assign.textContent='Assign Unit'; r.appendChild(assign); }
     if(complete){ complete.className='dd-btn dd-green'; complete.removeAttribute('style'); complete.textContent='Complete'; r.appendChild(complete); }
     if(r.children.length===1) r.classList.add('one'); wrap.appendChild(r); }
-  if(anyUnits){ anyUnits.className='dd-wide dd-amber'; anyUnits.removeAttribute('style'); anyUnits.innerHTML='📢 Any Units Available?'; wrap.appendChild(anyUnits); }
+  if(anyUnits){ anyUnits.className='dd-wide dd-amber'; anyUnits.removeAttribute('style'); anyUnits.innerHTML='<span class="dd-wide-ic">📢</span><span>Any Units Available?<small>re-alert all members</small></span>'; wrap.appendChild(anyUnits); }
+  if(backupB){ backupB.className='dd-wide dd-backup'; backupB.removeAttribute('style'); backupB.innerHTML='<span class="dd-wide-ic">🆘</span><span>Request Backup<small>alert members to help on this call</small></span>'; wrap.appendChild(backupB); }
   if(onScene){ onScene.className='dd-wide dd-scene'; onScene.removeAttribute('style'); wrap.appendChild(onScene); }
   const row=document.createElement('div'); row.className='dd-icons';
   small.forEach(([b,ic,l])=>row.appendChild(_ddIconBtn(b,ic,l)));
