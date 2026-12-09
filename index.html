@@ -547,6 +547,7 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .responder-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff;}
 #callDetailModal .modal.dd-dark .rerequest-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#fff;}
 #callDetailModal .modal.dd-dark .rerequest-count{color:#fbbf24;}
+#callDetailModal .modal.dd-dark .rerequest-banner.dd-rr-low{margin:10px 0 4px;padding:8px 12px;}
 #page-dispatch .card-eta-wrap,#callDetailModal .modal.dd-dark [id^="detail-eta-"]{display:none!important;}   /* your own ETA isn't needed on the Dispatch tab (owner, Dec 9 2026) */
 #callDetailModal .modal.dd-dark div[style*="#fffbeb"]{background:rgba(245,158,11,.1)!important;border-color:rgba(245,158,11,.4)!important;}
 #callDetailModal .modal.dd-dark div[style*="#fef2f2"]{background:rgba(239,68,68,.1)!important;border-color:rgba(239,68,68,.4)!important;}
@@ -554,10 +555,10 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .badge-green{background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.45);}
 #callDetailModal .modal.dd-dark .btn-ghost{background:rgba(255,255,255,.07)!important;color:#fff!important;border:1px solid rgba(255,255,255,.14)!important;box-shadow:none!important;}
 #callDetailModal .modal.dd-dark .btn-ghost.btn-primary,#callDetailModal .modal.dd-dark .btn-primary{background:linear-gradient(180deg,#3b82f6,#1d4ed8)!important;color:#fff!important;}
-.dd-waiver{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;background:rgba(37,99,235,.12);border:1px solid rgba(96,165,250,.35);border-radius:12px;padding:7px 8px 7px 12px;margin:8px 0 12px;color:var(--text);}
-.dd-waiver b{color:#fbbf24;} .dd-waiver b.ok{color:#4ade80;} .dd-waiver.ok{background:rgba(22,163,74,.12);border-color:rgba(74,222,128,.4);}
+.dd-waiver{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;background:rgba(230,196,99,.08);border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0 12px;color:#fff;}
+.dd-waiver b{color:#fbbf24;font-weight:800;} .dd-waiver b.ok{color:#4ade80;} .dd-waiver.ok{background:rgba(22,163,74,.1);border-color:rgba(74,222,128,.45);}
 .dd-waiver-btns{display:flex;gap:6px;flex-shrink:0;}
-.dd-mini{font:inherit;font-size:12px;font-weight:800;padding:6px 10px;border-radius:9px;border:1px solid rgba(96,165,250,.55);color:#93c5fd;background:transparent;text-decoration:none;white-space:nowrap;cursor:pointer;}
+.dd-mini{font:inherit;font-size:12.5px;font-weight:800;padding:7px 11px;border-radius:9px;border:1px solid rgba(230,196,99,.6);color:#f2d27a;background:rgba(230,196,99,.1);text-decoration:none;white-space:nowrap;cursor:pointer;}
 .detail-actions.dd-actions{display:block;margin-top:12px;}
 .dd-big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;} .dd-big.one{grid-template-columns:1fr;}
 .dd-btn{border:none;border-radius:12px;padding:14px 8px;font:inherit;font-size:15px;font-weight:800;color:#fff;cursor:pointer;min-width:0;}
@@ -3703,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091601';
-const APP_BUILD = 'Build 2026-12-09 16:01';
+const APP_BUILD_ID = '202612091602';
+const APP_BUILD = 'Build 2026-12-09 16:02';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12781,6 +12782,8 @@ function _cdCleanDispatch(call){
   { const delB=take(/deleteCall\(/); if(delB) rest.push(delB); }
   { const shB=take(/shareDispatchWA\(/); if(shB) rest.splice(navB?1:0,0,shB); }   // Share call info lives in More (owner, Dec 9 2026)
   wrap.innerHTML=''; wrap.className='detail-actions dd-actions';
+  // Re-requests box goes under the buttons (owner, Dec 9 2026)
+  { const rr=root.querySelector('.rerequest-banner'); if(rr){ rr.remove(); setTimeout(()=>{ try{ wrap.after(rr); rr.classList.add('dd-rr-low'); }catch(e){} },0); } }
   // All main buttons in one grid, up to 3 per row, smaller (owner, Dec 9 2026)
   const editB=take(/openCallEdit\(/);
   const main=document.createElement('div'); main.className='dd-main';
