@@ -563,13 +563,16 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-wide{display:block;width:100%;border-radius:12px;padding:11px;font:inherit;font-size:14px;font-weight:800;margin-bottom:8px;cursor:pointer;}
 .dd-amber{background:rgba(245,158,11,.12)!important;border:1px solid rgba(245,158,11,.45)!important;color:#fbbf24!important;}
 .dd-scene{background:rgba(22,163,74,.14)!important;border:1px solid rgba(74,222,128,.45)!important;color:#4ade80!important;}
-.dd-icons{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:4px;}
-.dd-ic{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:9px 4px 8px;font:inherit;font-size:12px;font-weight:700;color:rgba(255,255,255,.9);cursor:pointer;min-height:58px;}
-.dd-ic svg{width:20px;height:20px;stroke:#e6c463;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.dd-icons{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:4px;}
+.dd-ic{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.12);border-radius:11px;padding:8px 1px 7px;font:inherit;font-size:10px;font-weight:700;line-height:1.15;text-align:center;color:rgba(255,255,255,.9);cursor:pointer;min-height:56px;min-width:0;}
+.dd-ic span{display:block;letter-spacing:-.2px;}
+.dd-ic svg{flex-shrink:0;width:19px;height:19px;stroke:#e6c463;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .dd-ic.on{border-color:rgba(230,196,99,.6);background:rgba(230,196,99,.1);}
 .dd-morebox{grid-template-columns:1fr 1fr;gap:6px;margin-top:6px;padding:8px;border:1px solid rgba(230,196,99,.25);border-radius:12px;background:rgba(255,255,255,.03);}
 #callDetailModal .modal.dd-dark .cd-danger-label{color:#fca5a5;font-size:11px;}
 .dd-morebox .btn-sm{min-height:44px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;white-space:normal;}
+#callDetailModal .modal.dd-dark .dd-morebox .btn-sm{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid rgba(230,196,99,.4)!important;box-shadow:none!important;font-weight:700!important;}
+#callDetailModal .modal.dd-dark .dd-morebox .btn-sm[onclick*="cancelCall"]{color:#fca5a5!important;border-color:rgba(248,113,113,.5)!important;}
 #callDetailModal .btn-ghost[onclick*="openMaps"]{background:#dbeafe!important;color:#1e40af!important;}
 
 /* ── EQ ── */
@@ -3686,8 +3689,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091151';
-const APP_BUILD = 'Build 2026-12-09 11:51';
+const APP_BUILD_ID = '202612091153';
+const APP_BUILD = 'Build 2026-12-09 11:53';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12739,7 +12742,7 @@ function _cdCleanDispatch(){
   const assign=take(/openRadioModal\(/), complete=take(/openCompleteModal\(/), anyUnits=take(/resendCallAlert\(/), onScene=take(/openOnSceneSheet\(/);
   const navB=take(/openMaps\(/);   // Navigate lives in More (owner, Dec 9 2026)
   const small=[[take(/sendCallToInterstate\(/),'globe','Interstate'],[take(/openGroupWAMessage\(/),'group','Group Message'],
-               [take(/openCallEdit\(/),'edit','Edit Call'],[take(/openRespondModal\(/),'respond','Respond (me)'],[take(/openEzSpareFitment\(/),'tire','EZ Spare Fit']].filter(x=>x[0]);
+               [take(/openCallEdit\(/),'edit','Edit Call'],[take(/openRespondModal\(/),'respond','Respond'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
   const rest=btns;   // Interstate, EZ Spare, i911, Backup, Re-open, credit, live location, withdraw…
   if(navB) rest.unshift(navB);
   { const shB=take(/shareDispatchWA\(/); if(shB) rest.splice(navB?1:0,0,shB); }   // Share call info lives in More (owner, Dec 9 2026)
@@ -12758,8 +12761,8 @@ function _cdCleanDispatch(){
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
     rest.forEach(b=>{ b.classList.add('dd-more-item'); box.appendChild(b); });
     more.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'grid':'none'; more.classList.toggle('on',open); };
-    row.appendChild(more); wrap.appendChild(row); wrap.appendChild(box);
-  } else if(small.length) wrap.appendChild(row);
+    row.appendChild(more); row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; wrap.appendChild(row); wrap.appendChild(box);
+  } else if(small.length){ row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; wrap.appendChild(row); }
   if(danger.length){
     const z=document.createElement('div'); z.className='cd-danger';
     z.innerHTML='<div class="cd-danger-label">Remove this call</div>';
