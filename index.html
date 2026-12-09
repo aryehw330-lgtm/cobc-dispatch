@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091607';
-const APP_BUILD = 'Build 2026-12-09 16:07';
+const APP_BUILD_ID = '202612091612';
+const APP_BUILD = 'Build 2026-12-09 16:12';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -8509,6 +8509,7 @@ function tapTab(tab){
   showTab(tab);
 }
 function showTab(tab) {
+  try{ if(window._tapLast && Date.now()-window._tapLast<20000) _tapLog('showTab '+tab+' ← '+String((new Error()).stack||'').split('\n').slice(2,4).map(x=>x.trim().replace(/https?:\/\/[^ )]+\//,'').slice(0,50)).join(' | ')); }catch(e){}
   TABS.forEach(t=>{
     document.getElementById(`page-${t}`)?.classList.toggle('hidden',t!==tab);
     document.getElementById(`tab-${t}`)?.classList.toggle('active',t===tab);
@@ -12275,11 +12276,24 @@ function _clearIdbPending(){
   try{ const req=indexedDB.open('cobc_sw_store',1); req.onupgradeneeded=e=>{ e.target.result.createObjectStore('kv',{keyPath:'k'}); };
     req.onsuccess=e=>{ try{ const db=e.target.result; if(!db.objectStoreNames.contains('kv')) return; const st=db.transaction('kv','readwrite').objectStore('kv'); st.delete('pendingCall'); st.delete('pendingPage'); }catch(_){} }; }catch(e){}
 }
+// TEMP alert-tap trace (Dec 9 2026): records each step and saves it to presence/{unit}.tapTrace
+function _tapLog(ev){
+  try{
+    if(!(typeof SESSION!=='undefined' && SESSION && /admin/i.test(String(SESSION.role)))) return;   // admins only
+    window._tapTrace=window._tapTrace||[]; const now=Date.now();
+    window._tapTrace.push({t:now, ev:String(ev).slice(0,160), tab:(typeof currentTab!=='undefined'?currentTab:'?'), vis:document.visibilityState});
+    if(window._tapTrace.length>40) window._tapTrace.shift();
+    window._tapLast=now;
+    clearTimeout(window._tapSaveT);
+    window._tapSaveT=setTimeout(()=>{ try{ const r=_presenceRef(); if(r) r.set({tapTrace:window._tapTrace, tapTraceAt:Date.now()},{merge:true}).catch(()=>{}); }catch(e){} }, 4000);
+  }catch(e){}
+}
 function _checkIdbSoon(){ [0,150,350,700,1200,2500,4500].forEach(ms=>setTimeout(()=>{ try{ checkIdbPendingCall(); }catch(e){} }, ms)); }
 function _armAlertTapListeners(){
   if(window._alertTapArmed) return; window._alertTapArmed=true;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (event) => {
+      try{ if(/OPEN_/.test(event.data?.type||'')) _tapLog('SW msg '+event.data.type+' page='+(event.data.page||'')+' call='+(event.data.callId||'')+' staff='+isDispatchRole()); }catch(e){}
       // TEMP debug (Dec 9 2026, remove after the alert-tap test): admins see what the tap delivered
       try{ if(/OPEN_/.test(event.data?.type||'') && /admin/i.test(String(SESSION&&SESSION.role))) setTimeout(()=>showToast('🔎 tap: '+event.data.type+' · page='+(event.data.page||'none')+' · staff='+isDispatchRole()+' · '+document.visibilityState),600); }catch(e){}
       if (event.data?.type === 'OPEN_CALL' && event.data?.callId) {
@@ -12296,7 +12310,7 @@ function _armAlertTapListeners(){
     });
   }
   _checkIdbSoon();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _checkIdbSoon(); });
+  document.addEventListener('visibilitychange', () => { try{ _tapLog('visibility '+document.visibilityState); }catch(e){} if (document.visibilityState === 'visible') _checkIdbSoon(); });
   window.addEventListener('focus', _checkIdbSoon);
   window.addEventListener('pageshow', _checkIdbSoon);
 }
@@ -12321,6 +12335,8 @@ function checkIdbPendingCall() {
         const pageReq = store.get('pendingPage');
         pageReq.onsuccess = () => {
           const pg = pageReq.result;
+          try{ if(pg) _tapLog('IDB page='+JSON.stringify(pg)); }catch(e){}
+          try{ const tr=store.get('tapTraceSW'); tr.onsuccess=()=>{ if(tr.result){ _tapLog('SW click '+JSON.stringify(tr.result.v||tr.result)); try{ store.delete('tapTraceSW'); }catch(e){} } }; }catch(e){}
           if (pg) store.delete('pendingPage');
           const page = (pg && pg.v && (!pg.at || Date.now() - pg.at < 10*60000)) ? pg.v : null;
           const getReq = store.get('pendingCall');
@@ -12348,6 +12364,7 @@ function _openPageWhenReady(page, tries){
   tries = tries || 0;
   if (!page) return;
   if (!SESSION || !SESSION.role || typeof showTab !== 'function') { if (tries < 40) setTimeout(()=>_openPageWhenReady(page, tries+1), 500); return; }
+  try{ _tapLog('openPage '+page+' staff='+isDispatchRole()+' tries='+tries); }catch(e){}
   if (page === 'dispatch' && !isDispatchRole()) return;
   try { showTab(page); } catch(e) {}
 }
@@ -12367,6 +12384,7 @@ function tryOpenPendingDeepLink() {
   const _pg = window._pendingDeepPage; window._pendingDeepPage = null;
   try { hideModal('callDetailModal'); } catch(e) {}
   const _tab = (_pg === 'dispatch' && isDispatchRole()) ? 'dispatch' : 'home';
+  try{ _tapLog('deepLink tab='+_tab+' pg='+_pg+' staff='+isDispatchRole()+' found='+!!call); }catch(e){}
   try { showTab(_tab); } catch(e) {}
   if (call && call.status === 'done') showToast('That call has already been completed');
   else if (call && call.status === 'cancelled') showToast('That call was cancelled');

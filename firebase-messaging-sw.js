@@ -326,6 +326,8 @@ self.addEventListener('notificationclick', (event) => {
 
     const winClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const mine = winClients.filter(c => c.url.includes('cobc-dispatch'));
+    // TEMP trace (Dec 9 2026): what the tap saw, read by the app and saved for debugging
+    try { idbPut('tapTraceSW', { title: String(event.notification.title||'').slice(0,60), url, page, callId: callId||null, clients: winClients.length, mine: mine.length, vis: mine.map(c => (c.focused?'F':'')+(c.visibilityState||'?')).join(',') }); } catch (e) {}
     // Prefer the copy you're looking at; iPhone can keep older hidden copies around (Dec 9 2026).
     const existing = mine.find(c => c.focused) || mine.find(c => c.visibilityState === 'visible') || mine[0];
     if (existing) {
