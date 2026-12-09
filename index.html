@@ -722,6 +722,7 @@ textarea.input{min-height:80px;resize:vertical;}
 #modeSilentBtn.on .sm-sw{background:#475569;}
 #modeInterstateBtn.on .sm-sw{background:#059669;}
 #modeDraftBtn.on .sm-sw{background:#7c3aed;}
+#modeTestBtn.on .sm-sw{background:#d97706;}
 #callSubmitBtn.mode-silent{background:linear-gradient(180deg,#64748b 0%,#475569 50%,#334155 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#334155!important;}
 #callSubmitBtn.mode-interstate{background:linear-gradient(180deg,#34d399 0%,#059669 50%,#047857 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#047857!important;}
 #callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
@@ -1780,7 +1781,7 @@ textarea.input{min-height:80px;resize:vertical;}
           </style>
           <details>
             <summary style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
-              <span><span class="card-title">📳 iPhone: make sure alerts vibrate</span><br><span class="card-desc">Tap to see 4 quick checks.</span></span>
+              <span><span class="card-title">📳 iPhone: make sure alerts vibrate</span><br><span class="card-desc">Tap to see 5 quick checks.</span></span>
               <span style="font-size:13px;opacity:.6;">▾</span>
             </summary>
             <div style="margin-top:8px;">
@@ -1790,7 +1791,9 @@ textarea.input{min-height:80px;resize:vertical;}
                 <div class="ib-body"><b>Settings → Sounds &amp; Haptics</b><br>Haptics: <b>Always Play</b></div></details>
               <details class="ib-step"><summary><span>3️⃣</span><span>Using Do Not Disturb, Sleep or Driving?</span><span class="ib-arrow">▾</span></summary>
                 <div class="ib-body"><b>Calls will be silent unless you do this:</b><br>Settings → Focus → pick the Focus → Apps → <b>add COBC</b><br><span style="opacity:.7;">(The "Time Sensitive" switch doesn't work for COBC — we tested it.)</span></div></details>
-              <details class="ib-step"><summary><span>4️⃣</span><span>Wearing an Apple Watch?</span><span class="ib-arrow">▾</span></summary>
+              <details class="ib-step"><summary><span>4️⃣</span><span>Alerts coming late, or several at once?</span><span class="ib-arrow">▾</span></summary>
+                <div class="ib-body"><b>Settings → Notifications → Scheduled Summary</b> → make sure <b>COBC is NOT</b> in the summary (or turn Scheduled Summary off).<br><b>Settings → Notifications → COBC</b> → Notification Delivery: <b>Immediate</b>.<br><b>Settings → Battery</b> → Low Power Mode <b>off</b> when you're on call (it can hold alerts back).</div></details>
+              <details class="ib-step"><summary><span>5️⃣</span><span>Wearing an Apple Watch?</span><span class="ib-arrow">▾</span></summary>
                 <div class="ib-body">When the watch is on your wrist, alerts vibrate the <b>watch</b>, not the phone.<br>To feel them on the phone: <b>Watch app → Notifications → COBC → off</b> (or take the watch off).</div></details>
             </div>
           </details>
@@ -2921,6 +2924,10 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="modeSilentBtn" class="send-mode-btn"><span class="sm-sw" role="switch" aria-label="Silent Dispatch" onclick="_toggleSendMode('silent')"></span><span class="sm-txt">Silent Dispatch<span class="sm-sub">no alerts</span></span></div>
       <div id="modeInterstateBtn" class="send-mode-btn"><span class="sm-sw" role="switch" aria-label="Interstate" onclick="_toggleSendMode('interstate')"></span><span class="sm-txt">🌐 Interstate<span class="sm-sub">another Chaverim</span></span></div>
     </div>
+    <!-- Test just THIS call (owner, Dec 9 2026): marked 🧪 TEST, not counted in stats; the app-wide Test Mode stays off -->
+    <div style="display:flex;justify-content:center;margin-top:2px;">
+      <div id="modeTestBtn" class="send-mode-btn" style="flex:none;width:auto;"><span class="sm-sw" role="switch" aria-label="Test call" onclick="_toggleOneTest()"></span><span class="sm-txt">🧪 Test call<span class="sm-sub">marked TEST · not in stats</span></span></div>
+    </div>
     <button class="btn-full btn-ghost" onclick="hideModal('newCallModal')" style="margin-top:8px;">Cancel</button>
   </div>
 </div>
@@ -3636,11 +3643,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091055';
-const APP_BUILD = 'Build 2026-12-09 10:55';
+const APP_BUILD_ID = '202612091138';
+const APP_BUILD = 'Build 2026-12-09 11:38';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Settings → iPhone alerts: new check for alerts that come late or in a bunch (Scheduled Summary, Immediate delivery, Low Power Mode).',
+    'New call: 🧪 Test call switch — marks just that call as a TEST (not in stats, alerts say TEST). Test Mode for the whole app is no longer needed for testing.',
     'Tapping an alert while the app is open in the background switches tabs faster (less flash of the old page).',
     'iPhone: tapping an alert while the app is in the background now reliably switches to the right tab.',
     'Every request to dispatchers / admins (respond, off-call, backup, completion, Missing Person approval) opens the Dispatch tab when tapped.',
@@ -10334,7 +10343,7 @@ function populateModels() {
 
 
 function clearNewCallForm() {
-  window._sendMode=''; try{ updateDispatchBtn(); }catch(e){}
+  window._sendMode=''; window._oneTestCall=false; try{ updateDispatchBtn(); }catch(e){}
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
@@ -10522,6 +10531,8 @@ function _toggleSendMode(m){
   if(window._sendMode){ const cb=document.getElementById('callDontPublish'); if(cb) cb.checked=false; }
   updateDispatchBtn();
 }
+window._oneTestCall=false;
+function _toggleOneTest(){ if(window._testMode){ showToast('🧪 Test Mode is ON for the whole app — every call is a test'); return; } window._oneTestCall=!window._oneTestCall; updateDispatchBtn(); }
 function _toggleDraft(){ const cb=document.getElementById('callDontPublish'); if(!cb) return; cb.checked=!cb.checked; updateDispatchBtn(); }
 function _mainSendTap(){
   const m=window._sendMode||'';
@@ -10544,6 +10555,7 @@ function updateDispatchBtn() {
   if(sb) sb.classList.toggle('on', mode==='silent');
   if(ib) ib.classList.toggle('on', mode==='interstate');
   const db=document.getElementById('modeDraftBtn'); if(db) db.classList.toggle('on', !!cb.checked);
+  const tb=document.getElementById('modeTestBtn'); if(tb) tb.classList.toggle('on', !!(window._oneTestCall||window._testMode));
   if(mode==='silent'){ btn.textContent='Silent Dispatch'; return; }
   if(mode==='interstate'){ btn.textContent='🌐 Send to Interstate'; return; }
   const _isMP = (document.getElementById('callType')||{}).value==='missing_person';
@@ -10941,7 +10953,7 @@ async function _createCallInner() {
     id:'C'+Date.now(),
     callNum: _callNum,
     callNumPending: _callNumPending,
-    isTest: !!window._testMode,
+    isTest: !!(window._testMode || window._oneTestCall),
     type, address, town, caller, phone, priority, notes,
     status: dontPublish?'draft':(_silent?'done':'open'),
     silent: _silent,
@@ -11011,7 +11023,7 @@ async function _createCallInner() {
   const _ezUnit=document.getElementById('ezSpareUnit'); if(_ezUnit) _ezUnit.value='';
   window._pendingEzFitment=null;
   const _ezBox=document.getElementById('ezSpareSavedBox'); if(_ezBox){ _ezBox.style.display='none'; _ezBox.innerHTML=''; }
-  document.getElementById('callDontPublish').checked=false;
+  document.getElementById('callDontPublish').checked=false; window._oneTestCall=false;
   if(typeof updateDispatchBtn==='function') updateDispatchBtn();
   document.getElementById('carInfoSection').style.display='none';
 
