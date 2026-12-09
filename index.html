@@ -571,6 +571,8 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-morebox{gap:4px;margin-top:4px;}
 .dd-ic.dd-ic-red svg{stroke:#f87171;} .dd-ic.dd-ic-red{color:#fca5a5;border-color:rgba(248,113,113,.4);}
 #callDetailModal .modal.dd-dark .cd-danger-label{color:#fca5a5;font-size:11px;}
+#callDetailModal .modal.dd-dark .cd-danger-row{display:grid;grid-template-columns:1fr;gap:8px;}
+#callDetailModal .modal.dd-dark .cd-danger-row .cd-danger-btn{width:100%;min-height:46px;justify-content:center;}
 .dd-morebox .btn-sm{min-height:44px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;white-space:normal;}
 #callDetailModal .modal.dd-dark .dd-morebox .btn-sm{background:rgba(255,255,255,.06)!important;color:#fff!important;border:1px solid rgba(230,196,99,.4)!important;box-shadow:none!important;font-weight:700!important;}
 #callDetailModal .modal.dd-dark .dd-morebox .btn-sm[onclick*="cancelCall"]{color:#fca5a5!important;border-color:rgba(248,113,113,.5)!important;}
@@ -3690,11 +3692,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091155';
-const APP_BUILD = 'Build 2026-12-09 11:55';
+const APP_BUILD_ID = '202612091157';
+const APP_BUILD = 'Build 2026-12-09 11:57';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
     'Dispatch: cleaner call screen — dark & gold, call # with waiting time, short waiver bar, big Assign Unit / Complete, labeled small buttons and a More menu.',
     'Settings → iPhone alerts: new check for alerts that come late or in a bunch (Scheduled Summary, Immediate delivery, Low Power Mode).',
     'New call: 🧪 Test call switch — marks just that call as a TEST (not in stats, alerts say TEST). Test Mode for the whole app is no longer needed for testing.',
@@ -12731,6 +12734,7 @@ const _DD_ICONS={
   live:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
   plus:'<circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/>',
   out:'<path d="M15 12H4M8 8l-4 4 4 4"/><path d="M14 4h6v16h-6"/>',
+  trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/><path d="M10 11v6M14 11v6"/>',
   more:'<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>'
 };
 function _ddIconBtn(b, icon, label){
@@ -12750,16 +12754,17 @@ function _cdCleanDispatch(){
   const on=b=>(b.getAttribute('onclick')||'');
   const take=re=>{ const i=btns.findIndex(b=>re.test(on(b))); return i<0?null:btns.splice(i,1)[0]; };
   // Cancel Call goes in More next to Open i911 (owner, Dec 9 2026); Delete keeps its own box at the bottom.
-  const danger=btns.filter(b=>/deleteCall\(/.test(on(b))); danger.forEach(d=>btns.splice(btns.indexOf(d),1));
-  const cancelB=take(/cancelCall\(/);
+  // Cancel Call (common) sits at the bottom next to Delete, away from Complete (owner, Dec 9 2026).
+  // Delete (sends nothing) is a small red tile in More (owner, Dec 9 2026).
+  const danger=btns.filter(b=>/cancelCall\(/.test(on(b))); danger.forEach(d=>btns.splice(btns.indexOf(d),1));
   const assign=take(/openRadioModal\(/), complete=take(/openCompleteModal\(/), anyUnits=take(/resendCallAlert\(/), onScene=take(/openOnSceneSheet\(/);
   const navB=take(/openMaps\(/);   // Navigate lives in More (owner, Dec 9 2026)
   const small=[[take(/sendCallToInterstate\(/),'globe','Interstate'],[take(/openGroupWAMessage\(/),'group','Group Message'],
                [take(/openCallEdit\(/),'edit','Edit Call'],[take(/openRespondModal\(/),'respond','Respond'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
   const rest=btns;   // Interstate, EZ Spare, i911, Backup, Re-open, credit, live location, withdraw…
   if(navB) rest.unshift(navB);
+  { const delB=take(/deleteCall\(/); if(delB) rest.push(delB); }
   { const shB=take(/shareDispatchWA\(/); if(shB) rest.splice(navB?1:0,0,shB); }   // Share call info lives in More (owner, Dec 9 2026)
-  if(cancelB){ const i911=rest.findIndex(b=>/i911\.com/.test(on(b))); rest.splice(i911<0?rest.length:i911+1,0,cancelB); }
   wrap.innerHTML=''; wrap.className='detail-actions dd-actions';
   if(assign||complete){ const r=document.createElement('div'); r.className='dd-big';
     if(assign){ assign.className='dd-btn dd-gold'; assign.removeAttribute('style'); assign.textContent='Assign Unit'; r.appendChild(assign); }
@@ -12772,19 +12777,19 @@ function _cdCleanDispatch(){
   if(rest.length){
     const more=document.createElement('button'); more.type='button'; _ddIconBtn(more,'more','More');
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
-    const _map=[[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],
+    const _map=[[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],[/deleteCall\(/,'trash','Delete'],
       [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
       [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/openGroupWAMessage\(/,'group','Group Message'],
       [/openCallEdit\(/,'edit','Edit Call'],[/openRespondModal\(/,'respond','Respond']];
     rest.forEach(b=>{ const m=_map.find(x=>x[0].test(on(b))); const lbl=m?m[2]:b.textContent.replace(/[^\w\s()'-]/g,'').trim();
-      const dis=b.disabled; _ddIconBtn(b, m?m[1]:'more', lbl); b.disabled=dis; if(m&&m[1]==='cancel') b.classList.add('dd-ic-red'); box.appendChild(b); });
+      const dis=b.disabled; _ddIconBtn(b, m?m[1]:'more', lbl); b.disabled=dis; if(m&&(m[1]==='cancel'||m[1]==='trash')) b.classList.add('dd-ic-red'); box.appendChild(b); });
     more.onclick=()=>{ const open=box.style.display==='none'; box.style.display=open?'grid':'none'; more.classList.toggle('on',open); if(open) _ddFitLabels(box); };
     row.appendChild(more); row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; box.style.gridTemplateColumns=`repeat(${Math.max(4,row.children.length)},minmax(0,1fr))`; wrap.appendChild(row); wrap.appendChild(box);
     setTimeout(()=>_ddFitLabels(row),0);
   } else if(small.length){ row.style.gridTemplateColumns=`repeat(${row.children.length},minmax(0,1fr))`; wrap.appendChild(row); }
   if(danger.length){
     const z=document.createElement('div'); z.className='cd-danger';
-    z.innerHTML='<div class="cd-danger-label">Remove this call</div>';
+    z.innerHTML='<div class="cd-danger-label">Cancel this call · alerts everyone</div>';
     const r=document.createElement('div'); r.className='cd-danger-row';
     danger.forEach(b=>{ b.classList.add('cd-danger-btn'); r.appendChild(b); });
     z.appendChild(r);
@@ -13003,15 +13008,25 @@ function updateCallStatus(id,status) {
   if(call) { call.status=status; if(status==='active') call.activatedAt=call.activatedAt||Date.now(); save(); firestoreUpsertCall(call); renderCalls(); renderHome(); showToast(`Call → ${status}`); }
 }
 function deleteCall(id) {
+  const _dc=(STATE.calls||[]).find(c=>c.id===id)||{};
+  const _dcEsc=t=>String(t||'').replace(/[&<>"]/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const _dcType=cleanLabel(String(_dc.type||'').startsWith('other:')?_dc.type.slice(6):(CALL_TYPE_LABELS[_dc.type]||_dc.type||'Call'));
+  const _dcWhat=(_dc.callNum?'#'+_dc.callNum+' · ':'')+_dcType+(_dc.address?' · '+_dc.address:'');
+  const _dcOn=(_dc.responders||[]).length;
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;';
   overlay.innerHTML='<div style="background:#1c1c1e;border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:24px 20px;max-width:300px;width:88%;text-align:center;">'
     +'<div style="font-size:32px;margin-bottom:10px">🗑️</div>'
-    +'<div style="font-size:16px;font-weight:800;color:#fff;margin-bottom:6px;">Delete This Call?</div>'
-    +'<div style="font-size:13px;color:rgba(255,255,255,.55);margin-bottom:18px;">This permanently removes the call from history. Cannot be undone.</div>'
+    +'<div style="font-size:16px;font-weight:800;color:#fff;margin-bottom:4px;">Delete this call?</div>'
+    +'<div style="font-size:13px;font-weight:700;color:#e6c463;margin-bottom:10px;">'+_dcEsc(_dcWhat)+'</div>'
+    +'<div style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.45;text-align:left;margin-bottom:16px;">'
+    +'• Removes it from the app and from history for <b>everyone</b>.<br>'
+    +'• <b>No alert and no WhatsApp message</b> goes out'+(_dcOn?' — the '+_dcOn+' member'+(_dcOn>1?'s':'')+' on it will <b>not</b> be told.':'.')+'<br>'
+    +'• To tell members to stop, use <b>Cancel Call</b> instead.<br>'
+    +'• This <b>cannot be undone</b>.</div>'
     +'<div style="display:flex;gap:10px;">'
     +'<button id="__dc_no" style="flex:1;padding:13px;background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">Keep</button>'
-    +'<button id="__dc_yes" style="flex:1;padding:13px;background:#ef4444;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">Delete</button>'
+    +'<button id="__dc_yes" style="flex:1;padding:13px;background:#ef4444;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">Yes, delete</button>'
     +'</div></div>';
   document.body.appendChild(overlay);
   overlay.querySelector('#__dc_no').onclick=function(){document.body.removeChild(overlay);};
