@@ -242,6 +242,15 @@ function _mineAlertText(title, body, myUnit) {
 }
 async function _showAlert(title, body, data, fromForeground) {
   data = data || {};
+  // Backup for iPhone (Dec 9 2026): when the app is already open in the background, iPhone can bring it
+  // forward on a tap WITHOUT running notificationclick. So note request alerts (?page=dispatch) as they
+  // arrive; the app reads this when it comes forward and opens the Dispatch tab for staff.
+  try {
+    if (!fromForeground) {
+      let pg = null; try { pg = new URL(data.url || '', self.location.origin).searchParams.get('page'); } catch (e) {}
+      if (pg) idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
+    }
+  } catch (e) {}
   try {
     const callId = data.callId || null;
     const isApproval = /Approved to respond|you ARE approved/i.test(String(title || ''));
