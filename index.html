@@ -3636,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091033';
-const APP_BUILD = 'Build 2026-12-09 10:33';
+const APP_BUILD_ID = '202612091043';
+const APP_BUILD = 'Build 2026-12-09 10:43';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'iPhone: tapping an alert while the app is in the background now reliably switches to the right tab.',
     'Every request to dispatchers / admins (respond, off-call, backup, completion, Missing Person approval) opens the Dispatch tab when tapped.',
     'Tapping a staff alert (member request, Missing Person approval) now always opens the Dispatch tab, even if that call was already handled.',
     'Admins and Search Supervisors can\'t turn off alerts on their phone (they approve Missing Person calls). The Missing Person approval alert always comes, whatever alert types are switched off.',
@@ -4235,30 +4236,7 @@ async function initPushModule() {
     });
   } catch(e) { /* messaging not available on this browser — that's OK */ }
 
-  // Handle OPEN_CALL message from service worker (when app is already open and notification is tapped)
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.addEventListener('message', (event) => {
-      if (event.data?.type === 'OPEN_CALL' && event.data?.callId) {
-        // Save to sessionStorage so a fresh app load also picks it up
-        try { sessionStorage.setItem('cobc_pending_call', event.data.callId); } catch(e) {}
-        window._pendingDeepLink = event.data.callId;
-        window._pendingDeepPage = event.data.page || null;
-        tryOpenPendingDeepLink();
-      } else if (event.data?.type === 'OPEN_PAGE' && event.data?.page) {
-        // e.g. completion request notification → Dispatch tab
-        _openPageWhenReady(event.data.page);
-      }
-    });
-  }
-
-  // Check IndexedDB for a pending call written by the service worker on notification tap
-  // This is the reliable iOS path — SW writes to IDB, app reads it on startup/focus
-  checkIdbPendingCall();
-
-  // Also re-check when app comes back to foreground (user tapped notification while app was backgrounded)
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') checkIdbPendingCall();
-  });
+  try{ _armAlertTapListeners(); }catch(e){}
 }
 
 async function enablePushForThisDevice() {
@@ -12211,6 +12189,39 @@ async function submitRadioResponders() {
 }
 
 function addRadioResponder() { /* legacy — use openRadioModal */ }
+
+// ── Tapped alert → right tab (owner, Dec 9 2026) ─────────────────────────────
+// iPhone can bring the app forward BEFORE the background helper has saved which tab the alert wants,
+// and the helper's direct message can get lost while the app wakes. So: listen for the message, and
+// also re-check the saved answer a few times over the first few seconds after the app comes back.
+// Armed once, on every page load (not only when the alert module starts).
+function _clearIdbPending(){
+  try{ const req=indexedDB.open('cobc_sw_store',1); req.onupgradeneeded=e=>{ e.target.result.createObjectStore('kv',{keyPath:'k'}); };
+    req.onsuccess=e=>{ try{ const db=e.target.result; if(!db.objectStoreNames.contains('kv')) return; const st=db.transaction('kv','readwrite').objectStore('kv'); st.delete('pendingCall'); st.delete('pendingPage'); }catch(_){} }; }catch(e){}
+}
+function _checkIdbSoon(){ [0,500,1200,2500,4500].forEach(ms=>setTimeout(()=>{ try{ checkIdbPendingCall(); }catch(e){} }, ms)); }
+function _armAlertTapListeners(){
+  if(window._alertTapArmed) return; window._alertTapArmed=true;
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', (event) => {
+      if (event.data?.type === 'OPEN_CALL' && event.data?.callId) {
+        try { sessionStorage.setItem('cobc_pending_call', event.data.callId); } catch(e) {}
+        window._pendingDeepLink = event.data.callId;
+        window._pendingDeepPage = event.data.page || null;
+        _clearIdbPending();            // handled here — don't let the saved copy move you again later
+        tryOpenPendingDeepLink();
+      } else if (event.data?.type === 'OPEN_PAGE' && event.data?.page) {
+        _clearIdbPending();
+        _openPageWhenReady(event.data.page);
+      }
+    });
+  }
+  _checkIdbSoon();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') _checkIdbSoon(); });
+  window.addEventListener('focus', _checkIdbSoon);
+  window.addEventListener('pageshow', _checkIdbSoon);
+}
+setTimeout(()=>{ try{ _armAlertTapListeners(); }catch(e){} }, 0);
 
 // ── IndexedDB pending call reader (for iOS PWA notification deep-link) ──────
 // The service worker writes the callId to IndexedDB when a notification is tapped.
