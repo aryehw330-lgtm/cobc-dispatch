@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091612';
-const APP_BUILD = 'Build 2026-12-09 16:12';
+const APP_BUILD_ID = '202612091615';
+const APP_BUILD = 'Build 2026-12-09 16:15';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12284,10 +12284,22 @@ function _tapLog(ev){
     window._tapTrace.push({t:now, ev:String(ev).slice(0,160), tab:(typeof currentTab!=='undefined'?currentTab:'?'), vis:document.visibilityState});
     if(window._tapTrace.length>40) window._tapTrace.shift();
     window._tapLast=now;
-    clearTimeout(window._tapSaveT);
-    window._tapSaveT=setTimeout(()=>{ try{ const r=_presenceRef(); if(r) r.set({tapTrace:window._tapTrace, tapTraceAt:Date.now()},{merge:true}).catch(()=>{}); }catch(e){} }, 4000);
+    try{ localStorage.setItem('cobc_tap_trace', JSON.stringify(window._tapTrace)); }catch(e){}
+    _tapLogBtn();
   }catch(e){}
 }
+// Small "🔎 Log" button (admins, temporary): shows the recorded steps so the owner can screenshot them.
+function _tapLogBtn(){
+  try{
+    if(document.getElementById('tapLogBtn')) return;
+    const b=document.createElement('button'); b.id='tapLogBtn'; b.textContent='🔎 Log';
+    b.style.cssText='position:fixed;left:10px;bottom:96px;z-index:99999;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:8px 12px;font:700 13px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.4);';
+    b.onclick=()=>{ let tr=[]; try{ tr=JSON.parse(localStorage.getItem('cobc_tap_trace')||'[]'); }catch(e){}
+      alert(tr.slice(-18).map(x=>new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})+' ['+x.tab+'/'+(x.vis||'')[0]+'] '+x.ev).join('\n')||'(empty)'); };
+    document.body.appendChild(b);
+  }catch(e){}
+}
+setTimeout(()=>{ try{ if(localStorage.getItem('cobc_tap_trace') && /admin/i.test(String(SESSION&&SESSION.role))) _tapLogBtn(); }catch(e){} }, 6000);
 function _checkIdbSoon(){ [0,150,350,700,1200,2500,4500].forEach(ms=>setTimeout(()=>{ try{ checkIdbPendingCall(); }catch(e){} }, ms)); }
 function _armAlertTapListeners(){
   if(window._alertTapArmed) return; window._alertTapArmed=true;
