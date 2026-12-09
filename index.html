@@ -559,7 +559,8 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-mini{font:inherit;font-size:12px;font-weight:800;padding:6px 10px;border-radius:9px;border:1px solid rgba(96,165,250,.55);color:#93c5fd;background:transparent;text-decoration:none;white-space:nowrap;cursor:pointer;}
 .detail-actions.dd-actions{display:block;margin-top:12px;}
 .dd-big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;} .dd-big.one{grid-template-columns:1fr;}
-.dd-btn{border:none;border-radius:12px;padding:14px 8px;font:inherit;font-size:15px;font-weight:800;color:#fff;cursor:pointer;}
+.dd-btn{border:none;border-radius:12px;padding:14px 8px;font:inherit;font-size:15px;font-weight:800;color:#fff;cursor:pointer;min-width:0;}
+.dd-btn .dd-fit{display:block;white-space:nowrap;overflow:hidden;}
 .dd-gold{background:linear-gradient(180deg,#f2d27a,#c99a2e)!important;color:#1b1505!important;}
 .dd-green{background:linear-gradient(180deg,#22c55e,#15803d)!important;}
 .dd-wide{display:block;width:100%;border-radius:12px;padding:11px;font:inherit;font-size:14px;font-weight:800;margin-bottom:8px;cursor:pointer;}
@@ -3696,8 +3697,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091209';
-const APP_BUILD = 'Build 2026-12-09 12:09';
+const APP_BUILD_ID = '202612091213';
+const APP_BUILD = 'Build 2026-12-09 12:13';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12775,8 +12776,12 @@ function _cdCleanDispatch(){
     if(assign){ assign.className='dd-btn dd-gold'; assign.removeAttribute('style'); assign.textContent='Assign Unit'; r.appendChild(assign); }
     if(complete){ complete.className='dd-btn dd-green'; complete.removeAttribute('style'); complete.textContent='Complete'; r.appendChild(complete); }
     if(r.children.length===1) r.classList.add('one'); wrap.appendChild(r); }
-  if(anyUnits){ anyUnits.className='dd-wide dd-amber'; anyUnits.removeAttribute('style'); anyUnits.innerHTML='<span class="dd-wide-ic">📢</span><span>Any Units Available?<small>re-alert all members</small></span>'; wrap.appendChild(anyUnits); }
-  if(backupB){ backupB.className='dd-wide dd-backup'; backupB.removeAttribute('style'); backupB.innerHTML='<span class="dd-wide-ic">🆘</span><span>Request Backup<small>alert members to help on this call</small></span>'; wrap.appendChild(backupB); }
+  // Any Units Available + Request Backup side by side, same size as Assign Unit / Complete (owner, Dec 9 2026)
+  if(anyUnits||backupB){ const r2=document.createElement('div'); r2.className='dd-big';
+    if(anyUnits){ anyUnits.className='dd-btn dd-amber'; anyUnits.removeAttribute('style'); anyUnits.innerHTML='<span class="dd-fit">Any Units Available</span>'; r2.appendChild(anyUnits); }
+    if(backupB){ backupB.className='dd-btn dd-backup'; backupB.removeAttribute('style'); backupB.innerHTML='<span class="dd-fit">Request Backup</span>'; r2.appendChild(backupB); }
+    if(r2.children.length===1) r2.classList.add('one'); wrap.appendChild(r2);
+    setTimeout(()=>{ try{ r2.querySelectorAll('.dd-fit').forEach(sp=>{ let f=15,g=0; while(sp.scrollWidth>sp.clientWidth+0.5 && f>11 && g++<10){ f-=0.5; sp.style.fontSize=f+'px'; } }); }catch(e){} },0); }
   if(meScene){ const und=/undoMyOnScene/.test(on(meScene)); if(!und) meScene.textContent="📍 I'm on scene"; meScene.className='dd-wide '+(und?'dd-scene':'dd-scene-me'); meScene.removeAttribute('style'); wrap.appendChild(meScene); }
   [reopenB,creditB].forEach(b=>{ if(!b) return; b.className='dd-wide dd-scene'; b.removeAttribute('style'); b.style.cssText='color:#fbbf24!important;border-color:rgba(245,158,11,.5)!important;background:rgba(245,158,11,.12)!important;'; wrap.appendChild(b); });
   if(onScene){ onScene.className='dd-wide dd-scene'; onScene.removeAttribute('style'); wrap.appendChild(onScene); }
