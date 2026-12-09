@@ -561,7 +561,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-big{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;} .dd-big.one{grid-template-columns:1fr;}
 .dd-btn{border:none;border-radius:12px;padding:14px 8px;font:inherit;font-size:15px;font-weight:800;color:#fff;cursor:pointer;min-width:0;}
 .dd-btn .dd-fit{display:block;}
-.dd-main{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:6px;}
+.dd-main{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-bottom:6px;}
 .dd-main .dd-btn{padding:9px 4px;font-size:13px;line-height:1.15;min-height:46px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:11px;}
 .dd-main .dd-scene,.dd-main .dd-scene-me{font-size:13px;}
 .dd-reopen{background:rgba(245,158,11,.14)!important;border:1px solid rgba(245,158,11,.5)!important;color:#fbbf24!important;}
@@ -3702,8 +3702,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091220';
-const APP_BUILD = 'Build 2026-12-09 12:20';
+const APP_BUILD_ID = '202612091221';
+const APP_BUILD = 'Build 2026-12-09 12:21';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12799,7 +12799,11 @@ function _cdCleanDispatch(call){
     put(reopenB,'dd-reopen','Re-open'); put(creditB,'dd-reopen','Add responder'); put(editB,'dd-edit','Edit Call');
     put(assign,'dd-gold','Assign Unit'); put(complete,'dd-green','Complete'); put(anyUnits,'dd-amber','Any Units Available'); put(backupB,'dd-backup','Request Backup'); _meScene(); put(onScene,'dd-scene','Mark on scene');
   }
-  if(main.children.length){ wrap.appendChild(main); }
+  if(main.children.length){ wrap.appendChild(main);
+    // Fill the width (owner, Dec 9 2026): 3 per row; a last row of 1 spans full width, a last row of 2 splits in half
+    const kids=[...main.children], n=kids.length, left=n%3;
+    kids.forEach((k,ix)=>{ let span=2; if(ix>=n-left){ span = left===1 ? 6 : 3; } if(n<3) span=6/n; k.style.gridColumn='span '+span; });
+  }
   // Small gold row: 4 + More (owner, Dec 9 2026); extras go to the front of More
   while(small.length>4){ rest.unshift(small.pop()[0]); }
   // Fill the row to 4 from More (Navigate, Share Info, i911) so it's never half empty
