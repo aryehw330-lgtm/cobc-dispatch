@@ -3636,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091025';
-const APP_BUILD = 'Build 2026-12-09 10:25';
+const APP_BUILD_ID = '202612091032';
+const APP_BUILD = 'Build 2026-12-09 10:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Tapping a staff alert (member request, Missing Person approval) now always opens the Dispatch tab, even if that call was already handled.',
     'Admins and Search Supervisors can\'t turn off alerts on their phone (they approve Missing Person calls). The Missing Person approval alert always comes, whatever alert types are switched off.',
   ]},
   { date:'2026-12-07', notes:[
@@ -12263,8 +12264,10 @@ function tryOpenPendingDeepLink() {
   if (!window._pendingDeepLink) return;
   if (!SESSION || !SESSION.role) return; // not logged in yet
   const callId = window._pendingDeepLink;
-  const call = (STATE.calls || []).find(c => c.id === callId);
-  if (!call) return; // data not loaded yet — will retry on next snapshot
+  // Only the TAB matters now (no Details card), so don't wait for the call to load: a call that was
+  // just rejected / deleted / not loaded yet used to leave you on Open Calls (owner, Dec 9 2026).
+  if (!(STATE.calls || []).length) return; // app still starting — retried when the calls arrive
+  const call = (STATE.calls || []).find(c => c.id === callId) || null;
   window._pendingDeepLink = null;
   try { sessionStorage.removeItem('cobc_pending_call'); } catch(e) {}
   // Owner (Dec 7 2026): a tapped alert no longer opens the call's Details card.
@@ -12273,7 +12276,8 @@ function tryOpenPendingDeepLink() {
   try { hideModal('callDetailModal'); } catch(e) {}
   const _tab = (_pg === 'dispatch' && isDispatchRole()) ? 'dispatch' : 'home';
   try { showTab(_tab); } catch(e) {}
-  if (call.status === 'done' || call.status === 'cancelled') showToast('That call has already been completed');
+  if (call && call.status === 'done') showToast('That call has already been completed');
+  else if (call && call.status === 'cancelled') showToast('That call was cancelled');
 }
 
 // ── Call Detail ──
