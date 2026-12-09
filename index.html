@@ -547,6 +547,7 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .responder-row{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);color:#fff;}
 #callDetailModal .modal.dd-dark .rerequest-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#fff;}
 #callDetailModal .modal.dd-dark .rerequest-count{color:#fbbf24;}
+#page-dispatch .card-eta-wrap,#callDetailModal .modal.dd-dark [id^="detail-eta-"]{display:none!important;}   /* your own ETA isn't needed on the Dispatch tab (owner, Dec 9 2026) */
 #callDetailModal .modal.dd-dark div[style*="#fffbeb"]{background:rgba(245,158,11,.1)!important;border-color:rgba(245,158,11,.4)!important;}
 #callDetailModal .modal.dd-dark div[style*="#fef2f2"]{background:rgba(239,68,68,.1)!important;border-color:rgba(239,68,68,.4)!important;}
 #callDetailModal .modal.dd-dark .badge-amber{background:rgba(245,158,11,.16);color:#fbbf24;border:1px solid rgba(245,158,11,.45);}
@@ -3702,8 +3703,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091228';
-const APP_BUILD = 'Build 2026-12-09 12:28';
+const APP_BUILD_ID = '202612091230';
+const APP_BUILD = 'Build 2026-12-09 12:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12636,7 +12637,7 @@ function _openCallDetailInner(id) {
   try{ const _m=document.querySelector('#callDetailModal .modal'); if(_m){ _m.classList.remove('cd-open','cd-active'); if(call.status==='open') _m.classList.add('cd-open'); else if(call.status==='active') _m.classList.add('cd-active'); } }catch(e){}
   showModal('callDetailModal');
   setTimeout(()=>{ try{ fitDetailAddress(); }catch(e){} try{ fitDetailTitle(); }catch(e){} }, 0);
-  try { fillDetailETA(call); } catch(e){}
+  if(!_onDispatchTab){ try { fillDetailETA(call); } catch(e){} }   // no 'Your ETA' pill on the Dispatch tab (owner, Dec 9 2026)
 }
 
 // ── Caller waiver (WebWaiver, Dec 2026 — replaces the old JotForm link) ──
