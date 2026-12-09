@@ -3702,8 +3702,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091225';
-const APP_BUILD = 'Build 2026-12-09 12:25';
+const APP_BUILD_ID = '202612091226';
+const APP_BUILD = 'Build 2026-12-09 12:26';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12787,7 +12787,8 @@ function _cdCleanDispatch(call){
   //  active, everyone on scene → Complete, Request Backup, Assign Unit, Edit Call
   //  finished → Re-open, Add responder, Edit Call
   const _st=(call&&call.status)||'';
-  const _meScene=()=>{ if(meScene){ const und=/undoMyOnScene/.test(on(meScene)); put(meScene, und?'dd-scene':'dd-scene-me', und?meScene.textContent.trim():"I'm on scene"); } };
+  // "I'm on scene" for yourself is done from Open Calls, not the Dispatch tab (owner, Dec 9 2026)
+  const _meScene=()=>{ return; if(meScene){ const und=/undoMyOnScene/.test(on(meScene)); put(meScene, und?'dd-scene':'dd-scene-me', und?meScene.textContent.trim():"I'm on scene"); } };
   if(_st==='open'){
     put(assign,'dd-gold','Assign Unit'); put(anyUnits,'dd-amber','Any Units Available'); put(editB,'dd-edit','Edit Call'); put(complete,'dd-green','Complete');
   } else if(_st==='active'){
