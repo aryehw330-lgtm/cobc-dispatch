@@ -3636,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091032';
-const APP_BUILD = 'Build 2026-12-09 10:32';
+const APP_BUILD_ID = '202612091033';
+const APP_BUILD = 'Build 2026-12-09 10:33';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Every request to dispatchers / admins (respond, off-call, backup, completion, Missing Person approval) opens the Dispatch tab when tapped.',
     'Tapping a staff alert (member request, Missing Person approval) now always opens the Dispatch tab, even if that call was already handled.',
     'Admins and Search Supervisors can\'t turn off alerts on their phone (they approve Missing Person calls). The Missing Person approval alert always comes, whatever alert types are switched off.',
   ]},
@@ -11497,7 +11498,7 @@ function requestWithdraw(id){
   renderCalls(); renderHome();
   showToast('Request sent to dispatch');
   const _lbl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  setTimeout(()=>{ try{ sendPush({target:'dispatchers',title:`✕ BC-${myU} wants OFF Call #${call.callNum||''}`,body:`${_lbl} — ${fmtLoc(call)} · approve to remove them`,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendPush({target:'dispatchers',title:`✕ BC-${myU} wants OFF Call #${call.callNum||''}`,body:`${_lbl} — ${fmtLoc(call)} · approve to remove them`,url:'/cobc-dispatch/?page=dispatch',callId:id}); }catch(e){} },0);
 }
 // Dispatch approves the withdrawal — removes the responder from the call.
 function approveWithdraw(callId, unit){
@@ -11989,7 +11990,7 @@ function _requestTakenPopup(title, msg){
 function _submitBackupNotify(call,_approved,id){
   showToast('🆘 Backup request sent to dispatch');
   const _bTitle=`🆘 Backup Requested — Call #${call.callNum||''}`, _bBody=`BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')} needs backup — ${fmtLoc(call)}`;
-  _notifyStaff(_bTitle, _bBody, '/cobc-dispatch/');
+  _notifyStaff(_bTitle, _bBody, '/cobc-dispatch/?page=dispatch');
 }
 
 // ── Dispatcher APPROVES a backup request → broadcasts to all (push + WhatsApp) ──
