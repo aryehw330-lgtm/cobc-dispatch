@@ -317,21 +317,22 @@ self.addEventListener('notificationclick', (event) => {
   try { page = new URL(url, self.location.origin).searchParams.get('page'); } catch(e) {}
 
   event.waitUntil((async () => {
-    // Always write callId to IndexedDB first — works even if app is closed (iOS)
-    if (callId) await idbStorePendingCall(callId);
-    // Also remember the PAGE (e.g. Dispatch for a member's request). On iPhone the app is often
-    // closed or asleep, and the ?page=… in the address can be lost - the app reads this on open (Dec 2026).
-    if (page) await idbPut('pendingPage', page);
+    // Save callId + PAGE for the app to read when it comes forward (iPhone: the app may be closed or
+    // asleep, and ?page=… in the address can be lost). Started now, in parallel (Dec 9 2026).
+    const saved = Promise.all([callId ? idbStorePendingCall(callId) : null, page ? idbPut('pendingPage', page) : null]);
 
     const winClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const existing = winClients.find(c => c.url.includes('cobc-dispatch'));
     if (existing) {
-      // App already open — postMessage tells it what to do
+      // App open in the background: tell it FIRST so it switches tab as it comes forward (smoother).
       if (callId) existing.postMessage({ type: 'OPEN_CALL', callId, page });
       else if (page) existing.postMessage({ type: 'OPEN_PAGE', page });
-      return existing.focus();
+      const f = existing.focus();
+      await saved;
+      return f;
     }
     // App closed — open it (honor the url so ?page=… is preserved). IDB entry read on startup.
+    await saved;
     if (clients.openWindow) return clients.openWindow(url || '/cobc-dispatch/');
   })());
 });
