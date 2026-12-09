@@ -3703,8 +3703,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091230';
-const APP_BUILD = 'Build 2026-12-09 12:30';
+const APP_BUILD_ID = '202612091231';
+const APP_BUILD = 'Build 2026-12-09 12:31';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12776,6 +12776,7 @@ function _cdCleanDispatch(call){
                [take(/openRespondModal\(/),'respond','Respond'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
   const rest=btns;   // Navigate, Share, i911, Delete, anything else
   if(navB) rest.unshift(navB);
+  { const lm=root.querySelector('button[onclick*="openLiveMap("]'); if(lm){ lm.remove(); rest.unshift(lm); } }   // Live Map lives in More (owner, Dec 9 2026)
   { const delB=take(/deleteCall\(/); if(delB) rest.push(delB); }
   { const shB=take(/shareDispatchWA\(/); if(shB) rest.splice(navB?1:0,0,shB); }   // Share call info lives in More (owner, Dec 9 2026)
   wrap.innerHTML=''; wrap.className='detail-actions dd-actions';
@@ -12817,7 +12818,7 @@ function _cdCleanDispatch(call){
   if(rest.length){
     const more=document.createElement('button'); more.type='button'; _ddIconBtn(more,'more','More');
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
-    const _map=[[/resendCallAlert\(/,'mega','Any Units'],[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],[/deleteCall\(/,'trash','Delete'],
+    const _map=[[/openLiveMap\(/,'nav','Live Map'],[/resendCallAlert\(/,'mega','Any Units'],[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],[/deleteCall\(/,'trash','Delete'],
       [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
       [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/openGroupWAMessage\(/,'group','Group Message'],
       [/openCallEdit\(/,'edit','Edit Call'],[/openRespondModal\(/,'respond','Respond']];
