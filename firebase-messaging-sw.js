@@ -315,6 +315,9 @@ self.addEventListener('notificationclick', (event) => {
   // Extract ?page=... param if present (e.g. completion request → dispatch tab)
   let page = null;
   try { page = new URL(url, self.location.origin).searchParams.get('page'); } catch(e) {}
+  // Backup rule (owner, Dec 9 2026): any request alert for staff opens the Dispatch tab, even if the
+  // link lost its ?page=… (the app ignores 'dispatch' for members, so they stay on Open Calls).
+  if (!page && /Response Request|Completion Request|wants OFF|Backup|Missing Person.*(approve|request)|needs approval/i.test(String(event.notification.title||''))) page = 'dispatch';
 
   event.waitUntil((async () => {
     // Save callId + PAGE for the app to read when it comes forward (iPhone: the app may be closed or
