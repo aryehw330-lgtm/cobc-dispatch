@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091604';
-const APP_BUILD = 'Build 2026-12-09 16:04';
+const APP_BUILD_ID = '202612091607';
+const APP_BUILD = 'Build 2026-12-09 16:07';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12280,14 +12280,17 @@ function _armAlertTapListeners(){
   if(window._alertTapArmed) return; window._alertTapArmed=true;
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (event) => {
+      // TEMP debug (Dec 9 2026, remove after the alert-tap test): admins see what the tap delivered
+      try{ if(/OPEN_/.test(event.data?.type||'') && /admin/i.test(String(SESSION&&SESSION.role))) setTimeout(()=>showToast('🔎 tap: '+event.data.type+' · page='+(event.data.page||'none')+' · staff='+isDispatchRole()+' · '+document.visibilityState),600); }catch(e){}
       if (event.data?.type === 'OPEN_CALL' && event.data?.callId) {
         try { sessionStorage.setItem('cobc_pending_call', event.data.callId); } catch(e) {}
         window._pendingDeepLink = event.data.callId;
         window._pendingDeepPage = event.data.page || null;
-        window._alertHandledAt = Date.now(); _clearIdbPending();            // handled here — don't let the saved copy move you again later
+        window._alertHandledAt = Date.now(); if (document.visibilityState === 'visible') _clearIdbPending();            // handled here — don't let the saved copy move you again later
         tryOpenPendingDeepLink();
       } else if (event.data?.type === 'OPEN_PAGE' && event.data?.page) {
-        window._alertHandledAt = Date.now(); _clearIdbPending();
+        window._alertHandledAt = Date.now();
+        if (document.visibilityState === 'visible') _clearIdbPending();   // a hidden copy must not eat the saved instruction (Dec 9 2026)
         _openPageWhenReady(event.data.page);
       }
     });

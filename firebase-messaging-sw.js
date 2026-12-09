@@ -325,11 +325,13 @@ self.addEventListener('notificationclick', (event) => {
     const saved = Promise.all([callId ? idbStorePendingCall(callId) : null, page ? idbPut('pendingPage', page) : null]);
 
     const winClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-    const existing = winClients.find(c => c.url.includes('cobc-dispatch'));
+    const mine = winClients.filter(c => c.url.includes('cobc-dispatch'));
+    // Prefer the copy you're looking at; iPhone can keep older hidden copies around (Dec 9 2026).
+    const existing = mine.find(c => c.focused) || mine.find(c => c.visibilityState === 'visible') || mine[0];
     if (existing) {
-      // App open in the background: tell it FIRST so it switches tab as it comes forward (smoother).
-      if (callId) existing.postMessage({ type: 'OPEN_CALL', callId, page });
-      else if (page) existing.postMessage({ type: 'OPEN_PAGE', page });
+      // Tell EVERY open copy (not just the first one found), so the visible one always switches tab.
+      const msg = callId ? { type: 'OPEN_CALL', callId, page } : (page ? { type: 'OPEN_PAGE', page } : null);
+      if (msg) mine.forEach(c => { try { c.postMessage(msg); } catch (e) {} });
       const f = existing.focus();
       await saved;
       return f;
