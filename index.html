@@ -3702,8 +3702,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091226';
-const APP_BUILD = 'Build 2026-12-09 12:26';
+const APP_BUILD_ID = '202612091228';
+const APP_BUILD = 'Build 2026-12-09 12:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12769,9 +12769,10 @@ function _cdCleanDispatch(call){
   // Delete (sends nothing) is a small red tile in More (owner, Dec 9 2026).
   const danger=btns.filter(b=>/cancelCall\(/.test(on(b))); danger.forEach(d=>btns.splice(btns.indexOf(d),1));
   const assign=take(/openRadioModal\(/), complete=take(/openCompleteModal\(/), anyUnits=take(/resendCallAlert\(/), backupB=take(/openBackupModal\(/), meScene=take(/markMeOnScene\(|undoMyOnScene\(/), reopenB=take(/reopenCall\(/), creditB=take(/openCreditAdd\(/), onScene=take(/openOnSceneSheet\(/);
+  take(/requestWithdraw\(/); take(/shareMyLocationOnCall\(/);   // your own Not Responding / Live Location: Open Calls only (owner, Dec 9 2026)
   const navB=take(/openMaps\(/);   // Navigate lives in More (owner, Dec 9 2026)
   const small=[[take(/sendCallToInterstate\(/),'globe','Interstate'],[take(/openGroupWAMessage\(/),'group','Group Message'],
-               [take(/openRespondModal\(/),'respond','Respond'],[take(/requestWithdraw\(/),'out','Not Responding'],[take(/shareMyLocationOnCall\(/),'live','Live Location'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
+               [take(/openRespondModal\(/),'respond','Respond'],[take(/openEzSpareFitment\(/),'tire','EZ Spare']].filter(x=>x[0]);
   const rest=btns;   // Navigate, Share, i911, Delete, anything else
   if(navB) rest.unshift(navB);
   { const delB=take(/deleteCall\(/); if(delB) rest.push(delB); }
