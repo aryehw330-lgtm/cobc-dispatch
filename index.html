@@ -3636,10 +3636,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612071730';
-const APP_BUILD = 'Build 2026-12-07 17:30';
+const APP_BUILD_ID = '202612091025';
+const APP_BUILD = 'Build 2026-12-09 10:25';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-09', notes:[
+    'Admins and Search Supervisors can\'t turn off alerts on their phone (they approve Missing Person calls). The Missing Person approval alert always comes, whatever alert types are switched off.',
+  ]},
   { date:'2026-12-07', notes:[
     'Alerts and messages call Chaverim Interstate "Interstate" (never "BC-INT").',
     'New call: Save as Draft is now a switch too (purple when on).',
@@ -15816,6 +15819,8 @@ function togglePushNotifications() {
 }
 
 async function disablePushForThisDevice() {
+  // Admins and Search Supervisors approve Missing Person calls - their alerts can't be turned off in the app (owner, Dec 9 2026).
+  try{ const _r=(typeof _myRoleStr==='function')?_myRoleStr():''; if(/admin|search supervisor/.test(_r)){ alert('Admins and Search Supervisors must keep alerts on.\n\nYou approve Missing Person calls, so this phone has to get those alerts.\n\nYou can still turn off the other alert types (covered, completed, updates…) below.'); return; } }catch(e){}
   const btn = document.getElementById('settings-notif-btn');
   const desc = document.getElementById('settings-notif-desc');
   if(btn) { btn.textContent = 'Turning off…'; btn.disabled = true; }
