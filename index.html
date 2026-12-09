@@ -3636,11 +3636,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091043';
-const APP_BUILD = 'Build 2026-12-09 10:43';
+const APP_BUILD_ID = '202612091055';
+const APP_BUILD = 'Build 2026-12-09 10:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
+    'Tapping an alert while the app is open in the background switches tabs faster (less flash of the old page).',
     'iPhone: tapping an alert while the app is in the background now reliably switches to the right tab.',
     'Every request to dispatchers / admins (respond, off-call, backup, completion, Missing Person approval) opens the Dispatch tab when tapped.',
     'Tapping a staff alert (member request, Missing Person approval) now always opens the Dispatch tab, even if that call was already handled.',
@@ -12199,7 +12200,7 @@ function _clearIdbPending(){
   try{ const req=indexedDB.open('cobc_sw_store',1); req.onupgradeneeded=e=>{ e.target.result.createObjectStore('kv',{keyPath:'k'}); };
     req.onsuccess=e=>{ try{ const db=e.target.result; if(!db.objectStoreNames.contains('kv')) return; const st=db.transaction('kv','readwrite').objectStore('kv'); st.delete('pendingCall'); st.delete('pendingPage'); }catch(_){} }; }catch(e){}
 }
-function _checkIdbSoon(){ [0,500,1200,2500,4500].forEach(ms=>setTimeout(()=>{ try{ checkIdbPendingCall(); }catch(e){} }, ms)); }
+function _checkIdbSoon(){ [0,150,350,700,1200,2500,4500].forEach(ms=>setTimeout(()=>{ try{ checkIdbPendingCall(); }catch(e){} }, ms)); }
 function _armAlertTapListeners(){
   if(window._alertTapArmed) return; window._alertTapArmed=true;
   if ('serviceWorker' in navigator) {
@@ -12208,10 +12209,10 @@ function _armAlertTapListeners(){
         try { sessionStorage.setItem('cobc_pending_call', event.data.callId); } catch(e) {}
         window._pendingDeepLink = event.data.callId;
         window._pendingDeepPage = event.data.page || null;
-        _clearIdbPending();            // handled here — don't let the saved copy move you again later
+        window._alertHandledAt = Date.now(); _clearIdbPending();            // handled here — don't let the saved copy move you again later
         tryOpenPendingDeepLink();
       } else if (event.data?.type === 'OPEN_PAGE' && event.data?.page) {
-        _clearIdbPending();
+        window._alertHandledAt = Date.now(); _clearIdbPending();
         _openPageWhenReady(event.data.page);
       }
     });
@@ -12247,6 +12248,7 @@ function checkIdbPendingCall() {
           const getReq = store.get('pendingCall');
           getReq.onsuccess = () => {
             const entry = getReq.result;
+            if (Date.now() - (window._alertHandledAt||0) < 8000) { if (entry) store.delete('pendingCall'); return; }   // the tap was already handled by the direct message
             if (entry && entry.v) {
               store.delete('pendingCall'); // clear so it doesn't re-open on next visit
               window._pendingDeepLink = entry.v;
