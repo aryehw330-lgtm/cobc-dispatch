@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091854';
-const APP_BUILD = 'Build 2026-12-09 18:54';
+const APP_BUILD_ID = '202612091858';
+const APP_BUILD = 'Build 2026-12-09 18:58';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
@@ -4296,6 +4296,9 @@ async function initPushModule() {
       let _tt=t, _tb=b;
       try{ const _mn=_mineAlertText(t, b, _normUnitPg(SESSION&&SESSION.unit)); if(_mn){ _tt=_mn.t; _tb=_mn.b; } }catch(e){}
       if(!_dupToast) showToast('🔔 ' + _tt + (_tb ? ': ' + _tb : ''));
+      // iPhone backup (Dec 9 2026): app just went to the background but is still running, so the alert
+      // lands here. Remember request alerts; when the app comes forward, staff go to the Dispatch tab.
+      try{ if(document.visibilityState==='hidden'){ const _pg=new URL((payload.data&&payload.data.url)||'', location.origin).searchParams.get('page'); if(_pg){ window._bgReqAlert={page:_pg, at:Date.now()}; } } _tapLog('fg push vis='+document.visibilityState+' url='+((payload.data&&payload.data.url)||'')); }catch(e){}
       // Also ask the service worker to show a system banner (works on Android/desktop;
       // iOS suppresses banners while the PWA is active — the toast above covers that case)
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -12323,7 +12326,7 @@ function _armAlertTapListeners(){
     });
   }
   _checkIdbSoon();
-  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden') window._appHiddenAt=Date.now(); else window._appVisibleAt=Date.now(); try{ _tapLog('visibility '+document.visibilityState); }catch(e){} if (document.visibilityState === 'visible') _checkIdbSoon(); });
+  document.addEventListener('visibilitychange', () => { if(document.visibilityState==='hidden') window._appHiddenAt=Date.now(); else { window._appVisibleAt=Date.now(); try{ const _r=window._bgReqAlert; window._bgReqAlert=null; if(_r && Date.now()-_r.at<5*60000){ _tapLog('bgReqAlert '+_r.page); _openPageWhenReady(_r.page); } }catch(e){} } try{ _tapLog('visibility '+document.visibilityState); }catch(e){} if (document.visibilityState === 'visible') _checkIdbSoon(); });
   window.addEventListener('focus', _checkIdbSoon);
   window.addEventListener('pageshow', _checkIdbSoon);
 }
