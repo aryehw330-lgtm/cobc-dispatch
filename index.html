@@ -3703,8 +3703,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091234';
-const APP_BUILD = 'Build 2026-12-09 12:34';
+const APP_BUILD_ID = '202612091554';
+const APP_BUILD = 'Build 2026-12-09 15:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12403,7 +12403,8 @@ function _openCallDetailInner(id) {
 
   // Caller name + phone (owner, Dec 2026): dispatchers/admins always; members only once they're
   // APPROVED on the call. The phone is a "Call caller" button next to Respond / Navigation.
-  const _seeCaller = _isRealDispatchRole() || (call.responders||[]).some(r=>_normUnit(r.unit)===_normUnit(SESSION.unit));
+  // Open Calls = member view for everyone, admins too: caller name + Call caller only once approved on the call (owner, Dec 9 2026)
+  const _seeCaller = (_onDispatchTab && _isRealDispatchRole()) || (call.responders||[]).some(r=>_normUnit(r.unit)===_normUnit(SESSION.unit));
   // Details block
   html+=`<div class="detail-section">
     <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Address</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
