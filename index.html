@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091602';
-const APP_BUILD = 'Build 2026-12-09 16:02';
+const APP_BUILD_ID = '202612091604';
+const APP_BUILD = 'Build 2026-12-09 16:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:[
@@ -12412,7 +12412,7 @@ function _openCallDetailInner(id) {
     <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
     ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span></div>`:''}
     ${(call.caller && _seeCaller)?`<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}</span></div>`:''}
-    ${(call.phone && isDispatchRole())?`<div class="detail-row"><span class="detail-key">Phone</span><span class="detail-val"><a href="javascript:void(0)" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')" style="color:var(--blue);text-decoration:none;font-weight:700;">${formatPhone(call.phone)}</a></span></div>`:''}
+    ${(call.phone && (isDispatchRole() || _seeCaller))?`<div class="detail-row"><span class="detail-key">Phone</span><span class="detail-val"><a href="javascript:void(0)" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')" style="color:var(--blue);text-decoration:none;font-weight:700;">${formatPhone(call.phone)}</a></span></div>`:''}
     ${call.carMake?`<div class="detail-row" onclick="openCarPhoto('${call.id}')" style="cursor:pointer;"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')} <span style="font-size:12px;opacity:.75;">📷</span></span></div>`:''}
     ${call.safeLocation==='no'?`<div class="detail-row"><span class="detail-key">Safety</span><span class="detail-val" style="color:#dc2626;font-weight:800;">⚠️ Vehicle NOT in a safe location</span></div>`:''}
     ${(call.floodNeeds&&call.floodNeeds.length)?`<div class="detail-row"><span class="detail-key">Needs</span><span class="detail-val">${call.floodNeeds.join(', ')}</span></div>`:''}
@@ -12555,7 +12555,7 @@ function _openCallDetailInner(id) {
   const _mpDraft = call.type==='missing_person' && call.status==='draft';
   if(call.address && !_mpDraft) html+=`<button class="btn-sm btn-ghost" onclick="openMaps('${call.address} ${call.town} NJ')">🗺 Navigation</button>`;
   // Dispatch tab: the caller's phone is a tappable row in the details above (owner, Dec 7 2026); members keep the button.
-  if(call.phone && _seeCaller && !isDispatchRole()) html+=`<button class="btn-sm btn-ghost" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')">📞 Call caller</button>`;
+  if(false) html+=`<button class="btn-sm btn-ghost" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')">📞 Call caller</button>`;
   // Share my location — for approved responders who are on their way
   const _iAmApprovedDetail = (call.responders||[]).some(r=>String(r.unit)===String(SESSION.unit));
   // On Scene (Dec 2026): member marks themself; dispatch/admin marks responders (pop-up for several)
