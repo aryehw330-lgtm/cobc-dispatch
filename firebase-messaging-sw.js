@@ -240,29 +240,15 @@ function _mineAlertText(title, body, myUnit) {
   const t = (m[3] && units.length === 1) ? ('✅ Approved to respond to call #' + m[1]) : ('✅ You\'re assigned to call #' + m[1]);
   return { t: t, b: (others.length ? 'With ' + others.join(', ') + ' — ' : '') + place };
 }
-const SW_DIAG_VER = 'sw-1906';   // TEMP (Dec 9 2026) alert-tap debugging
-self.addEventListener('message', (event) => {
-  if (event.data && event.data.type === 'TAP_DIAG' && event.ports && event.ports[0]) {
-    event.ports[0].postMessage({ ver: SW_DIAG_VER, scope: self.registration.scope });
-  }
-});
 async function _showAlert(title, body, data, fromForeground) {
   data = data || {};
-  try { idbPut('lastShownSW', { title: String(title || '').slice(0, 50), url: data.url || '', fg: !!fromForeground }); } catch (e) {}
   // Backup for iPhone (Dec 9 2026): when the app is already open in the background, iPhone can bring it
   // forward on a tap WITHOUT running notificationclick. So note request alerts (?page=dispatch) as they
   // arrive; the app reads this when it comes forward and opens the Dispatch tab for staff.
   try {
     if (!fromForeground) {
       let pg = null; try { pg = new URL(data.url || '', self.location.origin).searchParams.get('page'); } catch (e) {}
-      if (pg) {
-        idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
-        // App already on screen: iPhone ignores a tap on the banner, so let the app show its own tappable bar.
-        const cs = await clients.matchAll({ type: 'window', includeUncontrolled: true });
-        cs.forEach(c => { try { c.postMessage({ type: 'REQ_ALERT', page: pg, title: String(title || ''), body: String(body || '') }); } catch (e) {} });
-        // iPhone's service worker often can't see the open app window, so also broadcast (Dec 9 2026).
-        try { const bc = new BroadcastChannel('cobc-req'); bc.postMessage({ type: 'REQ_ALERT', page: pg, title: String(title || ''), at: Date.now() }); bc.close(); } catch (e) {}
-      }
+      if (pg) idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
     }
   } catch (e) {}
   try {
@@ -332,7 +318,6 @@ self.addEventListener('message', (event) => {
 
 // Open the app when a notification is tapped
 self.addEventListener('notificationclick', (event) => {
-  try { idbPut('clickSW', { title: String(event.notification.title || '').slice(0, 50), url: (event.notification.data && event.notification.data.url) || '' }); } catch (e) {}
   event.notification.close();
   const callId  = event.notification.data?.callId;
   const url     = event.notification.data?.url || '/cobc-dispatch/';
@@ -350,8 +335,6 @@ self.addEventListener('notificationclick', (event) => {
 
     const winClients = await clients.matchAll({ type: 'window', includeUncontrolled: true });
     const mine = winClients.filter(c => c.url.includes('cobc-dispatch'));
-    // TEMP trace (Dec 9 2026): what the tap saw, read by the app and saved for debugging
-    try { idbPut('tapTraceSW', { title: String(event.notification.title||'').slice(0,60), url, page, callId: callId||null, clients: winClients.length, mine: mine.length, vis: mine.map(c => (c.focused?'F':'')+(c.visibilityState||'?')).join(',') }); } catch (e) {}
     // Prefer the copy you're looking at; iPhone can keep older hidden copies around (Dec 9 2026).
     const existing = mine.find(c => c.focused) || mine.find(c => c.visibilityState === 'visible') || mine[0];
     if (existing) {
