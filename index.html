@@ -3713,11 +3713,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612100037';
-const APP_BUILD = 'Build 2026-12-10 00:37';
+const APP_BUILD_ID = '202612100041';
+const APP_BUILD = 'Build 2026-12-10 00:41';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-10', notes:['Call cards: one font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
+  { date:'2026-12-10', notes:['Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
     'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
@@ -5648,7 +5648,9 @@ function _getSessionToken() {
 // Remove a hidden "— 📍 lat, lng" coordinate suffix from an address for DISPLAY only.
 // The coords stay in the stored address so navigation (navQuery) + the map preview can
 // use the exact point, but members see just the location name/road.
-function _stripCoordSuffix(s){ return String(s||'').replace(/\s*[—-]\s*📍\s*-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/,'').trim(); }
+// Never show the country on an address (owner, Dec 10 2026): drops a trailing ", USA" / ", United States".
+function _noCountry(s){ return String(s||'').replace(/,\s*(USA|U\.S\.A\.?|US|United States(?: of America)?)(?=\s*(?:[—-]\s*📍.*)?$)/i,'').trim(); }
+function _stripCoordSuffix(s){ return _noCountry(String(s||'').replace(/\s*[—-]\s*📍\s*-?\d{1,3}\.\d+\s*,\s*-?\d{1,3}\.\d+\s*$/,'').trim()); }
 // Format "address, town" WITHOUT repeating the town when the (autocompleted)
 // address already contains it — keeps notifications/banners from showing it twice.
 function fmtLoc(call){
@@ -5679,7 +5681,7 @@ function fmtLocCard(call){
 // Two-line card location: NAME on top, and under it the pin coords / address /
 // map-link label. Never coordinates-only without a name above them.
 function fmtLocCardParts(call){
-  const raw=String((call&&call.address)||'').trim();
+  const raw=_noCountry(String((call&&call.address)||'').trim());
   const town=String(cardTown(call)||'').trim();
   const withTown=(name)=> (town && name && name.toLowerCase().indexOf(town.toLowerCase())<0) ? name+', '+town : (name||town);
   // Map link → tappable label.
@@ -9794,7 +9796,7 @@ function _callCardHTMLInner(call, mini=false) {
   const carInfo = call.carMake ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
   const isBoostCard = (call.type==='jump_start');
-  const typeLabelDisp = (isBoostCard && carInfo) ? `<span style="display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;">${typeLabel} <span style="font-weight:600;font-size:.88em;opacity:.92;">– ${carInfo}</span></span>` : typeLabel;
+  const typeLabelDisp = (isBoostCard && carInfo) ? `<span>${typeLabel} <span style="font-weight:600;font-size:1em;opacity:.92;">– ${carInfo}</span></span>` : typeLabel;
   const carInfoLine = (isBoostCard && carInfo) ? '' : carInfo;
   const floodBadge = (call.floodNeeds&&call.floodNeeds.length) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${call.floodNeeds.map(n=>`<span style="font-size:12px;font-weight:800;color:#fff;background:rgba(37,99,235,.85);border:1px solid rgba(255,255,255,.25);padding:2px 9px;border-radius:8px;text-shadow:0 1px 2px rgba(0,0,0,.4);">${n}</span>`).join('')}</div>` : '';
 
@@ -10098,6 +10100,8 @@ function fitCardAddresses(){
       size -= 0.5;
       el.style.setProperty('font-size', size+'px', 'important');
     }
+    // Call type + car line matches the address size (owner, Dec 10 2026).
+    try{ const card=el.closest('.call-card'); const t=card&&!isUrgent&&card.querySelector('.call-card-type'); if(t) t.style.setProperty('font-size', size+'px', 'important'); }catch(e){}
   });
 }
 let _fitAddrT=null;
