@@ -240,8 +240,15 @@ function _mineAlertText(title, body, myUnit) {
   const t = (m[3] && units.length === 1) ? ('✅ Approved to respond to call #' + m[1]) : ('✅ You\'re assigned to call #' + m[1]);
   return { t: t, b: (others.length ? 'With ' + others.join(', ') + ' — ' : '') + place };
 }
+const SW_DIAG_VER = 'sw-1906';   // TEMP (Dec 9 2026) alert-tap debugging
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'TAP_DIAG' && event.ports && event.ports[0]) {
+    event.ports[0].postMessage({ ver: SW_DIAG_VER, scope: self.registration.scope });
+  }
+});
 async function _showAlert(title, body, data, fromForeground) {
   data = data || {};
+  try { idbPut('lastShownSW', { title: String(title || '').slice(0, 50), url: data.url || '', fg: !!fromForeground }); } catch (e) {}
   // Backup for iPhone (Dec 9 2026): when the app is already open in the background, iPhone can bring it
   // forward on a tap WITHOUT running notificationclick. So note request alerts (?page=dispatch) as they
   // arrive; the app reads this when it comes forward and opens the Dispatch tab for staff.
@@ -318,6 +325,7 @@ self.addEventListener('message', (event) => {
 
 // Open the app when a notification is tapped
 self.addEventListener('notificationclick', (event) => {
+  try { idbPut('clickSW', { title: String(event.notification.title || '').slice(0, 50), url: (event.notification.data && event.notification.data.url) || '' }); } catch (e) {}
   event.notification.close();
   const callId  = event.notification.data?.callId;
   const url     = event.notification.data?.url || '/cobc-dispatch/';

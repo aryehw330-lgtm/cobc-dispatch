@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091858';
-const APP_BUILD = 'Build 2026-12-09 18:58';
+const APP_BUILD_ID = '202612091902';
+const APP_BUILD = 'Build 2026-12-09 19:02';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
@@ -12297,8 +12297,14 @@ function _tapLogBtn(){
     if(document.getElementById('tapLogBtn')) return;
     const b=document.createElement('button'); b.id='tapLogBtn'; b.textContent='🔎 Log';
     b.style.cssText='position:fixed;left:10px;bottom:96px;z-index:99999;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:8px 12px;font:700 13px system-ui;box-shadow:0 2px 8px rgba(0,0,0,.4);';
-    b.onclick=()=>{ let tr=[]; try{ tr=JSON.parse(localStorage.getItem('cobc_tap_trace')||'[]'); }catch(e){}
-      alert(tr.slice(-18).map(x=>new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})+' ['+x.tab+'/'+(x.vis||'')[0]+'] '+x.ev).join('\n')||'(empty)'); };
+    b.onclick=async()=>{ let tr=[]; try{ tr=JSON.parse(localStorage.getItem('cobc_tap_trace')||'[]'); }catch(e){}
+      // TEMP diag: what the service worker saved + which service worker version is running
+      let diag=[]; const fmt=t=>t?new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'}):'';
+      try{ const regs=await navigator.serviceWorker.getRegistrations(); diag.push('regs='+regs.length+' '+regs.map(r=>r.scope.replace(location.origin,'')+(r.active?'':'(no active)')+(r.waiting?'(WAITING)':'')).join(',')); }catch(e){ diag.push('regs err'); }
+      try{ const c=navigator.serviceWorker.controller; if(!c) diag.push('NO controller'); else { const v=await new Promise(res=>{ const ch=new MessageChannel(); ch.port1.onmessage=e=>res(e.data); c.postMessage({type:'TAP_DIAG'},[ch.port2]); setTimeout(()=>res(null),1500); }); diag.push('sw='+(v?v.ver:'OLD/no reply')); } }catch(e){ diag.push('sw err'); }
+      try{ const kv=await new Promise(res=>{ const q=indexedDB.open('cobc_sw_store',1); q.onupgradeneeded=e=>e.target.result.createObjectStore('kv',{keyPath:'k'}); q.onsuccess=e=>{ const all=e.target.result.transaction('kv').objectStore('kv').getAll(); all.onsuccess=()=>res(all.result||[]); all.onerror=()=>res([]); }; q.onerror=()=>res([]); });
+        kv.filter(x=>!/^recv_/.test(x.k)).forEach(x=>diag.push(x.k+' '+fmt(x.at)+' '+JSON.stringify(x.v).slice(0,70))); }catch(e){ diag.push('idb err'); }
+      alert(diag.join('\n')+'\n——\n'+tr.slice(-12).map(x=>new Date(x.t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'})+' ['+x.tab+'/'+(x.vis||'')[0]+'] '+x.ev).join('\n')||'(empty)'); };
     document.body.appendChild(b);
   }catch(e){}
 }
