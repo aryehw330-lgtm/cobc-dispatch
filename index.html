@@ -3704,8 +3704,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612091927';
-const APP_BUILD = 'Build 2026-12-09 19:27';
+const APP_BUILD_ID = '202612091931';
+const APP_BUILD = 'Build 2026-12-09 19:31';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background. If the app is on screen when a request comes in, a gold bar appears: tap it to open Dispatch.',
@@ -12312,6 +12312,24 @@ function _tapLogBtn(){
 }
 setTimeout(()=>{ try{ if(localStorage.getItem('cobc_tap_trace') && /admin/i.test(String(SESSION&&SESSION.role))) _tapLogBtn(); }catch(e){} }, 6000);
 window._appLoadedAt=Date.now();
+// A request alert arrived while the app is ON SCREEN (iPhone ignores a tap on the banner then): show the gold bar.
+// Three ways it can reach us — service-worker message, broadcast, or the 3-second check below; shown once.
+function _onReqAlertLive(d, via){
+  try{
+    const at=d.at||Date.now(); if(at<=(window._reqSeenAt||0)) return; window._reqSeenAt=at;
+    _tapLog('REQ_ALERT via '+via+' vis='+document.visibilityState+' tab='+currentTab);
+    if(document.visibilityState!=='visible' || !isDispatchRole()) return;
+    if(currentTab!==d.page) _showReqBar(d); else _clearReqAlertIdb();
+  }catch(e){}
+}
+try{ const _bc=new BroadcastChannel('cobc-req'); _bc.onmessage=e=>{ if(e.data&&e.data.type==='REQ_ALERT') _onReqAlertLive(e.data,'bc'); }; }catch(e){}
+setInterval(()=>{ try{
+  if(document.visibilityState!=='visible' || !SESSION || !SESSION.role || !isDispatchRole()) return;
+  const q=indexedDB.open('cobc_sw_store',1);
+  q.onsuccess=e=>{ try{ const g=e.target.result.transaction('kv').objectStore('kv').get('lastReqAlert'); g.onsuccess=()=>{ const r=g.result; if(!r||!r.v||!r.at) return;
+    const since=Math.max(window._appVisibleAt||0, window._appLoadedAt||0);
+    if(r.at>since+1500 && Date.now()-r.at<60000) _onReqAlertLive({page:r.v.page, title:r.v.title, at:r.at}, 'poll'); }; }catch(_){} };
+}catch(e){} }, 3000);
 function _clearReqAlertIdb(){ try{ const q=indexedDB.open('cobc_sw_store',1); q.onsuccess=e=>{ try{ e.target.result.transaction('kv','readwrite').objectStore('kv').delete('lastReqAlert'); }catch(_){} }; }catch(e){} }
 function _showReqBar(d){
   try{
@@ -12331,7 +12349,7 @@ function _armAlertTapListeners(){
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.addEventListener('message', (event) => {
       // Request alert while the app is open (Dec 9 2026): iPhone ignores taps on the banner then, so show a tappable gold bar.
-      try{ if(event.data?.type==='REQ_ALERT'){ _tapLog('REQ_ALERT vis='+document.visibilityState+' tab='+currentTab); if(document.visibilityState==='visible' && isDispatchRole()){ if(currentTab!==event.data.page) _showReqBar(event.data); else _clearReqAlertIdb(); } return; } }catch(e){}
+      try{ if(event.data?.type==='REQ_ALERT'){ _onReqAlertLive(event.data, 'sw'); return; } }catch(e){}
       try{ if(/OPEN_/.test(event.data?.type||'')) _tapLog('SW msg '+event.data.type+' page='+(event.data.page||'')+' call='+(event.data.callId||'')+' staff='+isDispatchRole()); }catch(e){}
       // TEMP debug (Dec 9 2026, remove after the alert-tap test): admins see what the tap delivered
       try{ if(/OPEN_/.test(event.data?.type||'') && /admin/i.test(String(SESSION&&SESSION.role))) setTimeout(()=>showToast('🔎 tap: '+event.data.type+' · page='+(event.data.page||'none')+' · staff='+isDispatchRole()+' · '+document.visibilityState),600); }catch(e){}
@@ -12398,7 +12416,7 @@ function checkIdbPendingCall() {
                 const r = ra.result; if (!r || !r.v || !r.at) return;
                 const hid = window._appHiddenAt || 0, vis = window._appVisibleAt || 0, now = Date.now();
                 // The app came forward (or was started fresh by iPhone) after the alert arrived (Dec 9 2026).
-                const ok = (now - r.at) < 5*60000 && (vis >= r.at - 1000 || (window._appLoadedAt||0) >= r.at - 1000);
+                const ok = (now - r.at) < 3*60000 && (vis >= r.at - 1000 || (window._appLoadedAt||0) >= r.at - 1000);
                 try{ _tapLog('lastReqAlert '+JSON.stringify(r.v)+' age='+Math.round((now-r.at)/1000)+'s ok='+ok); }catch(e){}
                 if (!ok) return;
                 store.delete('lastReqAlert');

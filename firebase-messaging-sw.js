@@ -260,6 +260,8 @@ async function _showAlert(title, body, data, fromForeground) {
         // App already on screen: iPhone ignores a tap on the banner, so let the app show its own tappable bar.
         const cs = await clients.matchAll({ type: 'window', includeUncontrolled: true });
         cs.forEach(c => { try { c.postMessage({ type: 'REQ_ALERT', page: pg, title: String(title || ''), body: String(body || '') }); } catch (e) {} });
+        // iPhone's service worker often can't see the open app window, so also broadcast (Dec 9 2026).
+        try { const bc = new BroadcastChannel('cobc-req'); bc.postMessage({ type: 'REQ_ALERT', page: pg, title: String(title || ''), at: Date.now() }); bc.close(); } catch (e) {}
       }
     }
   } catch (e) {}
