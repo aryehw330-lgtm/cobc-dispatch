@@ -548,6 +548,9 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .rerequest-banner{background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);color:#fff;}
 #callDetailModal .modal.dd-dark .rerequest-count{color:#fbbf24;}
 #callDetailModal .modal.dd-dark .rerequest-banner.dd-rr-low{margin:10px 0 4px;padding:8px 12px;}
+.call-card-header.cc-flow{display:block!important;}
+.call-card-header.cc-flow::after{content:'';display:block;clear:both;}
+.call-card-header.cc-flow .call-card-addr{overflow:visible!important;}
 /* Call card: one font, three sizes (owner, Dec 10 2026). Address keeps its auto-fit (20px max, 2 lines). */
 #page-home .call-card-corner span[style*="DM Mono"],#page-dispatch .call-card-corner span[style*="DM Mono"]{font-family:inherit!important;}
 #page-home .call-card:not(.urgent) .call-card-type,#page-dispatch .call-card:not(.urgent) .call-card-type{font-size:17px!important;}
@@ -3713,11 +3716,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612100050';
-const APP_BUILD = 'Build 2026-12-10 00:50';
+const APP_BUILD_ID = '202612100104';
+const APP_BUILD = 'Build 2026-12-10 01:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-10', notes:['Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
+  { date:'2026-12-10', notes:['Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
     'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
@@ -5711,12 +5714,15 @@ function fmtLocCardParts(call){
   // Establishment typed as "Estihana 515 Cedar Lane, Teaneck, NJ 07666" → split the
   // leading business name (letters before a street number) onto its own line.
   const est=raw.match(/^([A-Za-z][^0-9,]{1,40}?)\s+(\d+\s+.*)$/);
-  if(est){ return {line1:est[1].trim(), line2:est[2].trim()}; }
+  if(est && !/^(route|rt\.?|rte\.?|highway|hwy\.?|interstate|i-?|us|nj|state route|garden state parkway|gsp|exit)$/i.test(est[1].trim())){ return {line1:est[1].trim(), line2:est[2].trim()}; }
   return {line1:fmtLocCard(call), line2:''};
 }
 function fmtLocCardHTML(call){
   const p=fmtLocCardParts(call);
-  return escapeHTML(p.line1)+(p.line2?`<div style="font-size:13px;font-weight:600;opacity:.8;margin-top:1px;">${escapeHTML(p.line2)}</div>`:'');
+  // GPS pin: same size, right after the location words, as its own map link (owner, Dec 10 2026).
+  const _cm=String(p.line2||'').match(/^📍\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
+  if(_cm) return escapeHTML(p.line1)+`<wbr><span onclick="event.stopPropagation();openMaps('${_cm[1]},${_cm[2]}')" style="margin-left:.3em;white-space:nowrap;color:#93c5fd;text-decoration:underline;text-decoration-color:rgba(147,197,253,.6);cursor:pointer;">📍 ${_cm[1]}, ${_cm[2]}</span>`;
+  return escapeHTML(p.line1)+(p.line2?`<div style="font-size:1em;font-weight:600;opacity:.85;margin-top:1px;">${escapeHTML(p.line2)}</div>`:'');
 }
 function toggleUrgent(){
   const type=(document.getElementById('callType')||{}).value;
@@ -9795,11 +9801,12 @@ function _callCardHTMLInner(call, mini=false) {
   // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
   const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && ['admin','dispatch'].includes(SESSION.role))?'<span title="Waiver signed">✍️</span>':''}<span style="opacity:.55;">·</span><span style="white-space:nowrap;">${timeStr}</span></span>`;
   const etaWrap = '';
-  const carInfo = call.carMake ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
+  const carInfo = (call.carMake && !['lockout','missing_person'].includes(call.type)) ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
   const isBoostCard = (call.type==='jump_start');
-  const typeLabelDisp = (isBoostCard && carInfo) ? `<span>${typeLabel} <span style="font-weight:600;font-size:1em;opacity:.92;">– ${carInfo}</span></span>` : typeLabel;
-  const carInfoLine = (isBoostCard && carInfo) ? '' : carInfo;
+  const typeLabelDisp = carInfo ?   // every call type: "Type – car" on one line, same size (owner, Dec 10 2026)
+    `<span>${typeLabel} <span style="font-weight:600;font-size:1em;opacity:.92;">– ${carInfo}</span></span>` : typeLabel;
+  const carInfoLine = '';   // the car now always sits next to the call type
   const floodBadge = (call.floodNeeds&&call.floodNeeds.length) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${call.floodNeeds.map(n=>`<span style="font-size:12px;font-weight:800;color:#fff;background:rgba(37,99,235,.85);border:1px solid rgba(255,255,255,.25);padding:2px 9px;border-radius:8px;text-shadow:0 1px 2px rgba(0,0,0,.4);">${n}</span>`).join('')}</div>` : '';
 
   if(mini) {
@@ -10084,7 +10091,22 @@ function startAutoETA() {
 
 // Auto-fit the address to its card width: grow short addresses, shrink long ones
 // to a single line so the box is filled instead of truncated with an ellipsis.
+// Let the address + call type flow around the status/timer block (owner, Dec 10 2026): the status column
+// floats top-right, so text below it uses the card's full width instead of a narrow left column.
+function _flowCardHeaders(){
+  document.querySelectorAll('#page-home .call-card-header, #page-dispatch .call-card-header').forEach(h=>{
+    if(h.dataset.flow==='1') return;
+    const kids=[...h.children]; if(kids.length<2) return;
+    const st=kids[kids.length-1];
+    if(!/flex-direction:\s*column/.test(st.getAttribute('style')||'')) return;
+    h.dataset.flow='1'; h.classList.add('cc-flow');
+    h.insertBefore(st, h.firstChild);
+    st.style.cssText+='float:right;margin:0 0 4px 10px;';
+    kids.slice(0,-1).forEach(k=>{ k.style.display='block'; [...k.children].forEach(c=>{ if(!c.classList.contains('call-card-addr') && /display:\s*flex/.test(c.getAttribute('style')||'') && c.querySelector('.call-card-addr')) c.style.display='block'; }); });
+  });
+}
 function fitCardAddresses(){
+  try{ _flowCardHeaders(); }catch(e){}
   document.querySelectorAll('.call-card-addr').forEach(el=>{
     if(!el || !el.textContent.trim()) return;
     const isUrgent = !!el.closest('.call-card.urgent');
@@ -10093,15 +10115,16 @@ function fitCardAddresses(){
     let size = max;
     el.style.setProperty('font-size', size+'px', 'important');
     el.style.setProperty('white-space', 'normal', 'important');
-    // Allow up to TWO lines: only shrink when the wrapped text exceeds two line-heights,
+    // Allow up to THREE lines: only shrink when the wrapped text exceeds three line-heights,
     // so long location names flow to a second line instead of truncating.
     let guard = 60;
-    while(el.scrollHeight > (size*1.2*2)+2 && size > min && guard-- > 0){
+    const _sub=el.querySelector('div');   // place name on top + address/coords line under it: that second line doesn't count toward the 3
+    while(el.scrollHeight - (_sub?_sub.offsetHeight+1:0) > (size*1.2*3)+2 && size > min && guard-- > 0){   // up to THREE lines before shrinking (owner, Dec 10 2026)
       size -= 0.5;
       el.style.setProperty('font-size', size+'px', 'important');
     }
     // Call type + car line matches the address size (owner, Dec 10 2026).
-    try{ const card=el.closest('.call-card'); const t=card&&!isUrgent&&card.querySelector('.call-card-type'); if(t) t.style.setProperty('font-size', size+'px', 'important'); }catch(e){}
+    try{ const card=el.closest('.call-card'); const t=card&&!isUrgent&&card.querySelector('.call-card-type'); if(t) t.style.setProperty('font-size', Math.max(size,15)+'px', 'important'); }catch(e){}
   });
 }
 let _fitAddrT=null;
