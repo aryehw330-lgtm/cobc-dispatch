@@ -598,6 +598,16 @@ textarea.input{min-height:80px;resize:vertical;}
 .dd-morebox{gap:4px;margin-top:4px;grid-template-columns:repeat(5,minmax(0,1fr));}
 .dd-ic.dd-ic-red svg{stroke:#f87171;} .dd-ic.dd-ic-red{color:#fca5a5;border-color:rgba(248,113,113,.4);}
 #callDetailModal .modal.dd-dark .cd-danger-label{color:#fca5a5;font-size:11px;}
+.cd-fold-row{display:flex;gap:8px;margin:12px 0 6px;}
+.cd-fold-btn{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:12px 8px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;background:var(--card,#fff);color:var(--text);border:1px solid var(--border2,#e5e7eb);}
+.cd-fold-btn>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cd-fold-btn.on .cd-fold-car{display:inline-block;transform:rotate(180deg);}
+.cd-fold-box{flex-wrap:wrap;gap:8px;margin:4px 0 10px;align-items:center;}
+#callDetailModal .modal.dd-dark .cd-fold-btn{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.14);color:#fff;}
+#callDetailModal .modal.dd-dark .cd-fold-btn.on{border-color:rgba(242,210,122,.6);}
+.cd-close-row{display:flex;gap:8px;align-items:stretch;}
+.cd-close-row>button{flex:1;}
+.cd-close-row>.cd-danger-btn{flex:0 0 38%!important;width:auto!important;min-height:46px;background:transparent!important;color:#f87171!important;border:1.5px solid rgba(239,68,68,.6)!important;box-shadow:none!important;border-radius:12px;font-weight:800;}
 #callDetailModal .modal.dd-dark .cd-danger-row{display:grid;grid-template-columns:1fr;gap:8px;}
 #callDetailModal .modal.dd-dark .cd-danger-row .cd-danger-btn{width:100%;min-height:46px;justify-content:center;}
 .dd-morebox .btn-sm{min-height:44px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;white-space:normal;}
@@ -3716,11 +3726,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612101039';
-const APP_BUILD = 'Build 2026-12-10 10:39';
+const APP_BUILD_ID = '202612101140';
+const APP_BUILD = 'Build 2026-12-10 11:40';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-10', notes:['Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
+  { date:'2026-12-10', notes:['Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
     'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
@@ -12476,8 +12486,13 @@ function _openCallDetailInner(id) {
     <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Address</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
     <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
     ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span></div>`:''}
-    ${(call.caller && _seeCaller)?`<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}</span></div>`:''}
-    ${(call.phone && (isDispatchRole() || _seeCaller))?`<div class="detail-row"><span class="detail-key">Phone</span><span class="detail-val"><a href="javascript:void(0)" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')" style="color:var(--blue);text-decoration:none;font-weight:700;">${formatPhone(call.phone)}</a></span></div>`:''}
+    ${(()=>{ const _cv=!!(call.caller && _seeCaller), _pv=!!(call.phone && (isDispatchRole() || _seeCaller));
+      const _pa=_pv?`<a href="javascript:void(0)" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')" style="color:var(--blue);text-decoration:none;font-weight:700;white-space:nowrap;">${formatPhone(call.phone)}</a>`:'';
+      // Owner (Dec 10 2026): caller name and number on ONE row (name on top, number under it).
+      if(_cv&&_pv) return `<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}<br>${_pa}</span></div>`;
+      if(_cv) return `<div class="detail-row"><span class="detail-key">Caller</span><span class="detail-val">${call.caller}</span></div>`;
+      if(_pv) return `<div class="detail-row"><span class="detail-key">Phone</span><span class="detail-val">${_pa}</span></div>`;
+      return ''; })()}
     ${call.carMake?`<div class="detail-row" onclick="openCarPhoto('${call.id}')" style="cursor:pointer;"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')} <span style="font-size:12px;opacity:.75;">📷</span></span></div>`:''}
     ${call.safeLocation==='no'?`<div class="detail-row"><span class="detail-key">Safety</span><span class="detail-val" style="color:#dc2626;font-weight:800;">⚠️ Vehicle NOT in a safe location</span></div>`:''}
     ${(call.floodNeeds&&call.floodNeeds.length)?`<div class="detail-row"><span class="detail-key">Needs</span><span class="detail-val">${call.floodNeeds.join(', ')}</span></div>`:''}
@@ -12560,7 +12575,7 @@ function _openCallDetailInner(id) {
           ${_onDispatchTab&&liveEta!=null?`<span style="font-size:13px;font-weight:800;padding:6px 10px;border-radius:10px;background:${liveEta<=3?'#dcfce7':liveEta<=7?'#fef3c7':'#f1f5f9'};color:${liveEta<=3?'#15803d':liveEta<=7?'#92400e':'#0f172a'};white-space:nowrap;">🚗 ${liveEta}m</span>`:''}
           ${(isDispatch&&r.withdrawRequested)?`<button onclick="approveWithdraw('${id}','${r.unit}')" style="background:var(--amber);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;min-height:36px;white-space:nowrap;">✓ Approve off</button>`:''}
           ${phone?`<button class="responder-call-btn" onclick="openResponderContact('${id}','${unitKey}')">📞</button>`:''}
-          ${isDispatch?`<button onclick="removeApprovedResponder('${id}','${r.unit}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">✕</button>`:''}
+          ${isDispatch?`<button class="resp-rm" onclick="removeApprovedResponder('${id}','${r.unit}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">✕</button>`:''}
         </div>
       </div>`;
     });
@@ -12644,24 +12659,28 @@ function _openCallDetailInner(id) {
     html+=`<button class="btn-sm btn-ghost" onclick="window.open('https://www.i911.com/','_blank','noopener')">🌐 Open i911 site</button>`;
     if(call.status!=='draft') html+=`<button class="btn-sm btn-danger" onclick="deleteCall('${id}');hideModal('callDetailModal')">🗑 Delete</button>`;
 
-    // Vehicle assignment (not for drafts)
-    if(STATE.vehicles?.length) {
-      html+=`</div><div class="section-label">Assign Fleet Vehicle</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">`;
-      STATE.vehicles.forEach(v=>{
-        const assigned=(call.assignedVehicles||[]).includes(v.name);
-        html+=`<button class="btn-sm ${assigned?'btn-primary':'btn-ghost'}" onclick="toggleVehicleOnCall('${id}','${v.name}')">${assigned?'✓ ':''} ${v.name}</button>`;
-      });
-    }
-
-    // Equipment assignment
+    // Fleet vehicle + Equipment folded into two buttons (owner, Dec 10 2026). Tap to open; the button shows what is assigned.
     {
       const _esc=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-      const assignedEq=call.assignedEquipment||[];
-      html+=`</div><div class="section-label">Check Out Equipment</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;">`;
+      const av=call.assignedVehicles||[], assignedEq=call.assignedEquipment||[];
+      const fo=window._cdFoldOpen||'';
+      let vIn='', eIn='';
+      if(STATE.vehicles?.length){
+        STATE.vehicles.forEach(v=>{
+          const assigned=av.includes(v.name);
+          vIn+=`<button class="btn-sm ${assigned?'btn-primary':'btn-ghost'}" onclick="toggleVehicleOnCall('${id}','${v.name}')">${assigned?'✓ ':''} ${v.name}</button>`;
+        });
+      }
       assignedEq.forEach(name=>{
-        html+=`<button class="btn-sm btn-primary" onclick="toggleEquipmentOnCall('${id}','${_esc(name)}')" title="Remove">✓ ${name} <span style="opacity:.7;">✕</span></button>`;
+        eIn+=`<button class="btn-sm btn-primary" onclick="toggleEquipmentOnCall('${id}','${_esc(name)}')" title="Remove">✓ ${name} <span style="opacity:.7;">✕</span></button>`;
       });
-      html+=`<button class="btn-sm btn-ghost" onclick="hideModal('callDetailModal');showTab('equipment');setTimeout(()=>setEqTab('inventory',document.querySelector('#eqSubTabs .sub-tab:nth-child(2)')),60)">📦 ${assignedEq.length?'Add / Manage':'Check In/Out Equipment'}</button>`;
+      eIn+=`<button class="btn-sm btn-ghost" onclick="hideModal('callDetailModal');showTab('equipment');setTimeout(()=>setEqTab('inventory',document.querySelector('#eqSubTabs .sub-tab:nth-child(2)')),60)">📦 ${assignedEq.length?'Add / Manage':'Check In/Out Equipment'}</button>`;
+      const vLbl=av.length?`🚚 ${av.join(', ')}`:'🚚 Fleet vehicle', eLbl=assignedEq.length?`📦 Equipment (${assignedEq.length})`:'📦 Equipment';
+      html+=`</div><div class="cd-fold-row">`
+        +(vIn?`<button class="cd-fold-btn${fo==='v'?' on':''}" onclick="_cdFold('v')"><span>${vLbl}</span> <span class="cd-fold-car">▾</span></button>`:'')
+        +`<button class="cd-fold-btn${fo==='e'?' on':''}" onclick="_cdFold('e')"><span>${eLbl}</span> <span class="cd-fold-car">▾</span></button></div>`
+        +(vIn?`<div id="cdFoldV" class="cd-fold-box" style="display:${fo==='v'?'flex':'none'};">${vIn}</div>`:'')
+        +`<div id="cdFoldE" class="cd-fold-box" style="display:${fo==='e'?'flex':'none'};">${eIn}</div><div>`;
     }
   }
   // Bottom row: drafts get Make Real Call + Delete + Close side by side; others just Close.
@@ -12899,13 +12918,19 @@ function _cdCleanDispatch(call){
   } else if(small.length){ wrap.appendChild(row); }
   if(danger.length){
     const z=document.createElement('div'); z.className='cd-danger';
+    const closeBtn=[...root.querySelectorAll('button')].reverse().find(b=>/hideModal\('callDetailModal'\)/.test(on(b)) && /Close/.test(b.textContent));
+    const anchor=closeBtn?closeBtn.parentElement:null;
+    // Owner Dec 10 2026: Cancel sits beside Close as a red outline (it still asks "are you sure").
+    if(anchor && danger.length===1 && /cancelCall\(/.test(on(danger[0]))){
+      const b=danger[0]; b.classList.add('cd-danger-btn'); b.textContent='Cancel call';
+      anchor.classList.add('cd-close-row'); anchor.insertBefore(b, closeBtn);
+    } else {
     z.innerHTML='<div class="cd-danger-label">Cancel this call · alerts everyone</div>';
     const r=document.createElement('div'); r.className='cd-danger-row';
     danger.forEach(b=>{ b.classList.add('cd-danger-btn'); r.appendChild(b); });
     z.appendChild(r);
-    const closeBtn=[...root.querySelectorAll('button')].reverse().find(b=>/hideModal\('callDetailModal'\)/.test(on(b)) && /Close/.test(b.textContent));
-    const anchor=closeBtn?closeBtn.parentElement:null;
     if(anchor && anchor.parentElement) anchor.parentElement.insertBefore(z, anchor); else root.appendChild(z);
+    }
   }
 }
 function _cdTidyActions(){
@@ -12932,6 +12957,13 @@ function _cdTidyActions(){
     const anchor=closeBtn?closeBtn.parentElement:null;
     if(anchor && anchor.parentElement) anchor.parentElement.insertBefore(z, anchor); else root.appendChild(z);
   }
+}
+function _cdFold(w){
+  const cur=window._cdFoldOpen||''; window._cdFoldOpen=(cur===w)?'':w;
+  const v=document.getElementById('cdFoldV'), e=document.getElementById('cdFoldE');
+  if(v) v.style.display=window._cdFoldOpen==='v'?'flex':'none';
+  if(e) e.style.display=window._cdFoldOpen==='e'?'flex':'none';
+  document.querySelectorAll('#callDetailContent .cd-fold-btn').forEach(b=>b.classList.toggle('on', (/_cdFold\('(\w)'\)/.exec(b.getAttribute('onclick'))||[])[1]===window._cdFoldOpen));
 }
 function renderCallDetail(id) { openCallDetail(id); } // alias for re-render after status change
 
