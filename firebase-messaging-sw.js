@@ -255,7 +255,12 @@ async function _showAlert(title, body, data, fromForeground) {
   try {
     if (!fromForeground) {
       let pg = null; try { pg = new URL(data.url || '', self.location.origin).searchParams.get('page'); } catch (e) {}
-      if (pg) idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
+      if (pg) {
+        idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
+        // App already on screen: iPhone ignores a tap on the banner, so let the app show its own tappable bar.
+        const cs = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+        cs.forEach(c => { try { c.postMessage({ type: 'REQ_ALERT', page: pg, title: String(title || ''), body: String(body || '') }); } catch (e) {} });
+      }
     }
   } catch (e) {}
   try {
