@@ -3713,11 +3713,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612100044';
-const APP_BUILD = 'Build 2026-12-10 00:44';
+const APP_BUILD_ID = '202612100047';
+const APP_BUILD = 'Build 2026-12-10 00:47';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-10', notes:['Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
+  { date:'2026-12-10', notes:['Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Dispatch cards: call # and date sit next to the responders (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
     'Delete pop-up now says which call and that no one is told (use Cancel Call to alert members).',
@@ -9792,6 +9792,8 @@ function _callCardHTMLInner(call, mini=false) {
   const sc = statusColors[call.status]||'var(--text3)';
   const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:none;"><span id="card-eta-${call.id}" style="display:none;"></span></span>`;
   const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && ['admin','dispatch'].includes(SESSION.role))?'<span title="Waiver signed">✍️</span>':''}<span style="opacity:.55;">·</span><span style="white-space:nowrap;">${timeStr}</span></span></div>`;
+  // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
+  const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && ['admin','dispatch'].includes(SESSION.role))?'<span title="Waiver signed">✍️</span>':''}<span style="opacity:.55;">·</span><span style="white-space:nowrap;">${timeStr}</span></span>`;
   const etaWrap = '';
   const carInfo = call.carMake ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
@@ -9908,8 +9910,7 @@ function _callCardHTMLInner(call, mini=false) {
       </div>
       ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 4px;">${_respNumBadges(call)?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}${etaWrap}</div>
-    ${cornerMeta}
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div>
     <div class="call-card-footer" style="flex-direction:column;gap:5px;align-items:stretch;">
       <div style="display:flex;gap:5px;">
         ${(isDispatch && isDraft)?`<button class="call-action metal-gold" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#e8c24e!important;box-shadow:none!important;text-shadow:none!important;color:#3a2c05;" onclick="event.stopPropagation();publishCall('${call.id}')">📢 Make Real Call</button>`:''}
