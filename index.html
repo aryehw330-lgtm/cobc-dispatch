@@ -218,6 +218,8 @@ button,a,[onclick],.tab,.call-card,.modal-handle,.chip,.btn,.btn-sm,.btn-primary
   --shadow-md:0 4px 6px rgba(0,0,0,.07),0 2px 4px rgba(0,0,0,.06);
   --radius:12px;--radius-sm:8px;--radius-lg:16px;
 }
+html.vpfix,html.vpfix body{height:100lvh!important;}
+html.vpfix #app{height:100lvh!important;}
 #app{display:flex;flex-direction:column;position:fixed;top:0;left:0;right:0;height:var(--app-h,100%);background:var(--bg);overflow:hidden;}
 html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyboard-shrunk height is used ONLY while typing. iPhone sometimes
    never reports the keyboard closing after you leave the app and come back (e.g. from WhatsApp), which
@@ -226,7 +228,16 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
   function typing(){var a=document.activeElement;return !!(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable));}
   function setH(){var vv=window.visualViewport,ih=window.innerHeight||0,ch=document.documentElement.clientHeight||0;
     var h=(typing()&&vv)?vv.height:Math.max(ih,ch,vv?vv.height:0);
-    if(h>0)document.documentElement.style.setProperty('--app-h',Math.round(h)+'px');}
+    if(h>0)document.documentElement.style.setProperty('--app-h',Math.round(h)+'px');
+    /* Installed iPhone app that iOS gives a shorter screen (iOS 26 bug, black band under it): the home bar is already outside the app,
+       so the tab bar doesn't need its home-bar gap → tabs sit lower (owner liked this, Dec 11 2026). */
+    try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight;
+      var shortVp=window.navigator.standalone===true && !land && !typing() && (full-Math.max(ih,ch))>=30;
+      document.documentElement.classList.toggle('short-vp',shortVp); }catch(e){}
+    /* TEST (BC-38 only, Dec 11 2026): iOS 26 home-screen bug gives the app a screen one status-bar short (black band at the bottom).
+       Workaround: size the page with 100lvh while not typing. Turn on for everyone if it works on the owner's iPhone. */
+    try{ var me38=false; try{ var _s=JSON.parse(localStorage.getItem('cobc_session')||'null'); me38=!!(_s&&String(_s.unit||'').replace(/\D/g,'')==='38'); }catch(e){}
+      document.documentElement.classList.toggle('vpfix', me38 && window.navigator.standalone===true && !typing()); }catch(e){} }
   function burst(){setH();setTimeout(setH,120);setTimeout(setH,450);setTimeout(setH,1000);}
   setH();
   window.addEventListener('resize',setH);
@@ -288,6 +299,7 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
 /* App-wide text-size control (A / A+ / A++) */
 #page-equipment.eq-ts-lg,#app.eq-ts-lg .pages{zoom:1.14;}
 #page-equipment.eq-ts-xl,#app.eq-ts-xl .pages{zoom:1.30;}
+html.short-vp:not(.vpfix) .tabbar{padding-bottom:8px!important;}
 .tabbar{background:linear-gradient(180deg,#141414,#000);display:flex;align-items:stretch;border-top:1px solid rgba(212,169,58,.3);padding-bottom:max(8px,env(safe-area-inset-bottom));flex-shrink:0;position:relative;z-index:200;overflow:visible;touch-action:none;}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;margin:6px 4px 2px;border-radius:16px;border:none;background:none;cursor:pointer;color:rgba(255,255,255,.78);font-size:11px;letter-spacing:.2px;position:relative;transition:transform .18s cubic-bezier(.2,.7,.2,1),background .2s;letter-spacing:.2px;font-weight:600;font-family:'DM Sans',sans-serif;letter-spacing:.2px;transition:color .15s;min-height:52px;position:relative;}
 .tab.active{color:var(--gold-light);font-weight:800;text-shadow:0 1px 6px rgba(212,169,58,.55);background:linear-gradient(180deg,rgba(255,243,204,.28),rgba(212,169,58,.16) 55%,rgba(120,90,10,.22));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(0,0,0,.3),0 4px 12px rgba(212,169,58,.28),0 1px 0 rgba(230,196,99,.4);transform:translateY(-3px) scale(1.04);}
@@ -3804,11 +3816,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111347';
-const APP_BUILD = 'Build 2026-12-11 13:47';
+const APP_BUILD_ID = '202612111403';
+const APP_BUILD = 'Build 2026-12-11 14:03';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
