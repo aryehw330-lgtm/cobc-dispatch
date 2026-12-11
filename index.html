@@ -3795,11 +3795,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111138';
-const APP_BUILD = 'Build 2026-12-11 11:38';
+const APP_BUILD_ID = '202612111142';
+const APP_BUILD = 'Build 2026-12-11 11:42';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -9159,6 +9159,7 @@ function renderHome() {
     .sort((a,b)=>_hSort(a)-_hSort(b) || (b.createdAt-a.createdAt));
   el.innerHTML=_callsLoading?_callsLoadingHTML():(recent.length?recent.map(c=>callCardHTML(c,true)).join(''):homeEmptyCallsHTML());
   try{ const _mv=document.getElementById('homeMemberViewTag'); if(_mv) _mv.style.display=_isRealDispatchRole()?'inline-block':'none'; }catch(e){}
+  try{ fitCardAddresses(); }catch(e){}   // size cards before the screen paints, so they don't jump on redraw (owner, Dec 11 2026)
   setTimeout(fitCardAddresses, 0);
   setTimeout(fillCardETAs, 50); // async fill ETAs after cards render
 
@@ -9983,7 +9984,7 @@ function _callCardHTMLInner(call, mini=false) {
     // Once on scene the button turns into a quiet pill in the same spot, so the other buttons don't jump (owner, Dec 11 2026)
     const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp)
       ? (!_isOnScene(_meResp) ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>`
-        : `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;padding:9px 6px;font-size:12px;font-weight:800;color:#86efac;background:rgba(22,163,74,.16);border:1px solid rgba(134,239,172,.45);border-radius:8px;white-space:nowrap;">✓ On scene${_meResp.onSceneAt?' · '+_sceneTime(_meResp.onSceneAt):''}</div>`) : '';
+        : `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;padding:8px 6px;font-size:12px;line-height:14.95px;box-sizing:border-box;font-weight:800;color:#86efac;background:rgba(22,163,74,.16);border:1px solid rgba(134,239,172,.45);border-radius:8px;white-space:nowrap;">✓ On scene${_meResp.onSceneAt?' · '+_sceneTime(_meResp.onSceneAt):''}</div>`) : '';
     // Dispatch approval banner — shown to dispatch/admin when a member has requested completion
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
@@ -10253,13 +10254,6 @@ function fitCardAddresses(){
     while(b.scrollWidth>b.clientWidth+1 && fs>10.5){ fs-=0.5; b.style.setProperty('font-size',fs+'px','important'); }
     if(b.scrollWidth>b.clientWidth+1){ b.style.removeProperty('font-size'); b.classList.add('cc-wrap'); }
   }catch(e){} });
-  // Status corner: tight when the address is a single line (owner, Dec 11 2026)
-  setTimeout(()=>{ document.querySelectorAll('.call-card .cc-stcol').forEach(col=>{ try{
-    const card=col.closest('.call-card'); const a=card&&card.querySelector('.call-card-addr'); if(!a) return;
-    col.classList.remove('cc-tight');
-    const lh=parseFloat(getComputedStyle(a).lineHeight)||parseFloat(getComputedStyle(a).fontSize)*1.2;
-    if(a.getBoundingClientRect().height < lh*1.6) col.classList.add('cc-tight');
-  }catch(e){} }); },0);
   // BC badges are one fixed size; a long number (BC-1000) or time shrinks its letters to fit (owner, Dec 11 2026)
   document.querySelectorAll('.cc-bpill').forEach(b=>{ try{
     const room=b.clientWidth-6;
@@ -10270,7 +10264,8 @@ function fitCardAddresses(){
   document.querySelectorAll('.call-card-addr').forEach(el=>{
     if(!el || !el.textContent.trim()) return;
     const isUrgent = !!el.closest('.call-card.urgent');
-    const max = isUrgent ? 19 : 17;   // owner Dec 11 2026: one size for address, call type and note (17)
+    const max = isUrgent ? 20 : 18;   // address one step bigger than the call type / note (owner, Dec 11 2026)
+    const infoMax = isUrgent ? 19 : 17;   // call type strip, note, street line
     const min = 9.5;
     let size = max;
     el.style.setProperty('font-size', size+'px', 'important');
@@ -10285,16 +10280,28 @@ function fitCardAddresses(){
     }
     // Call type + car line matches the address size (owner, Dec 10 2026).
     // Call type strip, note and street line use the same size as the address (owner, Dec 11 2026).
-    try{ const card=el.closest('.call-card'); if(card){ card.querySelectorAll('.cc-strip,.cc-note,.cc-addr2').forEach(t=>t.style.setProperty('font-size', Math.max(size,14)+'px', 'important')); } }catch(e){}
+    try{ const card=el.closest('.call-card'); if(card){ card.querySelectorAll('.cc-strip,.cc-note,.cc-addr2').forEach(t=>t.style.setProperty('font-size', Math.max(Math.min(size,infoMax),14)+'px', 'important')); } }catch(e){}
     // One-line address: make it bigger, as long as it still fits on one line (owner, Dec 11 2026)
-    try{ if(!_sub && size===max && el.scrollHeight <= size*1.2*1.5){
-      let big=max+3;
+    try{ if(!_sub && size===max && el.clientWidth>0 && el.scrollHeight>0 && el.scrollHeight <= size*1.2*1.5){
+      let big=max+2;
       el.style.setProperty('font-size', big+'px', 'important');
       while(el.scrollHeight > big*1.2*1.5 && big > max){ big -= 0.5; el.style.setProperty('font-size', big+'px', 'important'); }
     } }catch(e){}
   });
+  // Status corner: tight when the address is a single line (owner, Dec 11 2026). Runs right away (no timer) so the card doesn't jump.
+  document.querySelectorAll('.call-card .cc-stcol').forEach(col=>{ try{
+    const card=col.closest('.call-card'); const a=card&&card.querySelector('.call-card-addr'); if(!a) return;
+    const fs=parseFloat(getComputedStyle(a).fontSize)||17;
+    const one=a.getBoundingClientRect().height < fs*1.2*1.6;
+    col.classList.toggle('cc-tight', one);
+  }catch(e){} });
 }
 let _fitAddrT=null;
+// Re-size cards when the real font finishes loading and when the app comes back to the screen:
+// sizes measured with the stand-in font or while hidden can leave a big address on 2 lines (owner, Dec 11 2026)
+try{ document.fonts && document.fonts.ready.then(()=>{ try{ fitCardAddresses(); }catch(e){} }); document.fonts && document.fonts.addEventListener && document.fonts.addEventListener('loadingdone',()=>{ try{ fitCardAddresses(); }catch(e){} }); }catch(e){}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) setTimeout(()=>{ try{ fitCardAddresses(); }catch(e){} },60); });
+window.addEventListener('pageshow',()=>{ try{ fitCardAddresses(); }catch(e){} });
 window.addEventListener('resize', ()=>{ clearTimeout(_fitAddrT); _fitAddrT=setTimeout(()=>{ fitCardAddresses(); fitDetailAddress(); }, 120); });
 // Auto-fit the call-detail address onto one line (grow short, shrink long).
 // Auto-fit the call-detail address onto one line (grow short, shrink long).
@@ -10594,6 +10601,7 @@ function renderCalls() {
     return;
   }
   el.innerHTML=list.map(c=>callCardHTML(c)).join('');
+  try{ fitCardAddresses(); }catch(e){}   // size cards before the screen paints, so they don't jump on redraw (owner, Dec 11 2026)
   setTimeout(fitCardAddresses, 0);
   document.getElementById('dispatchSubtitle').textContent=`${list.filter(c=>c.status==='active').length} responding · ${list.filter(c=>c.status==='open').length} open`;
   setTimeout(fillCardETAs, 50); // async fill ETAs after cards render
