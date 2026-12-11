@@ -654,6 +654,7 @@ textarea.input{min-height:80px;resize:vertical;}
 /* Call cards "idea 2" (owner, Dec 11 2026) */
 #page-dispatch .call-card .call-card-addr,#page-home .call-card .call-card-addr{position:relative;padding-left:1.35em;}
 #page-dispatch .call-card .call-card-addr::before,#page-home .call-card .call-card-addr::before{content:'📍';position:absolute;left:0;top:.05em;font-size:.82em;display:inline-block;text-decoration:none;}
+.call-card .cc-addr1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .call-card .cc-addr2{font-size:15px;font-weight:600;opacity:.82;margin-top:2px;text-decoration:none;}
 #page-dispatch .call-card .call-card-type.cc-strip,#page-home .call-card .call-card-type.cc-strip,#page-dispatch .call-card.urgent .call-card-type.cc-strip,#page-home .call-card.urgent .call-card-type.cc-strip{display:flex;gap:8px;align-items:flex-start;clear:both;font-size:15px!important;font-weight:800!important;letter-spacing:0;line-height:1.3;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08);}
 .call-card-header.cc-flow div[style*="display:flex"]:has(> .cc-strip){clear:both;}
@@ -3793,11 +3794,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111013';
-const APP_BUILD = 'Build 2026-12-11 10:13';
+const APP_BUILD_ID = '202612111058';
+const APP_BUILD = 'Build 2026-12-11 10:58';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -5810,6 +5811,7 @@ function fmtLocCardHTML(call){
   // GPS pin: same size, right after the location words, as its own map link (owner, Dec 10 2026).
   const _cm=String(p.line2||'').match(/^📍\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
   if(_cm) return escapeHTML(p.line1)+`<wbr><span onclick="event.stopPropagation();openMaps('${_cm[1]},${_cm[2]}')" style="margin-left:.3em;white-space:nowrap;color:#93c5fd;text-decoration:underline;text-decoration-color:rgba(147,197,253,.6);cursor:pointer;">📍 ${_cm[1]}, ${_cm[2]}</span>`;
+  if(p.line2 && !/^\s*#?\d/.test(p.line1)) return `<span class="cc-addr1">${escapeHTML(_cardAddrShort(p.line1))}</span><div class="cc-addr2">${escapeHTML(_cardAddrShort(p.line2))}</div>`;   // long store name → one line, street + town in full (owner, Dec 11 2026)
   return escapeHTML(_cardAddrShort(p.line1))+(p.line2?`<div class="cc-addr2">${escapeHTML(_cardAddrShort(p.line2))}</div>`:'');
 }
 // Cards only (owner, Dec 11 2026): shorter street words and no ", NJ 07666" ending. Details keep the full address.
@@ -9756,10 +9758,11 @@ function _respNumBadges(call){
     if(r.eta!=null && r.eta!=='') meta.push(r.eta+'m');
     const _onS=_isOnScene(r);
     if(_onS) meta.length=0;
-    if(_onS) meta.push('📍 '+_sceneTime(r.onSceneAt).replace(/\s/,'').replace('AM','a').replace('PM','p'));
+    // Bigger badge line, ✓ instead of 📍 for on scene (owner, Dec 11 2026)
+    if(_onS) meta.push('✓ '+_sceneTime(r.onSceneAt).replace(/\s/,'').replace('AM','a').replace('PM','p'));
     else if(t) meta.push(new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}).replace(/\s/,'').replace('AM','a').replace('PM','p'));
-    const metaLine=meta.length?`<span style="font-size:9.5px;font-weight:600;opacity:.85;line-height:1.1;white-space:nowrap;">${meta.join(' · ')}</span>`:'';
-    const memberPill=`<span onclick="event.stopPropagation();openResponderContact('${call.id}','${unitNum}')" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:0;background:${_onS?'var(--green)':'#d97706'};color:#fff;padding:3px 8px;border-radius:7px;line-height:1.15;white-space:nowrap;cursor:pointer;flex:0 0 auto;"><span style="font-size:13px;font-weight:800;">BC-${unitNum}</span>${metaLine}</span>`;
+    const metaLine=meta.length?`<span class="cc-bmeta" style="font-size:12px;font-weight:700;opacity:1;line-height:1.1;white-space:nowrap;letter-spacing:-.2px;">${meta.join('<span style="margin:0 2px;">·</span>')}</span>`:'';
+    const memberPill=`<span onclick="event.stopPropagation();openResponderContact('${call.id}','${unitNum}')" class="cc-bpill" style="display:inline-flex;flex-direction:column;align-items:center;text-align:center;gap:0;width:66px;overflow:hidden;box-sizing:border-box;justify-content:center;background:${_onS?'var(--green)':'#d97706'};color:#fff;padding:3px 3px;border-radius:7px;line-height:1.15;white-space:nowrap;cursor:pointer;flex:0 0 auto;"><span class="cc-bnum" style="font-size:13px;font-weight:800;">BC-${unitNum}</span>${metaLine}</span>`;
     // Vehicle badge(s) on the same row, right next to the person taking it out
     const vehBadges=(r.vehicles||[]).map(vn=>{
       const isCar=/car|cobc\s*0?4/i.test(vn);
@@ -10228,6 +10231,13 @@ function fitCardAddresses(){
     let fs=parseFloat(getComputedStyle(b).fontSize)||12;
     while(b.scrollWidth>b.clientWidth+1 && fs>10.5){ fs-=0.5; b.style.setProperty('font-size',fs+'px','important'); }
     if(b.scrollWidth>b.clientWidth+1){ b.style.removeProperty('font-size'); b.classList.add('cc-wrap'); }
+  }catch(e){} });
+  // BC badges are one fixed size; a long number (BC-1000) or time shrinks its letters to fit (owner, Dec 11 2026)
+  document.querySelectorAll('.cc-bpill').forEach(b=>{ try{
+    const room=b.clientWidth-6;
+    b.querySelectorAll('.cc-bnum,.cc-bmeta').forEach(t=>{ t.style.removeProperty('font-size');
+      let fs=parseFloat(getComputedStyle(t).fontSize)||12;
+      while(t.scrollWidth>room && fs>8.5){ fs-=0.5; t.style.setProperty('font-size',fs+'px','important'); } });
   }catch(e){} });
   document.querySelectorAll('.call-card-addr').forEach(el=>{
     if(!el || !el.textContent.trim()) return;
