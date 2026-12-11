@@ -62,6 +62,11 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
 .call-card-footer .call-action{white-space:normal;line-height:1.15;text-align:center;overflow:hidden;word-break:normal;overflow-wrap:break-word;}
 /* Two-row card buttons: 'wrap' stretched the 2nd row (Details / Call Caller) taller than Assign Unit (owner, Dec 9 2026) */
 .call-card-footer[style*="flex-direction:column"]{flex-wrap:nowrap;}
+/* "Request Backup" on one line (owner, Dec 11 2026); fitCardAddresses shrinks it if it still doesn't fit, else it wraps */
+.call-card-footer .call-action.cc-backup{white-space:nowrap;flex:1.22 1 0!important;padding-left:6px!important;padding-right:6px!important;}
+.call-card-footer .call-action.cc-backup.cc-wrap{white-space:normal;}
+/* Address underline: faint + thin so 2-3 line addresses aren't busy, still shows it's tappable (owner, Dec 11 2026) */
+.call-card .call-card-addr,.call-card .call-card-addr *{text-decoration-color:rgba(255,255,255,.16)!important;text-decoration-thickness:1px!important;text-underline-offset:4px!important;}
 
 /* Dec 2026: Dispatch tabs (Active / History / Draft / Schedule) - words centered in the pills */
 #dispatchFilters{align-items:stretch;}
@@ -644,6 +649,16 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark.cd-member #callDetailContent .btn-danger{background:rgba(239,68,68,.12)!important;border:1px solid rgba(248,113,113,.45)!important;color:#fca5a5!important;}
 #callDetailModal .modal.dd-dark.cd-member #callDetailContent button.btn-sm:not(.btn-amber):not(.btn-danger):not(.btn-primary),#callDetailModal .modal.dd-dark.cd-member #callDetailContent .btn-full.btn-ghost{background:rgba(255,255,255,.05)!important;border:1px solid rgba(255,255,255,.14)!important;color:#fff!important;}
 #callDetailModal .modal.dd-dark.cd-member #callDetailContent .btn-primary{background:rgba(59,130,246,.14)!important;border:1px solid rgba(147,197,253,.45)!important;color:#93c5fd!important;}
+/* Call cards "idea 2" (owner, Dec 11 2026) */
+#page-dispatch .call-card .call-card-addr,#page-home .call-card .call-card-addr{position:relative;padding-left:1.35em;}
+#page-dispatch .call-card .call-card-addr::before,#page-home .call-card .call-card-addr::before{content:'📍';position:absolute;left:0;top:.05em;font-size:.82em;display:inline-block;text-decoration:none;}
+.call-card .cc-addr2{font-size:15px;font-weight:600;opacity:.82;margin-top:2px;text-decoration:none;}
+#page-dispatch .call-card .call-card-type.cc-strip,#page-home .call-card .call-card-type.cc-strip,#page-dispatch .call-card.urgent .call-card-type.cc-strip,#page-home .call-card.urgent .call-card-type.cc-strip{display:flex;gap:8px;align-items:flex-start;clear:both;font-size:15px!important;font-weight:800!important;letter-spacing:0;line-height:1.3;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08);}
+.call-card-header.cc-flow div[style*="display:flex"]:has(> .cc-strip){clear:both;}
+.call-card .cc-ic{flex-shrink:0;font-size:.95em;line-height:1.3;}
+.call-card .cc-car{font-weight:500;color:#fff;opacity:.88;}
+.call-card .cc-note{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:500;line-height:1.3;margin-top:7px;color:#fff;opacity:.92;padding:0 10px;}
+.call-card .cc-note-t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
 .cd-close-row{display:flex;gap:8px;align-items:stretch;}
 .cd-close-row>button{flex:1;}
 .cd-close-row>.cd-danger-btn{flex:0 0 38%!important;width:auto!important;min-height:46px;background:transparent!important;color:#f87171!important;border:1.5px solid rgba(239,68,68,.6)!important;box-shadow:none!important;border-radius:12px;font-weight:800;}
@@ -3776,11 +3791,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612110927';
-const APP_BUILD = 'Build 2026-12-11 09:27';
+const APP_BUILD_ID = '202612111000';
+const APP_BUILD = 'Build 2026-12-11 10:00';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -5776,6 +5791,16 @@ function fmtLocCardParts(call){
   // leading business name (letters before a street number) onto its own line.
   const est=raw.match(/^([A-Za-z][^0-9,]{1,40}?)\s+(\d+\s+.*)$/);
   if(est && !/^(route|rt\.?|rte\.?|highway|hwy\.?|interstate|i-?|us|nj|state route|garden state parkway|gsp|exit)$/i.test(est[1].trim())){ return {line1:est[1].trim(), line2:est[2].trim()}; }
+  // "Business, Other Name, Queen Anne Road, Teaneck, NJ" → business name on top, street + town under it (Dec 11 2026).
+  try{
+    const segs=raw.split(/\s*,\s*/).filter(Boolean);
+    const isSt=x=>/^\d/.test(x)||/\b(Road|Rd|Avenue|Ave|Street|St|Lane|Ln|Boulevard|Blvd|Drive|Dr|Place|Pl|Court|Ct|Terrace|Highway|Hwy|Route|Rte|Turnpike|Tpke|Parkway|Pkwy|Way)\b\.?$/i.test(x);
+    const i=segs.findIndex(isSt);
+    if(i>=1 && !/&| and /i.test(segs.slice(0,i).join(' ')) && !segs.slice(0,i).some(x=>/^\d/.test(x))){
+      let rest=segs.slice(i).join(', '); if(town && rest.toLowerCase().indexOf(town.toLowerCase())<0) rest+=', '+town;
+      return {line1:segs.slice(0,i).join(', '), line2:rest};
+    }
+  }catch(e){}
   return {line1:fmtLocCard(call), line2:''};
 }
 function fmtLocCardHTML(call){
@@ -5783,7 +5808,15 @@ function fmtLocCardHTML(call){
   // GPS pin: same size, right after the location words, as its own map link (owner, Dec 10 2026).
   const _cm=String(p.line2||'').match(/^📍\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
   if(_cm) return escapeHTML(p.line1)+`<wbr><span onclick="event.stopPropagation();openMaps('${_cm[1]},${_cm[2]}')" style="margin-left:.3em;white-space:nowrap;color:#93c5fd;text-decoration:underline;text-decoration-color:rgba(147,197,253,.6);cursor:pointer;">📍 ${_cm[1]}, ${_cm[2]}</span>`;
-  return escapeHTML(p.line1)+(p.line2?`<div style="font-size:1em;font-weight:600;opacity:.85;margin-top:1px;">${escapeHTML(p.line2)}</div>`:'');
+  return escapeHTML(_cardAddrShort(p.line1))+(p.line2?`<div class="cc-addr2">${escapeHTML(_cardAddrShort(p.line2))}</div>`:'');
+}
+// Cards only (owner, Dec 11 2026): shorter street words and no ", NJ 07666" ending. Details keep the full address.
+function _cardAddrShort(s){
+  s=String(s||'');
+  const W={Avenue:'Ave',Road:'Rd',Street:'St',Lane:'Ln',Boulevard:'Blvd',Drive:'Dr',Place:'Pl',Court:'Ct',Terrace:'Ter',Turnpike:'Tpke'};
+  s=s.replace(/\b(Avenue|Road|Street|Lane|Boulevard|Drive|Place|Court|Terrace|Turnpike)\b(?=[\s,]|$)/g,m=>W[m]);
+  s=s.replace(/,\s*(NJ|New Jersey)(\s+\d{5}(-\d{4})?)?\s*$/i,'');
+  return s.trim();
 }
 function toggleUrgent(){
   const type=(document.getElementById('callType')||{}).value;
@@ -7262,6 +7295,10 @@ function initFirestore(){
       }
     }
     const firestoreCalls=[...map.values()];
+    // On-scene taps save in a transaction (no local echo). A snapshot that lands before it commits
+    // still has the old responder list → the card flipped back to En Route for a moment (Dec 11 2026).
+    // Keep the tapped value on top until the server agrees or 20s pass.
+    try{ _applySceneOverlay(firestoreCalls); }catch(e){}
     // Waiver just signed on a call → quick note for dispatch / admin (Nov 2026)
     try{
       if(['admin','dispatch'].includes(SESSION.role)){
@@ -9630,9 +9667,23 @@ function _sceneStatusLabel(call){
   return (call.responders||[]).some(_isOnScene) ? 'ON SCENE' : 'EN ROUTE';
 }
 function _sceneTime(t){ return new Date(t).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+window._sceneOverlay=window._sceneOverlay||{};
+function _applySceneOverlay(calls){
+  const ov=window._sceneOverlay, now=Date.now();
+  Object.keys(ov).forEach(cid=>{
+    const c=(calls||[]).find(x=>x&&x.id===cid), m=ov[cid];
+    Object.keys(m).forEach(u=>{ const o=m[u];
+      if(now>o.exp){ delete m[u]; return; }
+      const r=c&&(c.responders||[]).find(x=>x&&_normU(x.unit)===u); if(!r) return;
+      if(!!r.onSceneAt===o.on){ delete m[u]; return; }   // server caught up
+      if(o.on) r.onSceneAt=o.at; else delete r.onSceneAt; });
+    if(!Object.keys(m).length) delete ov[cid];
+  });
+}
 function _setOnScene(callId, units, on){
   const set=new Set((units||[]).map(_normU)); if(!set.size) return;
   const at=Date.now();
+  try{ const m=(window._sceneOverlay[callId]=window._sceneOverlay[callId]||{}); set.forEach(u=>{ m[u]={on:!!on,at,exp:at+20000}; }); }catch(e){}
   const call=(STATE.calls||[]).find(c=>c.id===callId);
   if(call) (call.responders||[]).forEach(r=>{ if(set.has(_normU(r.unit))){ if(on){ if(!r.onSceneAt) r.onSceneAt=at; } else delete r.onSceneAt; } });
   try{ save(); renderCalls(); renderHome(); }catch(e){}
@@ -9644,7 +9695,7 @@ function _setOnScene(callId, units, on){
     const out=list.map(r=>{ if(!r || !set.has(_normU(r.unit))) return r; changed=true;
       const nr={...r}; if(on){ if(!nr.onSceneAt) nr.onSceneAt=at; } else delete nr.onSceneAt; return nr; });
     if(changed) tx.update(ref,{ responders:out, updatedAt:Date.now() });
-  }).catch(e=>{ if(n<3) return new Promise(r=>setTimeout(r,1500*(n+1)+Math.random()*1000)).then(()=>attempt(n+1)); console.warn('on scene',e); showToast('⚠️ Not saved - check signal and try again'); });
+  }).catch(e=>{ if(n<3) return new Promise(r=>setTimeout(r,1500*(n+1)+Math.random()*1000)).then(()=>attempt(n+1)); console.warn('on scene',e); try{ const m=window._sceneOverlay[callId]; if(m) set.forEach(u=>delete m[u]); }catch(_){} showToast('⚠️ Not saved - check signal and try again'); });
   try{ if(call) logCallEvent(call,'on_scene',{units:[...set],by:SESSION.unit,on:!!on}); }catch(e){}
   return attempt(0);
 }
@@ -9828,8 +9879,8 @@ function _callCardHTMLInner(call, mini=false) {
   const today = new Date(); today.setHours(0,0,0,0);
   const tsDay = new Date(ts); tsDay.setHours(0,0,0,0);
   const sameDay = ts.getTime() && today.getTime() === tsDay.getTime();
-  // Always show a date label so cards never just show a bare time
-  const _dateLabel = ts.getTime() ? ts.toLocaleDateString('en-US',{month:'numeric',day:'numeric'}) : '';
+  // Date only when the call is not from today (owner, Dec 11 2026)
+  const _dateLabel = (ts.getTime() && !sameDay) ? ts.toLocaleDateString('en-US',{month:'numeric',day:'numeric'}) : '';
   const timeStr = (_dateLabel?_dateLabel+' · ':'') + ts.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   // Sequential call number — drafts have none yet; otherwise stored callNum or chronological position
   const callNumStr = call.status==='draft'
@@ -9865,8 +9916,8 @@ function _callCardHTMLInner(call, mini=false) {
   const carInfo = (call.carMake && !['lockout','missing_person'].includes(call.type)) ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
   const isBoostCard = (call.type==='jump_start');
-  const typeLabelDisp = carInfo ?   // every call type: "Type – car" on one line, same size (owner, Dec 10 2026)
-    `<span>${typeLabel} <span style="font-weight:600;font-size:1em;opacity:.92;">– ${carInfo}</span></span>` : typeLabel;
+  // Card layout "idea 2" (owner, Dec 11 2026): 📍 address big; ℹ️ call type · car in a smaller shaded strip; 📝 note (2 lines max).
+  const typeLabelDisp = `<span class="cc-tl">${typeLabel}</span>${carInfo?` <span class="cc-car">· ${carInfo}</span>`:''}`;
   const carInfoLine = '';   // the car now always sits next to the call type
   const floodBadge = (call.floodNeeds&&call.floodNeeds.length) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${call.floodNeeds.map(n=>`<span style="font-size:12px;font-weight:800;color:#fff;background:rgba(37,99,235,.85);border:1px solid rgba(255,255,255,.25);padding:2px 9px;border-radius:8px;text-shadow:0 1px 2px rgba(0,0,0,.4);">${n}</span>`).join('')}</div>` : '';
 
@@ -9903,8 +9954,10 @@ function _callCardHTMLInner(call, mini=false) {
       : '';
     // On Scene button on the member's own card (Dec 2026)
     const _meResp=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit));
-    const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp && !_isOnScene(_meResp))
-      ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>` : '';
+    // Once on scene the button turns into a quiet pill in the same spot, so the other buttons don't jump (owner, Dec 11 2026)
+    const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp)
+      ? (!_isOnScene(_meResp) ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>`
+        : `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;padding:9px 6px;font-size:12px;font-weight:800;color:#86efac;background:rgba(22,163,74,.16);border:1px solid rgba(134,239,172,.45);border-radius:8px;white-space:nowrap;">✓ On scene${_meResp.onSceneAt?' · '+_sceneTime(_meResp.onSceneAt):''}</div>`) : '';
     // Dispatch approval banner — shown to dispatch/admin when a member has requested completion
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
@@ -9920,12 +9973,12 @@ function _callCardHTMLInner(call, mini=false) {
         <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0;">
           <div style="flex:1;min-width:0;">
             <div class="call-card-addr" onclick="event.stopPropagation();openAddressPreviewById('${call.id}')" style="cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:2px;">${fmtLocCardHTML(call)}</div>
-            <div class="call-card-type" style="color:${isUrgent?'var(--red)':townColor};">${typeLabelDisp}${isDraft?' <span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}</div>
+            <div class="call-card-type cc-strip" style="color:${isUrgent?'var(--red)':townColor};"><span class="cc-ic">ℹ️</span><span>${typeLabelDisp}</span>${isDraft?' <span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}</div>
             ${carInfoLine?`<div class="call-card-vehicle" style="font-size:13.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);margin-top:2px;">${carInfoLine}</div>`:''}
             ${ezFitBadge}
             ${floodBadge}
             ${eqAvailBoxHTML(call)}
-            ${call.notes?`<div style="font-size:14px;font-weight:600;color:#fff;margin-top:6px;padding:9px 12px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:9px;line-height:1.45;text-shadow:0 1px 2px rgba(0,0,0,.35);">${call.notes}</div>`:''}
+            ${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
           </div>
         </div>
         ${call.status!=='done'?`<div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
@@ -9963,7 +10016,7 @@ function _callCardHTMLInner(call, mini=false) {
       <div style="flex:1;min-width:0;">
         <div class="call-card-addr" onclick="event.stopPropagation();openAddressPreviewById('${call.id}')" style="cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:2px;">${fmtLocCardHTML(call)}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
-          <div class="call-card-type" style="color:${townColor};">${typeLabelDisp}</div>
+          <div class="call-card-type cc-strip" style="color:${townColor};flex:1 1 100%;"><span class="cc-ic">ℹ️</span><span>${typeLabelDisp}</span></div>
           ${isDraft?'<span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}
           ${isDispatch&&pending>0?`<span class="pending-badge">${pending} pending</span>`:''}
         </div>
@@ -9971,7 +10024,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${ezFitBadge}
         ${floodBadge}
         ${eqAvailBoxHTML(call)}
-        ${call.notes?`<div style="font-size:14px;font-weight:600;color:#fff;margin-top:6px;padding:9px 12px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:9px;line-height:1.45;text-shadow:0 1px 2px rgba(0,0,0,.35);">${call.notes}</div>`:''}
+        ${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
@@ -9983,7 +10036,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${(isDispatch && isDraft)?`<button class="call-action metal-gold" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#e8c24e!important;box-shadow:none!important;text-shadow:none!important;color:#3a2c05;" onclick="event.stopPropagation();publishCall('${call.id}')">📢 Make Real Call</button>`:''}
         ${(isDispatch && isDraft)?`<button class="call-action" style="flex:0 0 auto;padding:9px 12px;font-size:12px;font-weight:700;background:rgba(220,38,38,.15);color:#fca5a5;border:1px solid rgba(248,113,113,.4);" onclick="event.stopPropagation();deleteCall('${call.id}')">🗑️</button>`:''}
         ${(isDispatch && !isDraft)?`<button class="call-action metal-gold" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#e8c24e!important;box-shadow:none!important;text-shadow:none!important;" onclick="event.stopPropagation();openRadioModal('${call.id}')">Assign Unit</button>`:''}
-        ${(isDispatch && call.status==='active')?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#fef2f2;color:#dc2626;" onclick="event.stopPropagation();openBackupModal('${call.id}')">Request Backup</button>`:''}
+        ${(isDispatch && call.status==='active')?`<button class="call-action cc-backup" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#fef2f2;color:#dc2626;" onclick="event.stopPropagation();openBackupModal('${call.id}')">Request Backup</button>`:''}
         ${(isDispatch && call.status==='active')?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#dcfce7;color:var(--green);" onclick="event.stopPropagation();openCompleteModal('${call.id}')">✅ Complete</button>`:''}
         ${respondBtn}
       </div>
@@ -10168,10 +10221,16 @@ function _flowCardHeaders(){
 }
 function fitCardAddresses(){
   try{ _flowCardHeaders(); }catch(e){}
+  document.querySelectorAll('.call-card-footer .cc-backup').forEach(b=>{ try{
+    b.classList.remove('cc-wrap'); b.style.removeProperty('font-size');
+    let fs=parseFloat(getComputedStyle(b).fontSize)||12;
+    while(b.scrollWidth>b.clientWidth+1 && fs>10.5){ fs-=0.5; b.style.setProperty('font-size',fs+'px','important'); }
+    if(b.scrollWidth>b.clientWidth+1){ b.style.removeProperty('font-size'); b.classList.add('cc-wrap'); }
+  }catch(e){} });
   document.querySelectorAll('.call-card-addr').forEach(el=>{
     if(!el || !el.textContent.trim()) return;
     const isUrgent = !!el.closest('.call-card.urgent');
-    const max = isUrgent ? 22 : 20;
+    const max = isUrgent ? 19 : 17;   // owner Dec 11 2026: one size for address, call type and note (17)
     const min = 9.5;
     let size = max;
     el.style.setProperty('font-size', size+'px', 'important');
@@ -10185,7 +10244,8 @@ function fitCardAddresses(){
       el.style.setProperty('font-size', size+'px', 'important');
     }
     // Call type + car line matches the address size (owner, Dec 10 2026).
-    try{ const card=el.closest('.call-card'); const t=card&&!isUrgent&&card.querySelector('.call-card-type'); if(t) t.style.setProperty('font-size', Math.max(size,15)+'px', 'important'); }catch(e){}
+    // Call type strip, note and street line use the same size as the address (owner, Dec 11 2026).
+    try{ const card=el.closest('.call-card'); if(card){ card.querySelectorAll('.cc-strip,.cc-note,.cc-addr2').forEach(t=>t.style.setProperty('font-size', Math.max(size,14)+'px', 'important')); } }catch(e){}
   });
 }
 let _fitAddrT=null;
