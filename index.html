@@ -231,7 +231,10 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
        so the tab bar doesn't need its home-bar gap (owner, Dec 11 2026). */
     try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight;
       var shortVp=window.navigator.standalone===true && !land && !typing() && (full-Math.max(ih,ch))>=30;
-      document.documentElement.classList.toggle('short-vp',shortVp); }catch(e){} }
+      document.documentElement.classList.toggle('short-vp',shortVp); }catch(e){}
+    /* TEMP screen-size log for the tab-bar jump (owner BC-38 only sees it; remove after) */
+    try{ var L=(window.__vpLog=window.__vpLog||[]); if(L.length<40){ var t0=(window.__vpT0=window.__vpT0||Date.now());
+      L.push([Date.now()-t0, ih, ch, vv?Math.round(vv.height):0, screen.height, Math.round(h), shortVp?1:0, typing()?1:0].join(' ')); } }catch(e){} }
   function burst(){setH();setTimeout(setH,120);setTimeout(setH,450);setTimeout(setH,1000);}
   setH();
   window.addEventListener('resize',setH);
@@ -243,7 +246,7 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
   document.addEventListener('focusout',function(){setTimeout(burst,60);});
   setInterval(setH,2000);
 })();</script><style>
-.topbar{background-color:#0e0e0e;background-image:linear-gradient(135deg,#1c1c1c 0%,#000 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px 12px;padding-top:max(6px, calc(env(safe-area-inset-top) - 2px));   /* header 10pt higher, still clear of the clock (owner, Dec 11 2026) */height:calc(62px + env(safe-area-inset-top));flex-shrink:0;position:relative;overflow:hidden;border-bottom:1px solid rgba(212,169,58,.4);box-shadow:0 1px 0 rgba(0,0,0,.2),inset 0 -1px 0 rgba(212,169,58,.15);touch-action:none;z-index:50;}
+.topbar{background-color:#0e0e0e;background-image:linear-gradient(135deg,#1c1c1c 0%,#000 100%);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 16px 12px;padding-top:max(6px, calc(env(safe-area-inset-top) - 2px));   /* header 10pt higher, still clear of the clock (owner, Dec 11 2026) */height:calc(52px + env(safe-area-inset-top));flex-shrink:0;position:relative;overflow:hidden;border-bottom:1px solid rgba(212,169,58,.4);box-shadow:0 1px 0 rgba(0,0,0,.2),inset 0 -1px 0 rgba(212,169,58,.15);touch-action:none;z-index:50;}
 .topbar::before{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent 0%,var(--gold) 20%,var(--gold-light) 50%,var(--gold) 80%,transparent 100%);opacity:.7;}
 .topbar::after{content:'';position:absolute;inset:0;background:url("data:image/svg+xml,%3Csvg width='40' height='40' viewBox='0 0 40 40' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='white' fill-opacity='0.03'%3E%3Cpath d='M0 40L40 0H20L0 20M40 40V20L20 40'/%3E%3C/g%3E%3C/svg%3E") repeat;pointer-events:none;z-index:0;}
 .topbar>*{position:relative;z-index:1;}
@@ -3804,11 +3807,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111202';
-const APP_BUILD = 'Build 2026-12-11 12:02';
+const APP_BUILD_ID = '202612111328';
+const APP_BUILD = 'Build 2026-12-11 13:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: bottom tabs sit lower.','iPhone: header sits a little higher.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: bottom tabs sit lower.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -9680,6 +9683,15 @@ function tickOpenTimers(){
     if(s){ const t=el.querySelector('.tm-t'); if(t) t.textContent=fmtOpenFor(s); else el.innerHTML=_TM_IC+'<span class="tm-t">'+fmtOpenFor(s)+'</span>'; }
   });
 }
+// TEMP (Dec 11 2026): screen-size numbers for BC-38 only, ~12 s after the app opens, to fix the tab-bar jump on iPhone
+(function(){ function show(){ try{ if(!window.SESSION || String(SESSION.unit)!=='38') return; if(document.getElementById('__vpDiag')) return;
+  const sa=(()=>{ const d=document.createElement('div'); d.style.cssText='position:fixed;top:0;height:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);visibility:hidden'; document.body.appendChild(d); const r=d.offsetHeight+'/'+getComputedStyle(d).paddingBottom; d.remove(); return r; })();
+  const tb=document.querySelector('.tabbar'), r=tb?tb.getBoundingClientRect():null;
+  const b=document.createElement('div'); b.id='__vpDiag';
+  b.style.cssText='position:fixed;left:8px;right:8px;top:40%;z-index:2147483646;background:rgba(0,0,0,.88);color:#7CFC00;font:11px/1.35 Menlo,monospace;padding:8px;border:1px solid #7CFC00;border-radius:8px;white-space:pre-wrap;pointer-events:none;';
+  b.textContent='ms ih ch vv sh appH short typing\n'+(window.__vpLog||[]).join('\n')+'\nnow ih='+innerHeight+' ch='+document.documentElement.clientHeight+' vv='+(window.visualViewport?Math.round(visualViewport.height):0)+' sh='+screen.height+'\nsafe top/bot='+sa+' tabbar top='+(r?Math.round(r.top):'-')+' bot='+(r?Math.round(r.bottom):'-')+' standalone='+navigator.standalone;
+  document.body.appendChild(b); setTimeout(()=>b.remove(),12000); }catch(e){} }
+  window.addEventListener('load',()=>setTimeout(show,3000)); })();
 // (tickOpenTimers now runs from the unified app heartbeat — see startAppHeartbeat)
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -10305,7 +10317,16 @@ function fitCardAddresses(){
     col.classList.toggle('cc-tight', one);
   }catch(e){} });
   // Car moved to its own line → drop the leading "·" (owner, Dec 11 2026)
-  document.querySelectorAll('.cc-strip .cc-car').forEach(c=>{ try{ c.classList.remove('cc-carwrap'); const t=c.parentElement.querySelector('.cc-tl'); if(t){ const cr=c.getBoundingClientRect(), tr=t.getBoundingClientRect(); if(cr.top+cr.height/2 > tr.bottom) c.classList.add('cc-carwrap'); }   /* moved down = its middle is below the call type's line */ }catch(e){} });
+  document.querySelectorAll('.cc-strip .cc-car').forEach(c=>{ try{
+    const st=c.closest('.cc-strip'), t=c.parentElement.querySelector('.cc-tl'); if(!t||!st) return;
+    c.classList.remove('cc-carwrap');
+    const down=()=>{ const cr=c.getBoundingClientRect(), tr=t.getBoundingClientRect(); return cr.top+cr.height/2 > tr.bottom; };
+    if(!down()) return;
+    // Just a hair too wide with the "·"? Shrink the line up to 1.5px so it fits with the dot (owner, Dec 11 2026)
+    const fs0=parseFloat(st.style.fontSize)||parseFloat(getComputedStyle(st).fontSize)||17; let fs=fs0;
+    while(down() && fs>fs0-1.5){ fs-=0.5; st.style.setProperty('font-size',fs+'px','important'); }
+    if(down()){ st.style.setProperty('font-size',fs0+'px','important'); c.classList.add('cc-carwrap'); }   /* still too wide: whole car on its own line, no dot */
+  }catch(e){} });
 }
 let _fitAddrT=null;
 // Re-size cards when the real font finishes loading and when the app comes back to the screen:
