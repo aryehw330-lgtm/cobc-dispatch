@@ -233,7 +233,7 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
     /* Installed iPhone app that iOS gives a shorter screen (iOS 26 bug, black band under it): the home bar is already outside the app,
        so the tab bar doesn't need its home-bar gap → tabs sit lower (owner liked this, Dec 11 2026). */
     try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight;
-      var shortVp=window.navigator.standalone===true && !land && !typing() && (full-Math.max(ih,ch))>=30;
+      var shortVp=window.navigator.standalone===true && !land && (full-Math.max(ih,ch))>=30;   /* no typing check: a focused box on Dispatch flipped this off and the tabs jumped (owner, Dec 11 2026) */
       document.documentElement.classList.toggle('short-vp',shortVp); }catch(e){}}
   function burst(){setH();setTimeout(setH,120);setTimeout(setH,450);setTimeout(setH,1000);}
   setH();
@@ -3813,8 +3813,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111412';
-const APP_BUILD = 'Build 2026-12-11 14:12';
+const APP_BUILD_ID = '202612111417';
+const APP_BUILD = 'Build 2026-12-11 14:17';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.'] },
