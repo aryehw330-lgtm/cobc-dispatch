@@ -68,9 +68,9 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
 /* Your ETA goes on the line under the BC badges, next to the call # (owner, Dec 11 2026) */
 .cc-brow.cc-has-eta > .cc-badges{flex:1 1 100%;}
 /* One-line address: status + timer packed tight so there's no gap under the address; 2+ lines keep the full size (owner, Dec 11 2026) */
-.cc-stcol.cc-tight{gap:0!important;margin-bottom:0!important;}
+.cc-stcol.cc-tight{gap:0!important;margin-bottom:5px!important;}   /* iPhone's ⏱ emoji is taller; keep it out of the ℹ️ box (owner, Dec 11 2026) */
 .cc-stcol.cc-tight > span{font-size:13px!important;line-height:1.05!important;}
-.cc-stcol.cc-tight .open-timer,.cc-stcol.cc-tight .active-timer{font-size:11.5px!important;line-height:1.05!important;margin-top:1px;}
+.cc-stcol.cc-tight .open-timer,.cc-stcol.cc-tight .active-timer{font-size:11.5px!important;line-height:1.2!important;margin-top:1px;}
 /* Address underline: faint + thin so 2-3 line addresses aren't busy, still shows it's tappable (owner, Dec 11 2026) */
 .call-card .call-card-addr,.call-card .call-card-addr *{text-decoration-color:rgba(255,255,255,.16)!important;text-decoration-thickness:1px!important;text-underline-offset:4px!important;}
 
@@ -3795,11 +3795,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111129';
-const APP_BUILD = 'Build 2026-12-11 11:29';
+const APP_BUILD_ID = '202612111135';
+const APP_BUILD = 'Build 2026-12-11 11:35';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -9649,23 +9649,25 @@ function fmtOpenFor(since){
   const h=Math.floor(mins/60), m=mins%60;
   return m?h+'h '+m+'m':h+'h';
 }
+// Plain stopwatch drawn as an icon in the timer's color — iPhone turns the ⏱ character into a big color emoji (owner, Dec 11 2026)
+const _TM_IC='<svg class="tm-ic" viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:-0.12em;margin-right:3px;"><circle cx="12" cy="13.5" r="8"/><path d="M12 13.5V9.5M9.5 2.5h5M19 6l-1.5 1.5"/></svg>';
 function openTimerHTML(call){
   if(call.status!=='open') return '';
-  return `<div class="open-timer" data-since="${call.createdAt}" style="font-size:12px;font-weight:700;color:var(--amber);text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">⏱ ${fmtOpenFor(call.createdAt)}</div>`;
+  return `<div class="open-timer" data-since="${call.createdAt}" style="font-size:12px;font-weight:700;color:var(--amber);text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">${_TM_IC}<span class="tm-t">${fmtOpenFor(call.createdAt)}</span></div>`;
 }
 function activeTimerHTML(call){
   if(call.status!=='active') return '';
   const since=call.activatedAt||call.createdAt;
-  return `<div class="active-timer" data-since="${since}" style="font-size:12px;font-weight:700;color:#4ade80;text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">⏱ ${fmtOpenFor(since)}</div>`;
+  return `<div class="active-timer" data-since="${since}" style="font-size:12px;font-weight:700;color:#4ade80;text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">${_TM_IC}<span class="tm-t">${fmtOpenFor(since)}</span></div>`;
 }
 function tickOpenTimers(){
   document.querySelectorAll('.open-timer').forEach(el=>{
     const s=parseInt(el.getAttribute('data-since'),10);
-    if(s) el.textContent='⏱ '+fmtOpenFor(s);
+    if(s){ const t=el.querySelector('.tm-t'); if(t) t.textContent=fmtOpenFor(s); else el.innerHTML=_TM_IC+'<span class="tm-t">'+fmtOpenFor(s)+'</span>'; }
   });
   document.querySelectorAll('.active-timer').forEach(el=>{
     const s=parseInt(el.getAttribute('data-since'),10);
-    if(s) el.textContent='⏱ '+fmtOpenFor(s);
+    if(s){ const t=el.querySelector('.tm-t'); if(t) t.textContent=fmtOpenFor(s); else el.innerHTML=_TM_IC+'<span class="tm-t">'+fmtOpenFor(s)+'</span>'; }
   });
 }
 // (tickOpenTimers now runs from the unified app heartbeat — see startAppHeartbeat)
@@ -10010,7 +10012,7 @@ function _callCardHTMLInner(call, mini=false) {
       <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
       ${(typeof cmRosterBadgesHTML==='function')?cmRosterBadgesHTML(call):''}
       ${_isLinkedMissing?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;"><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button></div>`
-      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}</div>`:''}
+      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}</div>`:''}
     </div>`;
   }
 
