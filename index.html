@@ -236,10 +236,6 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
        launch and use it during the first 1.5 s; after that trust the real size (forgets it by itself if iOS gets fixed). (owner, Dec 11 2026) */
     var shortVp=false;
     try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight, sa=window.navigator.standalone===true;
-      // Only old icons (translucent status bar → content under the clock, safe-area-top > 0) have the bug. New icons use a solid
-      // status bar (safe-area-top 0): the screen is legitimately shorter by the status bar and the tabs need their home-bar gap.
-      if(window.__safeTop==null){ var pr=document.createElement('div'); pr.style.cssText='position:fixed;top:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none'; document.documentElement.appendChild(pr); var st=pr.offsetHeight; pr.remove(); if(document.body) window.__safeTop=st; else sa=sa&&st>0; }
-      if(window.__safeTop===0) sa=false;
       var gap=full-Math.max(ih,ch), early=(Date.now()-T0)<1500, saved=parseFloat(localStorage.getItem('cobc_vpgap')||'0');
       if(sa && !land){
         if(gap>=30 && gap<120){ shortVp=true; if(Math.abs(gap-saved)>1) localStorage.setItem('cobc_vpgap',String(Math.round(gap))); }
@@ -3826,8 +3822,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111440';
-const APP_BUILD = 'Build 2026-12-11 14:40';
+const APP_BUILD_ID = '202612111448';
+const APP_BUILD = 'Build 2026-12-11 14:48';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.'] },
