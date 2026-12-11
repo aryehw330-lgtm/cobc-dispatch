@@ -3798,8 +3798,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111154';
-const APP_BUILD = 'Build 2026-12-11 11:54';
+const APP_BUILD_ID = '202612111159';
+const APP_BUILD = 'Build 2026-12-11 11:59';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.'] },
@@ -10299,7 +10299,7 @@ function fitCardAddresses(){
     col.classList.toggle('cc-tight', one);
   }catch(e){} });
   // Car moved to its own line → drop the leading "·" (owner, Dec 11 2026)
-  document.querySelectorAll('.cc-strip .cc-car').forEach(c=>{ try{ c.classList.remove('cc-carwrap'); const t=c.parentElement.querySelector('.cc-tl'); if(t && c.getBoundingClientRect().top > t.getBoundingClientRect().top+4) c.classList.add('cc-carwrap'); }catch(e){} });
+  document.querySelectorAll('.cc-strip .cc-car').forEach(c=>{ try{ c.classList.remove('cc-carwrap'); const t=c.parentElement.querySelector('.cc-tl'); if(t){ const cr=c.getBoundingClientRect(), tr=t.getBoundingClientRect(); if(cr.top+cr.height/2 > tr.bottom) c.classList.add('cc-carwrap'); }   /* moved down = its middle is below the call type's line */ }catch(e){} });
 }
 let _fitAddrT=null;
 // Re-size cards when the real font finishes loading and when the app comes back to the screen:
