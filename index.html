@@ -662,6 +662,9 @@ textarea.input{min-height:80px;resize:vertical;}
 .call-card .cc-addr2{font-size:15px;font-weight:600;opacity:.82;margin-top:2px;text-decoration:none;}
 #page-dispatch .call-card .call-card-type.cc-strip,#page-home .call-card .call-card-type.cc-strip,#page-dispatch .call-card.urgent .call-card-type.cc-strip,#page-home .call-card.urgent .call-card-type.cc-strip{display:flex;gap:8px;align-items:flex-start;clear:both;font-size:15px!important;font-weight:800!important;letter-spacing:0;line-height:1.3;margin-top:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.08);}
 .call-card-header.cc-flow div[style*="display:flex"]:has(> .cc-strip){clear:both;}
+/* Car stays in one piece: if it doesn't fit after the call type, the whole car moves to the next line (no lone "3") (owner, Dec 11 2026) */
+.cc-strip .cc-car{display:inline-block;max-width:100%;}
+.cc-strip .cc-car.cc-carwrap .cc-dot{display:none;}
 .call-card .cc-ic{flex-shrink:0;font-size:.95em;line-height:1.3;}
 .call-card .cc-car{font-weight:500;color:#fff;opacity:.88;}
 .call-card .cc-note{display:flex;gap:8px;align-items:flex-start;font-size:15px;font-weight:500;line-height:1.3;margin-top:7px;color:#fff;opacity:.92;padding:0 10px;}
@@ -3795,11 +3798,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111142';
-const APP_BUILD = 'Build 2026-12-11 11:42';
+const APP_BUILD_ID = '202612111148';
+const APP_BUILD = 'Build 2026-12-11 11:48';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.'] },
+  { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
     'Dispatch call screen: bigger Any Units Available button; Request Backup shown as its own red button on active calls.',
@@ -9944,7 +9947,7 @@ function _callCardHTMLInner(call, mini=false) {
   // Boost calls: show the vehicle inline next to the call type after a small dash
   const isBoostCard = (call.type==='jump_start');
   // Card layout "idea 2" (owner, Dec 11 2026): 📍 address big; ℹ️ call type · car in a smaller shaded strip; 📝 note (2 lines max).
-  const typeLabelDisp = `<span class="cc-tl">${typeLabel}</span>${carInfo?` <span class="cc-car">· ${carInfo}</span>`:''}`;
+  const typeLabelDisp = `<span class="cc-tl">${typeLabel}</span>${carInfo?` <span class="cc-car"><span class="cc-dot">· </span>${carInfo}</span>`:''}`;
   const carInfoLine = '';   // the car now always sits next to the call type
   const floodBadge = (call.floodNeeds&&call.floodNeeds.length) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${call.floodNeeds.map(n=>`<span style="font-size:12px;font-weight:800;color:#fff;background:rgba(37,99,235,.85);border:1px solid rgba(255,255,255,.25);padding:2px 9px;border-radius:8px;text-shadow:0 1px 2px rgba(0,0,0,.4);">${n}</span>`).join('')}</div>` : '';
 
@@ -10295,6 +10298,8 @@ function fitCardAddresses(){
     const one=a.getBoundingClientRect().height < fs*1.2*1.6;
     col.classList.toggle('cc-tight', one);
   }catch(e){} });
+  // Car moved to its own line → drop the leading "·" (owner, Dec 11 2026)
+  document.querySelectorAll('.cc-strip .cc-car').forEach(c=>{ try{ c.classList.remove('cc-carwrap'); const t=c.parentElement.querySelector('.cc-tl'); if(t && c.getBoundingClientRect().top > t.getBoundingClientRect().top+4) c.classList.add('cc-carwrap'); }catch(e){} });
 }
 let _fitAddrT=null;
 // Re-size cards when the real font finishes loading and when the app comes back to the screen:
