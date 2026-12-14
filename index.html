@@ -1056,6 +1056,10 @@ textarea.input{min-height:80px;resize:vertical;}
 .call-action{flex:1;padding:5px 6px;border:none;border-radius:7px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .15s;white-space:nowrap;min-width:0;}
 .cc-foot-fill{display:flex;flex-wrap:wrap;gap:6px;}
 .cc-foot-fill>*{flex:1 1 calc(50% - 3px);}
+/* Six buttons (EZ-Spare call) = 3 per row, 2 rows; five or fewer stay 2 per row (owner, Dec 14 2026) */
+.cc-foot-fill:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+.cc-foot-fill:has(> :nth-child(6))>*{padding-left:2px!important;padding-right:2px!important;white-space:nowrap!important;letter-spacing:-.2px;min-width:0;}
+.cc-foot-fill:has(> :nth-child(6)) .ezp-w{display:none;}
 .call-action:active{opacity:.8;}
 .status-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:5px;}
 .status-dot.open{background:var(--amber);}
@@ -3830,10 +3834,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612111506';
-const APP_BUILD = 'Build 2026-12-11 15:06';
+const APP_BUILD_ID = '202612141032';
+const APP_BUILD = 'Build 2026-12-14 10:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-14', notes:['New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.','Bottom tabs are a little bigger.','Call cards: a little more room between sections; call number and time quieter.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
   { date:'2026-12-09', notes:['Request alerts (respond, get off a call, backup, completion) now open the Dispatch tab for dispatchers on iPhone, even when the app was already open in the background.',
@@ -9923,14 +9928,14 @@ function _callCardHTMLInner(call, mini=false) {
     const miniComplete = (_isLinkedMissing) ? '' : (iAmApproved && call.status!=='done' && !isDraft)
       ? (_cr
           ? `<div style="flex:1 1 calc(50% - 3px);text-align:center;padding:7px 10px;font-size:12px;font-weight:700;color:#7c3aed;background:rgba(124,58,237,.12);border:1px solid rgba(124,58,237,.3);border-radius:8px;">${_cr._unsynced?'🔄 Confirming…':'⏳ '+_cr.outcome+' sent — awaiting dispatch'}</div>`
-          : `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ Mark CC or CNC</button>`)
+          : `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ <span class="ezp-w">Mark </span>CC or CNC</button>`)
       : '';
     // On Scene button on the member's own card (Dec 2026)
     const _meResp=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit));
     // Once on scene the button turns into a quiet pill in the same spot, so the other buttons don't jump (owner, Dec 11 2026)
     const miniScene=(!_isLinkedMissing && iAmApproved && call.status==='active' && _meResp)
       ? (!_isOnScene(_meResp) ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#16a34a;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();markMeOnScene('${call.id}')">📍 On Scene</button>`
-        : `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;padding:8px 6px;font-size:12px;line-height:14.95px;box-sizing:border-box;font-weight:800;color:#86efac;background:rgba(22,163,74,.16);border:1px solid rgba(134,239,172,.45);border-radius:8px;white-space:nowrap;">✓ On scene${_meResp.onSceneAt?' · '+_sceneTime(_meResp.onSceneAt):''}</div>`) : '';
+        : `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;padding:8px 6px;font-size:12px;line-height:14.95px;box-sizing:border-box;font-weight:800;color:#86efac;background:rgba(22,163,74,.16);border:1px solid rgba(134,239,172,.45);border-radius:8px;white-space:nowrap;"><span>✓ On scene${_meResp.onSceneAt?'<span class="ezp-w"> · '+_sceneTime(_meResp.onSceneAt)+'</span>':''}</span></div>`) : '';
     // Dispatch approval banner — shown to dispatch/admin when a member has requested completion
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
@@ -9959,7 +9964,7 @@ function _callCardHTMLInner(call, mini=false) {
       <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
       ${(typeof cmRosterBadgesHTML==='function')?cmRosterBadgesHTML(call):''}
       ${_isLinkedMissing?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;"><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button></div>`
-      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}</div>`:''}
+      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}${(iAmApproved||isDispatch)?_ezProtoCardBtn(call):''}</div>`:''}
     </div>`;
   }
 
@@ -10019,6 +10024,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${(isDispatch && call.status==='active' && (call.responders||[]).some(r=>!_isOnScene(r)))?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#dcfce7;color:#15803d;" onclick="event.stopPropagation();openOnSceneSheet('${call.id}')">📍 On Scene</button>`:''}
         ${call.phone && (isDispatch || iAmApproved)?`<button class="call-action" style="flex:1;padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();callCaller('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}
       </div>
+      ${((isDispatch||iAmApproved) && _ezProtoCardBtn(call))?`<div style="display:flex;">${_ezProtoCardBtn(call)}</div>`:''}
     </div>
     </div>
   `;
@@ -12570,6 +12576,34 @@ function tryOpenPendingDeepLink() {
 }
 
 // ── Call Detail ──
+// EZ Spare Protocol pop-up (owner, Dec 14 2026). Change the amounts here.
+// zelle = number/email to show, qr = image file name (like donate-qr.png). Both empty = the pop-up says "Upcoming".
+const EZ_SPARE_PROTOCOL = { local:'$250', out:'$500', zelle:'', qr:'' };
+function _isEzSpareCall(call){ return !!(call && (call.noSpareAction==='ezspare' || call.ezSpareFitment)); }
+// Call-card button: members on the call + dispatch, while the call is open/active.
+function _ezProtoCardBtn(call){
+  if(!_isEzSpareCall(call) || !(call.status==='active'||call.status==='open')) return '';
+  return `<button class="call-action cc-ezproto" style="flex:1 1 calc(50% - 3px);white-space:nowrap;padding:9px 4px;font-size:12px;font-weight:800;background:#fef3c7;color:#92400e;" onclick="event.stopPropagation();openEzSpareProtocol()">🛞 EZ <span class="ezp-w">Spare </span>Protocol</button>`;
+}
+function openEzSpareProtocol(){
+  const old=document.getElementById('ezProtoPop'); if(old) old.remove();
+  const row=(t,a)=>'<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:13px 14px;margin-bottom:10px;">'
+    +'<div style="font-size:16px;font-weight:700;">'+t+'</div><div style="font-size:26px;font-weight:800;color:#e6c463;">'+a+'</div></div>';
+  const o=document.createElement('div'); o.id='ezProtoPop';
+  o.style.cssText='position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;';
+  o.innerHTML='<div role="dialog" aria-label="EZ Spare Protocol" style="background:#1c1c1e;color:#fff;border:1px solid rgba(212,169,58,.45);border-radius:16px;width:100%;max-width:340px;padding:18px 16px;">'
+    +'<div style="font-size:19px;font-weight:800;margin-bottom:3px;">🛞 EZ Spare Protocol</div>'
+    +'<div style="font-size:14px;color:rgba(255,255,255,.75);margin-bottom:14px;">When lending out the tire:</div>'
+    +row('Local',EZ_SPARE_PROTOCOL.local)+row('Out of Bergen County',EZ_SPARE_PROTOCOL.out)
+    +'<div style="font-size:14px;color:rgba(255,255,255,.75);margin:4px 0 8px;">Where to send the money:</div>'
+    +((EZ_SPARE_PROTOCOL.qr||EZ_SPARE_PROTOCOL.zelle)?'':'<div style="border:1px dashed rgba(255,255,255,.28);border-radius:12px;padding:13px 14px;margin-bottom:12px;text-align:center;font-size:15px;font-weight:700;color:rgba(255,255,255,.8);">Upcoming</div>')
+    +(EZ_SPARE_PROTOCOL.qr?'<div style="text-align:center;margin:4px 0 10px;"><img src="'+EZ_SPARE_PROTOCOL.qr+'" alt="Payment QR code" style="width:180px;height:180px;border-radius:12px;background:#fff;padding:8px;"></div>':'')
+    +(EZ_SPARE_PROTOCOL.zelle?'<div style="text-align:center;font-size:16px;font-weight:700;margin-bottom:12px;">Zelle: <span style="color:#e6c463;user-select:text;-webkit-user-select:text;">'+EZ_SPARE_PROTOCOL.zelle+'</span></div>':'')
+    +'<button id="__ezpOk" style="width:100%;padding:13px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#e6c463,#b8860b);color:#1a1300;font-size:16px;font-weight:800;font-family:inherit;">Got it</button></div>';
+  document.body.appendChild(o);
+  o.onclick=e=>{ if(e.target===o) o.remove(); };
+  o.querySelector('#__ezpOk').onclick=()=>o.remove();
+}
 function openCallDetail(id) {
   const _c=(STATE.calls||[]).find(c=>c.id===id);
   // Member view outside the Dispatch tab — except Missing Person drafts waiting for approval.
@@ -12628,6 +12662,10 @@ function _openCallDetailInner(id) {
     ${(call.assignedEquipment||[]).length?`<div class="detail-row"><span class="detail-key">Equipment</span><span class="detail-val">${call.assignedEquipment.join(', ')}</span></div>`:''}
     ${call.notes?`<div class="detail-row"><span class="detail-key">Notes</span><span class="detail-val">${call.notes}</span></div>`:''}
   </div>`;
+  // EZ Spare Protocol (owner, Dec 14 2026): big button when EZ-Spare is on the call; every other call gets a small one in the actions below.
+  if(_isEzSpareCall(call)){
+    html+=`<button type="button" id="ezProtoBtn" onclick="openEzSpareProtocol()" style="width:100%;padding:13px;margin:0 0 10px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0f2540;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;">🛞 EZ Spare Protocol</button>`;
+  }
   html+=eqAvailBoxHTML(call,true);
 
   // Live Map (dispatch) — only once the call is active AND has responders assigned
@@ -12759,6 +12797,7 @@ function _openCallDetailInner(id) {
   // Missing Person not yet dispatched: keep the screen to the details + the approval box (Nov 2026)
   const _mpDraft = call.type==='missing_person' && call.status==='draft';
   if(call.address && !_mpDraft) html+=`<button class="btn-sm btn-ghost" onclick="openMaps('${call.address} ${call.town} NJ')">🗺 Navigation</button>`;
+  if(!_isEzSpareCall(call) && !_mpDraft) html+=`<button class="btn-sm btn-ghost" id="ezProtoSm" onclick="openEzSpareProtocol()">🛞 EZ Spare Protocol</button>`;
   // Dispatch tab: the caller's phone is a tappable row in the details above (owner, Dec 7 2026); members keep the button.
   if(false) html+=`<button class="btn-sm btn-ghost" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')">📞 Call caller</button>`;
   // Share my location — for approved responders who are on their way
@@ -13039,7 +13078,7 @@ function _cdCleanDispatch(call){
     const more=document.createElement('button'); more.type='button'; _ddIconBtn(more,'more','More');
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
     const _map=[[/openLiveMap\(/,'nav','Live Map'],[/resendCallAlert\(/,'mega','Any Units'],[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],[/deleteCall\(/,'trash','Delete'],
-      [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
+      [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openEzSpareProtocol\(/,'tire','EZ Spare Protocol'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
       [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/openGroupWAMessage\(/,'group','Group Message'],
       [/openCallEdit\(/,'edit','Edit Call'],[/openRespondModal\(/,'respond','Respond']];
     rest.forEach(b=>{ const m=_map.find(x=>x[0].test(on(b))); const lbl=m?m[2]:b.textContent.replace(/[^\w\s()'-]/g,'').trim();
@@ -13077,7 +13116,7 @@ function _cdTidyActions(){
   wrap.innerHTML='';
   wrap.classList.add('cd-v2');
   if(primary.length){ const row=document.createElement('div'); row.className='cd-primary'; primary.forEach(b=>row.appendChild(b)); wrap.appendChild(row); }
-  if(rest.length){ const g=document.createElement('div'); g.className='cd-more'; rest.forEach(b=>{ b.classList.add('cd-neutral'); g.appendChild(b); }); wrap.appendChild(g); }
+  if(rest.length){ const g=document.createElement('div'); g.className='cd-more'; { const ez=rest.findIndex(b=>/openEzSpareProtocol\(/.test(on(b))); if(ez>=0) rest.push(rest.splice(ez,1)[0]); } if(rest.length===4) g.style.gridTemplateColumns='1fr 1fr';   /* 4 buttons = 2x2, no lone one (Dec 14 2026) */ rest.forEach(b=>{ b.classList.add('cd-neutral'); g.appendChild(b); }); wrap.appendChild(g); }
   if(danger.length){
     const z=document.createElement('div'); z.className='cd-danger';
     z.innerHTML='<div class="cd-danger-label">Cancel or remove this call</div>';
@@ -15843,8 +15882,9 @@ function renderInfoTab(){
     <div class="card" style="margin-bottom:12px;">
       <div style="display:flex;gap:8px;margin-bottom:6px;">
         <button class="btn-sm ezf-card-btn" style="flex:1.3;border:none;padding:11px;" onclick="openEzSpareFitment({_lookup:true})">🛞 Look up a car</button>
-        <a href="https://www.ezsparewheel.com/pages/fitment-guide" target="_blank" rel="noopener" class="btn-sm" style="flex:1;display:flex;align-items:center;justify-content:center;background:var(--navy);color:#fff;border:none;font-weight:800;text-decoration:none;padding:11px;">↗ EZ-Spare website</a>
+        <a href="https://www.ezsparewheel.com/pages/fitment-guide" target="_blank" rel="noopener" class="btn-sm" style="flex:1;display:flex;align-items:center;justify-content:center;text-align:center;background:var(--navy);color:#fff;border:none;font-weight:800;text-decoration:none;padding:11px;">↗ EZ-Spare website</a>
       </div>
+      <button type="button" class="btn-sm" id="infoEzProtoBtn" style="width:100%;border:none;padding:11px;margin-bottom:6px;background:#fef3c7;color:#92400e;font-weight:800;" onclick="openEzSpareProtocol()">🛞 EZ Spare Protocol</button>
       ${ezRows || '<div style="font-size:13px;color:var(--text3);padding:6px 0;">Loading EZ-Spares…</div>'}
     </div>
     <div class="section-label">📱 Phone notification setup</div>
