@@ -1307,9 +1307,8 @@
     try{ db().collection('calls').doc(String(c.id)).update({ responders:c.responders, status:c.status }); }catch(e){}
     try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){}
     try{ if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } }catch(e){}
-    // Direct heads-up to the assigned unit + the standard "Assigned to Call" broadcast everyone sees
-    try{ sendPush({ target:'unit', unit:n.unit, title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
-    try{ sendPush({ target:'all', title:'BC-'+n.unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
+    // ONE alert each: the assigned unit gets its own wording, everyone else "BC-x on Call #" (Dec 16 2026)
+    try{ sendPush({ target:'all', title:'BC-'+n.unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), always:[n.unit], personal:{ units:[n.unit], title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c) }, url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
     _cmAddLog('➡️ BC-'+n.unit+' assigned to call '+(c.callNum?('#'+c.callNum):'')+' ('+n.miles.toFixed(1)+' mi)','assign');
     showToast('Assigned BC-'+n.unit); var s=document.getElementById('cmSheet'); if(s) s.remove();
   }
@@ -1325,8 +1324,7 @@
     try{ db().collection('calls').doc(String(c.id)).update({ responders:c.responders, status:c.status }); }catch(e){}
     try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){}
     try{ if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } }catch(e){}
-    try{ sendPush({ target:'unit', unit:unit, title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
-    try{ sendPush({ target:'all', title:'BC-'+unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
+    try{ sendPush({ target:'all', title:'BC-'+unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), always:[unit], personal:{ units:[unit], title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c) }, url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
     _cmAddLog('➡️ BC-'+unit+' assigned to call '+(c.callNum?('#'+c.callNum):'')+' by BC-'+myUnit(),'assign');
     showToast('Assigned BC-'+unit); setTimeout(function(){ _cmMemberPopup(unit); },300);
   }
