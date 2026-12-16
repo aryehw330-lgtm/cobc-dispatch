@@ -160,7 +160,7 @@
   // ── Location sharing + breadcrumb trail ────────────────────────────────────
   var _cmGeoOff=false;   // this phone is blocking location
   function _cmSetGeoOff(v){ if(_cmGeoOff!==v){ _cmGeoOff=v; _cmRenderBanner(); } }
-  function cmGeoHelp(){ _cmSheet('📍 Location is off','<div style="font-size:14px;color:#374151;line-height:1.55;">Command can\'t see you on the map until you allow location.<br><br><b>iPhone:</b> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.<br><br><b>Android:</b> Settings → Apps → Chrome (or COBC) → Permissions → Location → Allow.<br><br>Then close this app and open it again.</div>'); }
+  function cmGeoHelp(){ _cmSheet('📍 Location is off','<div style="font-size:14px;color:#374151;line-height:1.55;">Command can\'t see you on the map until you allow location.<br><br><b>iPhone:</b> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.<br><br><b>Android:</b> Settings → Apps → COBC Dispatch → Permissions → Location → Allow.<br><br>Then close this app and open it again.</div>'); }
   function _cmStartShare(){
     if(_cmShareTimer||_cmWatchId!=null||!navigator.geolocation) return;
     var MOVE_M=25; // meters of movement (e.g. a turn) that trigger an early write, ahead of the 30s heartbeat
@@ -1720,6 +1720,39 @@
     }).join('');
     return '<div style="display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin:1px 0 5px;padding:0 13px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;"><span style="font-size:10px;font-weight:800;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.05em;flex:0 0 auto;">'+(cmIsMissing()?'🔍':'🎖️')+' On this call</span>'+pills+'</div>';
   }
+  // ── Ask to join a search: goes into the normal approval list, so the lead, dispatch and admins can approve it ──
+  function cmJoinBtnHTML(call){
+    if(!call||!cmIsLinkedMissingCall(call.id)||call.status==='done'||call.status==='cancelled') return '';
+    var u=myUnit(); if(!u||cmIsMember()||u===cmLeadUnit()||(call.responders||[]).some(function(r){ return U(r.unit)===u; })) return '';
+    if((call.pendingResponders||[]).some(function(r){ return U(r.unit)===u; })) return '<div class="pending-badge" style="padding:7px 12px;font-size:12px;flex:1 1 calc(50% - 3px);text-align:center;">⏳ Asked to join…</div>';
+    return '<button class="call-action" style="background:var(--red);color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();cmAskJoin(\''+call.id+'\')">✋ Ask to join</button>';
+  }
+  function cmAskJoin(callId){
+    var c=(STATE.calls||[]).find(function(x){ return x.id===callId; }), u=myUnit(); if(!c||!u) return;
+    if(cmIsMember()||(c.responders||[]).some(function(r){ return U(r.unit)===u; })){ showToast('You are already on this search'); return; }
+    if((c.pendingResponders||[]).some(function(r){ return U(r.unit)===u; })){ showToast('Already asked. Waiting for approval'); return; }
+    _cmSheet('🔍 Join the search?','<div style="font-size:14px;color:#374151;line-height:1.5;margin-bottom:14px;">The search lead will be asked to approve you. Once you are on, your location is shared with command while the app is open. You can leave anytime.</div><button id="cmJoinYes" onclick="cmSendJoin(\''+callId+'\')" style="width:100%;background:#b91c1c;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:800;font-size:15px;cursor:pointer;">✋ Ask to join</button>');
+  }
+  function cmSendJoin(callId){
+    var sh=document.getElementById('cmSheet'); if(sh) sh.remove();
+    var c=(STATE.calls||[]).find(function(x){ return x.id===callId; }), u=myUnit(); if(!c||!u) return;
+    if(!cmIsLinkedMissingCall(callId)||c.status==='done'||c.status==='cancelled'){ showToast('This search has ended'); return; }
+    if((c.pendingResponders||[]).some(function(r){ return U(r.unit)===u; })) return;
+    var req={ unit:SESSION.unit, name:SESSION.name||'', phone:SESSION.phone||'', eta:'', notes:'', vehicles:[], isObserver:SESSION.role==='observer', joinSearch:true, time:Date.now(), status:'pending' };
+    c.pendingResponders=(c.pendingResponders||[]).concat([req]);
+    var draw=function(){ try{ if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){} };
+    // Same one-line add the normal Respond button uses, so two people asking together both stay.
+    var send=function(n){ return db().collection('calls').doc(String(callId)).update({ pendingResponders:firebase.firestore.FieldValue.arrayUnion(req), updatedAt:Date.now() }).then(function(){
+        try{ if(typeof logCallEvent==='function') logCallEvent(c,'responder_pending',{responder:SESSION.unit}); }catch(e){}
+        var units=[]; try{ units=(_staffUnitsForAlert()||[]).map(U); }catch(e){}
+        var lead=cmLeadUnit(); if(lead&&units.indexOf(lead)<0) units.push(lead);
+        units=units.filter(function(x){ return x&&x!==u; });
+        try{ if(units.length) sendPush({ target:'units', units:units, title:'✋ BC-'+u+' wants to join the search · Call #'+(c.callNum||''), body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
+        showToast('✋ Asked to join. Waiting for approval');
+      }).catch(function(e){ if(n<3) return new Promise(function(r){ setTimeout(r,1500*(n+1)); }).then(function(){ return send(n+1); });
+        console.warn('[command] join',e); c.pendingResponders=(c.pendingResponders||[]).filter(function(r){ return r!==req&&r.time!==req.time; }); draw(); showToast('⚠️ Not sent. Check signal and tap again'); }); };
+    draw(); return send(0);
+  }
   // Guard used by the main dispatch UI: the missing-person linked call can only be closed
   // by ending the operation in Missing Person mode, never via the normal Complete button.
   function cmIsLinkedMissingCall(id){ return !!(cmIsActive()&&cmIsMissing()&&_cmState&&_cmState.linkedCallId===id); }
@@ -1733,7 +1766,7 @@
     cmFocusMember:cmFocusMember, cmAssignNearest:cmAssignNearest, cmAssignUnitToCall:cmAssignUnitToCall, cmAssignMember:cmAssignMember, cmApproveResp:cmApproveResp, cmRejectResp:cmRejectResp, cmBroadcast:cmBroadcast, cmSendBroadcast:cmSendBroadcast, cmToggleLog:cmToggleLog,
     cmPromptNote:cmPromptNote, cmChatTab:cmChatTab, cmChatSend:cmChatSend, cmOpenChat:cmOpenChat, cmChatMenu:cmChatMenu, cmEditReport:cmEditReport, cmSaveReport:cmSaveReport,
     cmAddNote:cmAddNote, cmEndNight:cmEndNight, cmToggleDraw:cmToggleDraw, cmToggleErase:cmToggleErase, _cmSyncSettingsButton:_cmSyncSettingsButton, _cmSyncCommsButton:_cmSyncCommsButton,
-    cmSetCallFilter:cmSetCallFilter, cmCallSearchInput:cmCallSearchInput, _cmCallPopup:_cmCallPopup, cmCallResp:cmCallResp, cmRemoveResp:cmRemoveResp, cmEscalate:cmEscalate, cmClearCall:cmClearCall, cmGeoHelp:cmGeoHelp, cmCancelCallCmd:cmCancelCallCmd, cmSaveCloseNote:cmSaveCloseNote, cmSkipCloseNote:cmSkipCloseNote,
+    cmSetCallFilter:cmSetCallFilter, cmCallSearchInput:cmCallSearchInput, _cmCallPopup:_cmCallPopup, cmCallResp:cmCallResp, cmRemoveResp:cmRemoveResp, cmEscalate:cmEscalate, cmClearCall:cmClearCall, cmGeoHelp:cmGeoHelp, cmJoinBtnHTML:cmJoinBtnHTML, cmAskJoin:cmAskJoin, cmSendJoin:cmSendJoin, cmCancelCallCmd:cmCancelCallCmd, cmSaveCloseNote:cmSaveCloseNote, cmSkipCloseNote:cmSkipCloseNote,
     cmManageViewers:cmManageViewers, cmFilterViewers:cmFilterViewers, cmConfirmViewers:cmConfirmViewers, cmRemoveViewer:cmRemoveViewer,
     cmNewCall:cmNewCall,
     cmReportWhatsApp:cmReportWhatsApp, cmReportEmail:cmReportEmail, cmReportSave:cmReportSave, cmReportEndConfirm:cmReportEndConfirm,
