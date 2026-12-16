@@ -313,7 +313,7 @@
     if(on){
       var leftBtn='';
       if(cmIsMissing()){
-        leftBtn='<button onclick="cmMissingInfo()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#7f1d1d,#b91c1c);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(185,28,28,.3);font-family:inherit;">🔍 Missing Person Info</button>';
+        leftBtn='<button onclick="cmMissingInfo()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#7f1d1d,#b91c1c);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(185,28,28,.3);font-family:inherit;">🔍 '+(cmCanView()?'Info':'Missing Person Info')+'</button>'+(cmCanView()?'<button onclick="openCommandView()" style="flex:1;background:linear-gradient(135deg,#374151,#1f2937);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;font-family:inherit;">🗺️ Map</button>':'');
       } else if(cmCanView()){
         leftBtn='<button onclick="openCommandView()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#374151,#1f2937);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(31,41,55,.3);font-family:inherit;">🗺️ Open Map</button>';
       }
@@ -362,6 +362,7 @@
     var ms=document.getElementById('mpSettingsStatus'); if(ms) ms.textContent=(active&&t==='missing')?'ACTIVE':'Off';
     var co=document.getElementById('cmOpenBtn'); if(co) co.style.display=(cmCanView()&&t==='command')?'block':'none';
     var mo=document.getElementById('mpOpenBtn'); if(mo) mo.style.display=(cmCanView()&&t==='missing')?'block':'none';
+    var sc=document.getElementById('settingsMpStart'); if(sc) sc.style.display=(!active&&cmAmSearchSup()&&!cmAmAdmin())?'block':'none';
     // Dispatcher (non-admin) watch card: show only when an op is live and they can view it
     var wc=document.getElementById('settingsCmWatch');
     if(wc){
@@ -377,7 +378,7 @@
   function _cmEntry(type){
     if(cmIsActive()){
       if(cmType()===type){ if(cmCanView()) openCommandView(); else showToast('Active — led by BC-'+cmLeadUnit()); }
-      else showToast('A '+(cmIsMissing()?'Missing Person':'Command')+' op is already active — end it first.');
+      else showToast('A '+(cmIsMissing()?'Missing Person search':'Command night')+' is already running. End it first.');
       return;
     }
     // Missing Person searches: admins and Search Supervisors. Command nights: admins only.
@@ -387,7 +388,7 @@
   // Right after a Missing Person call is approved: open the search setup already linked
   // to that call, with the last-seen place and notes filled in from the call.
   function cmStartSearchForCall(callId){
-    if(cmIsActive()){ showToast('A '+(cmIsMissing()?'Missing Person':'Command')+' op is already active — end it first.'); return; }
+    if(cmIsActive()){ showToast('A '+(cmIsMissing()?'Missing Person search':'Command night')+' is already running. End it first.'); return; }
     if(!(cmAmAdmin()||cmAmSearchSup())){ showToast('Admins and Search Supervisors only'); return; }
     var call=(STATE.calls||[]).find(function(c){ return c.id===callId; });
     _cmStartFlow('missing');
@@ -399,10 +400,30 @@
       }
       sel.value=callId;
     }
-    if(call){
-      var a=document.getElementById('mpLastSeenAddr'); if(a&&!a.value){ var ad=call.address||'', tw=call.town||''; a.value=(tw && ad.toLowerCase().indexOf(tw.toLowerCase())<0)?[ad,tw].filter(Boolean).join(', '):(ad||tw); }
-      var d=document.getElementById('mpDesc'); if(d&&!d.value&&call.notes) d.value=call.notes;
-    }
+    cmFillFromCall(callId);
+  }
+  // Copy what the dispatcher already wrote on the call, so nobody types it twice. Never overwrites typed text.
+  function cmFillFromCall(callId){
+    var call=(STATE.calls||[]).find(function(c){ return c.id===callId; });
+    function put(id,v){ var e=document.getElementById(id); if(!e) return; if(!e.value||e.value===e.dataset.auto){ e.value=v||''; e.dataset.auto=e.value; } }
+    var ad=(call&&call.address)||'', tw=(call&&call.town)||'';
+    put('mpLastSeenAddr',(tw && ad.toLowerCase().indexOf(tw.toLowerCase())<0)?[ad,tw].filter(Boolean).join(', '):(ad||tw));
+    put('mpDesc',(call&&call.notes)||'');
+  }
+  function _cmCanStartSearch(){ return cmAmAdmin()||cmAmSearchSup(); }
+  function _cmIsMissingCall(c){ return !!c&&/missing/i.test(c.type||''); }
+  // Button on a Missing Person call for admins and Search Supervisors.
+  function cmSearchBtnHTML(call){
+    if(!_cmIsMissingCall(call)||(call.status!=='open'&&call.status!=='active')) return '';
+    var st='display:block;width:100%;min-height:50px;margin-top:12px;background:#b91c1c;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;';
+    if(cmIsLinkedMissingCall(call.id)) return cmCanView()?'<button style="'+st+'" onclick="hideModal(\'callDetailModal\');openCommandView()">🗺️ Open search map</button>':'';
+    if(cmIsActive()||!_cmCanStartSearch()) return '';
+    return '<button style="'+st+'" onclick="hideModal(\'callDetailModal\');cmStartSearchForCall(\''+call.id+'\')">🔍 Start the search</button>';
+  }
+  // Right after a Missing Person call is approved and sent out.
+  function cmOfferSearch(callId){
+    var c=(STATE.calls||[]).find(function(x){ return x.id===callId; }); if(!c||cmIsActive()||!_cmCanStartSearch()) return;
+    _cmSheet('✅ Call #'+(c.callNum||'')+' was sent out','<div style="font-size:14px;color:#374151;line-height:1.5;margin-bottom:14px;">Start the search now? You will be the lead and see everyone on a map. You can also start it later from the call.</div><button onclick="document.getElementById(\'cmSheet\').remove();cmStartSearchForCall(\''+callId+'\')" style="width:100%;background:#b91c1c;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:800;font-size:15px;cursor:pointer;">🔍 Start the search</button>');
   }
 
   // ── Start flow: choose call linkage, (missing) subject, members ─────────────
@@ -410,7 +431,7 @@
     _cmPick={};
     var old=document.getElementById('cmSetup'); if(old) old.remove();
     var openCalls=(STATE.calls||[]).filter(function(c){ return c.status==='open'||c.status==='active'; })
-      .sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+      .sort(function(a,b){ return (type==='missing'?((_cmIsMissingCall(b)?1:0)-(_cmIsMissingCall(a)?1:0)):0)||(b.createdAt||0)-(a.createdAt||0); });
     var members=(STATE.members||[]).slice().sort(function(a,b){ return (parseInt(U(a.unit||a.id))||0)-(parseInt(U(b.unit||b.id))||0); });
     var missing=type==='missing';
     var ov=document.createElement('div'); ov.id='cmSetup';
@@ -434,18 +455,19 @@
     ov.innerHTML='<div style="background:#fff;border-radius:18px;max-width:460px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;">'
       +'<div style="padding:16px 18px 12px;border-bottom:1px solid #eee;">'
         +'<div style="font-size:18px;font-weight:800;color:#7f1d1d;">'+(missing?'🔍 Start a Missing Person Search':'🎖️ Start a Command Night')+'</div>'
-        +'<div style="font-size:12px;color:#666;margin-top:3px;">Added members share live location. You are the lead.</div>'
+        +'<div style="font-size:12px;color:#666;margin-top:3px;">You will be the lead. Members you add share their location while the app is open.</div>'
       +'</div>'
       +'<div style="padding:12px 18px;overflow-y:auto;flex:1;">'
         // Call linkage — ask up front
-        +'<div style="font-size:12px;font-weight:700;color:#444;margin-bottom:6px;">This operation is for…</div>'
+        +'<div style="font-size:12px;font-weight:700;color:#444;margin-bottom:6px;">'+(missing?'Which call is this?':'Calls')+'</div>'
         +'<div style="display:flex;gap:8px;margin-bottom:8px;">'
-          +'<button id="cmLinkModeExisting" onclick="cmSetLinkMode(\'existing\')" style="flex:1;padding:10px;border:1.5px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">🔗 An existing call</button>'
-          +'<button id="cmLinkModeNew" onclick="cmSetLinkMode(\'new\')" style="flex:1;padding:10px;border:1.5px solid #ccc;background:#fff;color:#333;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">＋ A new call</button>'
+          +'<button id="cmLinkModeExisting" onclick="cmSetLinkMode(\'existing\')" style="flex:1;padding:10px;border:1.5px solid #1e3a5f;background:#1e3a5f;color:#fff;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">'+(missing?'A call we have':'Use the open calls')+'</button>'
+          +'<button id="cmLinkModeNew" onclick="cmSetLinkMode(\'new\')" style="flex:1;padding:10px;border:1.5px solid #ccc;background:#fff;color:#333;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">'+(missing?'＋ Make a new call':'＋ Add an event call')+'</button>'
         +'</div>'
-        +'<select id="cmLinkCall" style="width:100%;padding:9px 11px;border:1.5px solid #ddd;border-radius:9px;font-size:14px;margin-bottom:12px;box-sizing:border-box;">'
-          +'<option value="">Select an open call…</option>'
-          +openCalls.map(function(c){ var tl=cleanLabel?cleanLabel(CALL_TYPE_LABELS[c.type]||c.type||''):(c.type||''); return '<option value="'+c.id+'">'+(c.callNum?('#'+c.callNum+' '):'')+escapeHTML(tl+' · '+(c.town||''))+'</option>'; }).join('')
+        +'<div id="cmLinkHint" style="font-size:12px;color:#64748b;margin-bottom:8px;"></div>'
+        +'<select id="cmLinkCall" onchange="cmFillFromCall(this.value)" style="width:100%;padding:9px 11px;border:1.5px solid #ddd;border-radius:9px;font-size:14px;margin-bottom:12px;box-sizing:border-box;">'
+          +'<option value="">Pick the call…</option>'
+          +openCalls.map(function(c){ var tl=_cmCallTypeLabel(c); return '<option value="'+c.id+'">'+(c.callNum?('#'+c.callNum+' '):'')+escapeHTML(tl+' · '+(c.town||''))+'</option>'; }).join('')
         +'</select>'
         +subjectHtml
         +'<div style="font-size:12px;font-weight:700;color:#444;margin:6px 0 8px;">Add members <span id="cmPickCount" style="color:#888;font-weight:600;"></span></div>'
@@ -463,8 +485,11 @@
         +'<button onclick="cmConfirmStart(\''+type+'\')" style="flex:1.5;padding:13px;background:#b91c1c;color:#fff;border:none;border-radius:11px;font-size:15px;font-weight:800;cursor:pointer;">'+(missing?'Start Search':'Start Command Night')+'</button>'
       +'</div></div>';
     document.body.appendChild(ov);
-    cmSetLinkMode('existing');
+    _cmStartType=type; cmSetLinkMode(missing&&!openCalls.length?'new':'existing');
+    var mc=openCalls.filter(_cmIsMissingCall), sl=document.getElementById('cmLinkCall');
+    if(missing&&mc.length===1&&sl){ sl.value=mc[0].id; cmFillFromCall(mc[0].id); }   // only one: it's that one
   }
+  var _cmStartType='command';
   var _cmLinkMode='existing', _cmPhotoData='';
   function cmSetLinkMode(mode){
     _cmLinkMode=mode;
@@ -474,7 +499,9 @@
       ex.style.border=mode==='existing'?on:off; ex.style.background=mode==='existing'?onbg:offbg; ex.style.color=mode==='existing'?onc:offc;
       nw.style.border=mode==='new'?on:off; nw.style.background=mode==='new'?onbg:offbg; nw.style.color=mode==='new'?onc:offc;
     }
-    if(sel) sel.style.display=mode==='existing'?'block':'none';
+    var missing=_cmStartType==='missing', hint=document.getElementById('cmLinkHint');
+    if(sel) sel.style.display=(mode==='existing'&&missing)?'block':'none';
+    if(hint) hint.textContent=mode==='new'?'Makes a new call and alerts all members.':(missing?'The address and notes fill in from the call.':'Every open call shows up on its own, and so do new ones.');
   }
   function cmPhotoPick(ev){
     var f=ev&&ev.target&&ev.target.files&&ev.target.files[0]; if(!f) return;
@@ -500,6 +527,7 @@
   }  function cmFilterSetup(q){ q=(q||'').toLowerCase().trim(); document.querySelectorAll('#cmMemberPick .cmPick').forEach(function(el){ var hit=!q||el.dataset.u.indexOf(q)>=0||(el.dataset.n||'').indexOf(q)>=0; el.style.display=hit?'flex':'none'; }); }
 
   function cmConfirmStart(type){
+    if(type==='missing'&&_cmLinkMode==='existing'&&!val('cmLinkCall')){ showToast('Pick the call first, or tap Make a new call'); return; }
     var mem=(STATE.members||[]);
     var members=Object.keys(_cmPick).map(function(u){ var m=mem.find(function(x){ return U(x.unit||x.id)===u; }); return { unit:u, name:m?((m.firstName||m.name||'')+' '+(m.lastName||'')).trim():'' }; });
     var me=myUnit();
@@ -530,7 +558,10 @@
     };
     // Call linkage
     if(_cmLinkMode==='existing'){
-      payload.linkedCallId=val('cmLinkCall')||null; finish();
+      payload.linkedCallId=type==='missing'?(val('cmLinkCall')||null):null;
+      // Everyone already approved on the call is on the search too
+      if(type==='missing'){ var lc=(STATE.calls||[]).find(function(c){ return c.id===payload.linkedCallId; }); ((lc&&lc.responders)||[]).forEach(function(r){ if(!r.virtual&&!(typeof _isInterstateUnit==='function'&&_isInterstateUnit(r.unit))) addAuto(r.unit); }); }
+      finish();
     } else {
       _cmCreateNewCall(type,payload.subject).then(function(id){ payload.linkedCallId=id||null; finish(); }).catch(function(){ finish(); });
     }
@@ -1761,7 +1792,7 @@
   Object.assign(window, {
     initCommandMode:initCommandMode, openCommandModeAdmin:openCommandModeAdmin, openMissingPersonAdmin:openMissingPersonAdmin,
     openCommandView:openCommandView, closeCommandView:closeCommandView, cmToggleMapExpand:cmToggleMapExpand, cmMemberSignOut:cmMemberSignOut, cmMemberChat:cmMemberChat, cmMemberChatTab:cmMemberChatTab, cmMissingInfo:cmMissingInfo, cmMemberChatPhoto:cmMemberChatPhoto, cmMemberChatSend:cmMemberChatSend,
-    cmSetLinkMode:cmSetLinkMode, cmStartSearchForCall:cmStartSearchForCall, cmPhotoPick:cmPhotoPick, cmTogglePick:cmTogglePick, cmConfirmStart:cmConfirmStart,
+    cmSetLinkMode:cmSetLinkMode, cmStartSearchForCall:cmStartSearchForCall, cmFillFromCall:cmFillFromCall, cmSearchBtnHTML:cmSearchBtnHTML, cmOfferSearch:cmOfferSearch, cmPhotoPick:cmPhotoPick, cmTogglePick:cmTogglePick, cmConfirmStart:cmConfirmStart,
     cmFilterSetup:cmFilterSetup, cmAddMembers:cmAddMembers, cmFilterAdd:cmFilterAdd, cmConfirmAdd:cmConfirmAdd,
     cmFocusMember:cmFocusMember, cmAssignNearest:cmAssignNearest, cmAssignUnitToCall:cmAssignUnitToCall, cmAssignMember:cmAssignMember, cmApproveResp:cmApproveResp, cmRejectResp:cmRejectResp, cmBroadcast:cmBroadcast, cmSendBroadcast:cmSendBroadcast, cmToggleLog:cmToggleLog,
     cmPromptNote:cmPromptNote, cmChatTab:cmChatTab, cmChatSend:cmChatSend, cmOpenChat:cmOpenChat, cmChatMenu:cmChatMenu, cmEditReport:cmEditReport, cmSaveReport:cmSaveReport,
