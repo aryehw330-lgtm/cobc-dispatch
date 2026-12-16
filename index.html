@@ -3837,8 +3837,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612152152';
-const APP_BUILD = 'Build 2026-12-15 21:52';
+const APP_BUILD_ID = '202612152304';
+const APP_BUILD = 'Build 2026-12-15 23:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
@@ -22012,7 +22012,8 @@ async function _readCloudBackup(docId){
   return d;
 }
 function _todayKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-// Auto: once per day, on an admin/dispatch device, write the daily copy + prune old.
+// Daily check on an admin/dispatch device. Normally the server has already copied the calls at 12:05 AM
+// and this only adds the equipment/member lists; if the server missed a day, it writes the whole copy.
 let _backupBusy=false, _backupRetryAt=0;
 async function _maybeDailyBackup(){
   if(_backupBusy || Date.now()<_backupRetryAt) return;
@@ -22026,9 +22027,15 @@ async function _maybeDailyBackup(){
     const col=firebase.firestore().collection('backups');
     const snap=await col.doc(key).get({source:'server'});
     // (a copy without callParts was written by an older app version and is not complete → redo it)
-    if(!snap.exists || !Array.isArray((snap.data()||{}).callParts)){
+    const have=snap.exists?(snap.data()||{}):{};
+    if(!Array.isArray(have.callParts)){
       const n=await _writeCloudBackup(key);
       console.log('[backup] daily copy written:', key, n+' calls');
+    } else if(have.by==='server' && (have.listsAt||0)<new Date().setHours(0,0,0,0)){
+      // The server (dailyBackup, 12:05 AM) already copied the calls; it can't see the Google Sheet
+      // lists, so add today's from this phone. Small, and no calls are read.
+      await col.doc(key).update({equipment:STATE.equipment||[], numbers:STATE.numbers||[], members:STATE.members||[], locations:STATE.locations||[], listsAt:Date.now()});
+      console.log('[backup] lists added to server copy:', key);
     }
     localStorage.setItem('cobc_backup_day2', key);
     try{

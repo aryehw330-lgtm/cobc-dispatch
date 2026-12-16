@@ -424,6 +424,59 @@ exports.monthlyFullBackup = onSchedule(
   async () => { await runFullBackup(); }
 );
 
+// ── Daily app backup, 12:05 AM (Dec 2026) ───────────────────────────────────────
+// Writes backups/{date} (+ pieces) in the same format as the app's _writeCloudBackup, so the
+// app's Restore list can use it and no phone has to read a year of calls. If this ever fails,
+// the first dispatch/admin phone of the day writes the copy itself.
+// Equipment, members and locations come from the Google Sheet, which only the phones load: they are
+// carried over from the last copy, and the first dispatch/admin phone of the day refreshes them.
+const DAILY_CONFIG_DOCS = ['dispatchSchedule', 'schedOverrides', 'commonCalls', 'customCarData', 'vehicles', 'numbers'];
+const DAILY_PART_BYTES = 600 * 1024;
+const DAILY_KEEP_DAYS = 30;
+async function runDailyBackup() {
+  const db = admin.firestore(), col = db.collection('backups'), now = Date.now();
+  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  const cur = await col.doc(key).get();
+  if (cur.exists && Array.isArray(cur.data().callParts)) { console.log('dailyBackup: ' + key + ' already done'); return; }
+
+  const last = await col.orderBy('at', 'desc').limit(1).get();
+  const prev = last.empty ? {} : last.docs[0].data();
+  const config = {};
+  for (const id of DAILY_CONFIG_DOCS) { const d = await db.collection('config').doc(id).get(); if (d.exists) config[id] = d.data(); }
+  const snap = await db.collection('calls').where('createdAt', '>=', now - 366 * 86400000).get();
+
+  const parts = []; let piece = [], size = 0;
+  for (const d of snap.docs) {
+    const c = { ...d.data(), id: d.id }, n = Buffer.byteLength(JSON.stringify(c)) + 2;
+    if (piece.length && size + n > DAILY_PART_BYTES) { parts.push(piece); piece = []; size = 0; }
+    piece.push(c); size += n;
+  }
+  if (piece.length) parts.push(piece);
+
+  // Pieces first, main record last, so a main record always points at a finished copy.
+  const run = Math.random().toString(36).slice(2, 8), ids = [];
+  for (let i = 0; i < parts.length; i++) {
+    const id = key + '_p' + run + '_' + (i + 1);
+    await col.doc(id).set({ partAt: now, partOf: key, calls: parts[i] });
+    ids.push(id);
+  }
+  await col.doc(key).set({
+    version: 'server', at: now, by: 'server', calls: [], callParts: ids, callTotal: snap.size, config,
+    equipment: prev.equipment || [], numbers: prev.numbers || [], members: prev.members || [], locations: prev.locations || [],
+    listsAt: prev.listsAt || prev.at || 0
+  });
+  console.log('dailyBackup: ' + key + ' written, ' + snap.size + ' calls in ' + parts.length + ' piece(s)');
+
+  for (const f of ['at', 'partAt']) {
+    const old = await col.where(f, '<', now - DAILY_KEEP_DAYS * 86400000).get();
+    for (const d of old.docs) await d.ref.delete();
+  }
+}
+exports.dailyBackup = onSchedule(
+  { schedule: 'every day 00:05', region: 'us-east1', timeZone: 'America/New_York', timeoutSeconds: 300, memory: '512MiB', retryCount: 2 },
+  async () => { await runDailyBackup(); }
+);
+
 // ── Caller waiver (Jotform) → mark the call as signed (Nov 2026) ─────────────────
 // Jotform form → Settings → Integrations → Webhooks → paste this function's URL with ?k=<key>
 // (key = secret WAIVER_HOOK_KEY; the full URL is saved in the private Keys folder).
