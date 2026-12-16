@@ -278,7 +278,7 @@
     if(!defs.some(function(d){ return d.k===_cmMChatTab; })) _cmMChatTab=defs[0].k;
     var tabs=defs.map(function(d){ var on=_cmMChatTab===d.k; return '<button onclick="cmMemberChatTab(\''+d.k+'\')" style="flex:1;padding:9px 6px;border:none;border-radius:9px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;background:'+(on?'#1e3a5f':'#f1f5f9')+';color:'+(on?'#fff':'#64748b')+';">'+d.label+'</button>'; }).join('');
     var msgs=(_cmLog||[]).filter(function(e){ return (e.channel||'note')===_cmMChatTab; }).slice().reverse();
-    var list=msgs.map(function(e){ var t=new Date(e.at||0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); var mine=U(e.by)===myUnit(); var inner=e.photo?('<img src="'+e.photo+'" onclick="window.open(\''+e.photo+'\',\'_blank\')" style="max-width:200px;max-height:240px;border-radius:10px;display:block;cursor:pointer;"/>'):('<div style="max-width:82%;background:'+(mine?'#dbeafe':'#f1f5f9')+';color:#0f172a;border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.4;">'+_cmBoldCalls(escapeHTML(e.text||''))+'</div>'); return '<div style="display:flex;flex-direction:column;align-items:'+(mine?'flex-end':'flex-start')+';margin-bottom:8px;">'+inner+'<div style="font-size:10px;color:#94a3b8;margin-top:2px;">'+(e.by?'BC-'+U(e.by)+' · ':'')+t+'</div></div>'; }).join('')||'<div style="padding:16px;color:#9ca3af;font-size:13px;text-align:center;">No messages yet.</div>';
+    var list=msgs.map(function(e){ var t=new Date(e.at||0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); var mine=U(e.by)===myUnit(); var inner=e.photo?('<img src="'+e.photo+'" onclick="cmPhotoView(this.src)" alt="Photo, tap to enlarge" style="max-width:200px;max-height:240px;border-radius:10px;display:block;cursor:pointer;"/>'):('<div style="max-width:82%;background:'+(mine?'#dbeafe':'#f1f5f9')+';color:#0f172a;border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.4;">'+_cmBoldCalls(escapeHTML(e.text||''))+'</div>'); return '<div style="display:flex;flex-direction:column;align-items:'+(mine?'flex-end':'flex-start')+';margin-bottom:8px;">'+inner+'<div style="font-size:10px;color:#94a3b8;margin-top:2px;">'+(e.by?'BC-'+U(e.by)+' · ':'')+t+'</div></div>'; }).join('')||'<div style="padding:16px;color:#9ca3af;font-size:13px;text-align:center;">No messages yet.</div>';
     p.innerHTML='<div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef2f7;"><div style="font-size:15px;font-weight:800;color:#0f172a;">'+(cmIsMissing()?'🔍 Search Chat':'🎖️ Command Chat')+'</div><button onclick="cmMemberChat()" style="background:#f1f5f9;border:none;border-radius:50%;width:30px;height:30px;font-size:15px;cursor:pointer;color:#64748b;">✕</button></div>'
       +'<div style="flex-shrink:0;display:flex;gap:6px;padding:10px 12px 0;">'+tabs+'</div>'
       +'<div id="cmMChatList" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;">'+list+'</div>'
@@ -286,6 +286,41 @@
     setTimeout(function(){ var l=document.getElementById('cmMChatList'); if(l) l.scrollTop=l.scrollHeight; var i=document.getElementById('cmMChatInput'); if(i) i.focus(); },30);
   }
   function cmMemberChatSend(){ var i=document.getElementById('cmMChatInput'); if(!i) return; var t=(i.value||'').trim(); if(!t) return; var isNote=_cmMChatTab==='note'; var entry={ at:Date.now(), text:t, kind:isNote?'note':'chat', channel:_cmMChatTab, by:myUnit() }; _cmLog=_cmLog||[]; _cmLog.unshift(entry); _cmAddLog(t,isNote?'note':'chat',_cmMChatTab); i.value=''; _cmRenderMemberChat(); }
+  // Full-screen photo: pinch, double-tap, mouse wheel or the + and − buttons to zoom; drag to move around.
+  function cmPhotoView(src){
+    if(!src) return; var old=document.getElementById('cmPhotoView'); if(old) old._close();
+    var ov=document.createElement('div'); ov.id='cmPhotoView'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-label','Photo');
+    ov.style.cssText='position:fixed;inset:0;z-index:100002;background:rgba(0,0,0,.96);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;';
+    var bs='position:absolute;width:52px;height:52px;border-radius:50%;border:1px solid rgba(255,255,255,.35);background:rgba(20,20,20,.8);color:#fff;font-size:26px;font-weight:700;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:inherit;padding:0;';
+    ov.innerHTML='<img alt="Photo" draggable="false" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform-origin:50% 50%;-webkit-touch-callout:none;pointer-events:none;"/>'
+      +'<button data-a="x" aria-label="Close photo" style="'+bs+'top:calc(env(safe-area-inset-top) + 12px);right:14px;">✕</button>'
+      +'<button data-a="-" aria-label="Zoom out" style="'+bs+'bottom:calc(env(safe-area-inset-bottom) + 24px);left:calc(50% - 62px);">−</button>'
+      +'<button data-a="+" aria-label="Zoom in" style="'+bs+'bottom:calc(env(safe-area-inset-bottom) + 24px);left:calc(50% + 10px);">+</button>';
+    var im=ov.querySelector('img'), z=1,x=0,y=0, P={}, last=null, tap=0, moved=false; im.src=src;
+    function draw(){
+      z=Math.max(1,Math.min(6,z)); var W=ov.clientWidth,H=ov.clientHeight,f=Math.min(W/(im.naturalWidth||W),H/(im.naturalHeight||H));
+      var mx=Math.max(0,((im.naturalWidth||W)*f*z-W)/2), my=Math.max(0,((im.naturalHeight||H)*f*z-H)/2);
+      x=Math.max(-mx,Math.min(mx,x)); y=Math.max(-my,Math.min(my,y));
+      im.style.transform='translate('+x+'px,'+y+'px) scale('+z+')'; ov.dataset.zoom=z.toFixed(2);
+    }
+    function zoomTo(nz,cx,cy){ nz=Math.max(1,Math.min(6,nz)); var px=cx-ov.clientWidth/2,py=cy-ov.clientHeight/2,k=nz/z; x=px-(px-x)*k; y=py-(py-y)*k; z=nz; draw(); }
+    function pts(){ return Object.keys(P).map(function(k){ return P[k]; }); }
+    function mark(){ var p=pts(); last=p.length>1?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}:(p[0]?{x:p[0].x,y:p[0].y,d:0}:null); }
+    function key(e){ if(e.key==='Escape'){ e.stopPropagation(); ov._close(); } }
+    ov._close=function(){ document.removeEventListener('keydown',key,true); window.removeEventListener('resize',draw); ov.remove(); };
+    ov.addEventListener('click',function(e){ e.stopPropagation(); var b=e.target.closest('button'); if(!b) return; var a=b.dataset.a; if(a==='x') ov._close(); else zoomTo(a==='+'?z*1.6:z/1.6,ov.clientWidth/2,ov.clientHeight/2); });
+    ov.addEventListener('pointerdown',function(e){ if(e.target.closest('button')) return; P[e.pointerId]={x:e.clientX,y:e.clientY}; if(pts().length===1) moved=false; else moved=true; try{ ov.setPointerCapture(e.pointerId); }catch(_){} mark(); });
+    ov.addEventListener('pointermove',function(e){ if(!P[e.pointerId]||!last) return; P[e.pointerId]={x:e.clientX,y:e.clientY}; var o=last; var p=pts();
+      var n=p.length>1?{x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2,d:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)}:{x:p[0].x,y:p[0].y,d:0};
+      if(p.length===1&&!moved&&Math.hypot(n.x-o.x,n.y-o.y)<6) return; moved=true;
+      x+=n.x-o.x; y+=n.y-o.y; if(n.d&&o.d) zoomTo(z*n.d/o.d,n.x,n.y); else draw(); last=n; });
+    function up(e){ if(!P[e.pointerId]) return; delete P[e.pointerId]; mark(); if(e.type==='pointerup'&&!moved&&!pts().length){ var t=Date.now(); if(t-tap<320){ tap=0; zoomTo(z>1.05?1:2.5,e.clientX,e.clientY); } else tap=t; } }
+    ov.addEventListener('pointerup',up); ov.addEventListener('pointercancel',up);
+    ov.addEventListener('wheel',function(e){ e.preventDefault(); zoomTo(z*Math.exp(-e.deltaY*0.002),e.clientX,e.clientY); },{passive:false});
+    ['touchstart','touchmove','touchend'].forEach(function(t){ ov.addEventListener(t,function(e){ e.stopPropagation(); if(t==='touchmove'&&e.cancelable) e.preventDefault(); },{passive:false}); });
+    document.addEventListener('keydown',key,true); window.addEventListener('resize',draw);
+    document.body.appendChild(ov); im.onload=draw; draw();
+  }
   // Anyone in an active op can attach a photo to the chat (downscaled JPEG stored inline).
   function cmMemberChatPhoto(ev){
     var f=ev&&ev.target&&ev.target.files&&ev.target.files[0]; if(f){ _cmReadChatPhoto(f, _cmMChatTab); } if(ev&&ev.target) ev.target.value='';
@@ -342,8 +377,8 @@
     p.innerHTML='<div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef2f7;"><div style="font-size:15px;font-weight:800;color:#7f1d1d;">🔍 Missing Person '+callNo+'</div><button onclick="cmMissingInfo()" style="background:#f1f5f9;border:none;border-radius:50%;width:30px;height:30px;font-size:15px;cursor:pointer;color:#64748b;">✕</button></div>'
       +'<div style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;">'
         +'<div style="display:flex;gap:14px;align-items:center;margin-bottom:6px;">'
-          +(s.photo?'<img src="'+s.photo+'" style="width:88px;height:88px;border-radius:14px;object-fit:cover;flex-shrink:0;border:2px solid #fecaca;"/>':'<div style="width:88px;height:88px;border-radius:14px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;">👤</div>')
-          +'<div style="min-width:0;"><div style="font-size:20px;font-weight:800;color:#0f172a;">'+escapeHTML(s.name||'Unknown')+'</div>'+(s.age?'<div style="font-size:14px;color:#64748b;margin-top:2px;">Age '+escapeHTML(s.age)+'</div>':'')+'</div>'
+          +(s.photo?'<img src="'+s.photo+'" onclick="event.stopPropagation();cmPhotoView(this.src)" alt="Photo, tap to enlarge" style="cursor:zoom-in;width:88px;height:88px;border-radius:14px;object-fit:cover;flex-shrink:0;border:2px solid #fecaca;"/>':'<div style="width:88px;height:88px;border-radius:14px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;">👤</div>')
+          +'<div style="min-width:0;"><div style="font-size:20px;font-weight:800;color:#0f172a;">'+escapeHTML(s.name||'Unknown')+'</div>'+(s.age?'<div style="font-size:14px;color:#64748b;margin-top:2px;">Age '+escapeHTML(s.age)+'</div>':'')+(s.photo?'<div style="font-size:12px;color:#1d4ed8;font-weight:700;margin-top:4px;">Tap the photo to see it large</div>':'')+'</div>'
         +'</div>'
         +row('📍','Last seen',(s.lastSeenAddr||'')+(s.lastSeenTime?(' · '+s.lastSeenTime):''),'#b91c1c')
         +row('👤','Description',s.desc)
@@ -503,16 +538,18 @@
     if(sel) sel.style.display=(mode==='existing'&&missing)?'block':'none';
     if(hint) hint.textContent=mode==='new'?'Makes a new call and alerts all members.':(missing?'The address and notes fill in from the call.':'Every open call shows up on its own, and so do new ones.');
   }
-  function cmPhotoPick(ev){
+  function cmPhotoPick(ev,boxId){
     var f=ev&&ev.target&&ev.target.files&&ev.target.files[0]; if(!f) return;
     var rd=new FileReader();
     rd.onload=function(){
       var img=new Image();
       img.onload=function(){
-        var mx=600, sc=Math.min(1,mx/Math.max(img.width,img.height));
+        var mx=1000, sc=Math.min(1,mx/Math.max(img.width,img.height));
         var cv=document.createElement('canvas'); cv.width=img.width*sc; cv.height=img.height*sc;
         cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-        _cmPhotoData=cv.toDataURL('image/jpeg',0.7);
+        _cmPhotoData=cv.toDataURL('image/jpeg',0.72);
+        if(_cmPhotoData.length>350000) _cmPhotoData=cv.toDataURL('image/jpeg',0.5);   // keep the shared record light
+        if(boxId){ var eb=document.getElementById(boxId); if(eb){ var im=eb.querySelector('img'); if(!im){ [].slice.call(eb.childNodes).forEach(function(n){ if(n.nodeType===3) n.remove(); }); im=document.createElement('img'); im.style.cssText='width:100%;height:100%;object-fit:cover;'; eb.insertBefore(im,eb.firstChild); } im.src=_cmPhotoData; } return; }
         var box=document.getElementById('mpPhotoBox'); if(box) box.style.backgroundImage='url('+_cmPhotoData+')', box.style.backgroundSize='cover', box.innerHTML='<input id="mpPhoto" type="file" accept="image/*" onchange="cmPhotoPick(event)" style="display:none;"/>';
       };
       img.src=rd.result;
@@ -858,7 +895,7 @@
       +'<div style="background:var(--red,#dc2626);color:#fff;font-size:11px;font-weight:800;padding:5px 13px;letter-spacing:.5px;display:flex;justify-content:space-between;"><span>🔍 MISSING PERSON</span><span>'+(callNo||'')+'</span></div>'
       +'<div style="padding:13px;">'
         +'<div style="display:flex;gap:12px;align-items:flex-start;">'
-          +(s.photo?'<img src="'+s.photo+'" style="width:70px;height:70px;border-radius:11px;object-fit:cover;flex-shrink:0;border:2px solid rgba(255,255,255,.5);"/>':'<div style="width:70px;height:70px;border-radius:11px;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0;">👤</div>')
+          +(s.photo?'<img src="'+s.photo+'" onclick="event.stopPropagation();cmPhotoView(this.src)" alt="Photo, tap to enlarge" style="cursor:zoom-in;width:70px;height:70px;border-radius:11px;object-fit:cover;flex-shrink:0;border:2px solid rgba(255,255,255,.5);"/>':'<div style="width:70px;height:70px;border-radius:11px;background:rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;font-size:30px;flex-shrink:0;">👤</div>')
           +'<div style="min-width:0;flex:1;"><div style="font-size:19px;font-weight:800;color:#fff;line-height:1.1;">'+escapeHTML(s.name||'Unknown')+(s.age?(' <span style=\'font-size:14px;opacity:.85;\'>· '+escapeHTML(s.age)+'</span>'):'')+'</div>'
             +'<div style="font-size:12px;color:#fecaca;margin-top:3px;">Searching '+elapsedStr+'</div></div>'
         +'</div>'
@@ -1034,7 +1071,7 @@
     if(!cmIsMissing()) return; var el=document.getElementById('cmSubjectBar'); if(!el) return;
     var s=(_cmState&&_cmState.subject)||{};
     el.innerHTML='<div style="display:flex;gap:12px;padding:10px 14px;color:#fde68a;align-items:center;">'
-      +(s.photo?'<img src="'+s.photo+'" style="width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;border:2px solid #b45309;"/>':'<div style="width:56px;height:56px;border-radius:10px;background:#3f2d0a;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">👤</div>')
+      +(s.photo?'<img src="'+s.photo+'" onclick="event.stopPropagation();cmPhotoView(this.src)" alt="Photo, tap to enlarge" style="cursor:zoom-in;width:56px;height:56px;border-radius:10px;object-fit:cover;flex-shrink:0;border:2px solid #b45309;"/>':'<div style="width:56px;height:56px;border-radius:10px;background:#3f2d0a;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;">👤</div>')
       +'<div style="min-width:0;font-size:12px;line-height:1.5;">'
         +'<div style="font-size:15px;font-weight:800;color:#fff;">'+escapeHTML(s.name||'Unknown')+(s.age?(' · '+escapeHTML(s.age)):'')+'</div>'
         +(s.desc?'<div>'+escapeHTML(s.desc)+'</div>':'')
@@ -1792,7 +1829,7 @@
   Object.assign(window, {
     initCommandMode:initCommandMode, openCommandModeAdmin:openCommandModeAdmin, openMissingPersonAdmin:openMissingPersonAdmin,
     openCommandView:openCommandView, closeCommandView:closeCommandView, cmToggleMapExpand:cmToggleMapExpand, cmMemberSignOut:cmMemberSignOut, cmMemberChat:cmMemberChat, cmMemberChatTab:cmMemberChatTab, cmMissingInfo:cmMissingInfo, cmMemberChatPhoto:cmMemberChatPhoto, cmMemberChatSend:cmMemberChatSend,
-    cmSetLinkMode:cmSetLinkMode, cmStartSearchForCall:cmStartSearchForCall, cmFillFromCall:cmFillFromCall, cmSearchBtnHTML:cmSearchBtnHTML, cmOfferSearch:cmOfferSearch, cmPhotoPick:cmPhotoPick, cmTogglePick:cmTogglePick, cmConfirmStart:cmConfirmStart,
+    cmPhotoView:cmPhotoView, cmSetLinkMode:cmSetLinkMode, cmStartSearchForCall:cmStartSearchForCall, cmFillFromCall:cmFillFromCall, cmSearchBtnHTML:cmSearchBtnHTML, cmOfferSearch:cmOfferSearch, cmPhotoPick:cmPhotoPick, cmTogglePick:cmTogglePick, cmConfirmStart:cmConfirmStart,
     cmFilterSetup:cmFilterSetup, cmAddMembers:cmAddMembers, cmFilterAdd:cmFilterAdd, cmConfirmAdd:cmConfirmAdd,
     cmFocusMember:cmFocusMember, cmAssignNearest:cmAssignNearest, cmAssignUnitToCall:cmAssignUnitToCall, cmAssignMember:cmAssignMember, cmApproveResp:cmApproveResp, cmRejectResp:cmRejectResp, cmBroadcast:cmBroadcast, cmSendBroadcast:cmSendBroadcast, cmToggleLog:cmToggleLog,
     cmPromptNote:cmPromptNote, cmChatTab:cmChatTab, cmChatSend:cmChatSend, cmOpenChat:cmOpenChat, cmChatMenu:cmChatMenu, cmEditReport:cmEditReport, cmSaveReport:cmSaveReport,
