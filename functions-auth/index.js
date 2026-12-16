@@ -632,6 +632,34 @@ exports.jotformWaiver = onRequest({ region: 'us-east1', secrets: [WAIVER_HOOK_KE
 //   POST { k: <PUSH_FANOUT_KEY>, messages: [ { token, data, android, webpush }, … ] }
 //   →    { ok: true, results: [ { ok: true } | { ok: false, code, error } ] }  (same order)
 const PUSH_FANOUT_KEY = defineSecret('PUSH_FANOUT_KEY');
+// ── Short waiver link (Dec 2026): cobc-dispatch.web.app/w/<code> → the pre-filled WebWaiver form.
+// <code> = call.waiverCode, 7 random characters made by the app. Only works for calls from the last
+// 7 days; anything else opens the plain form. One database read per tap; nothing is stored.
+const WEBWAIVER_URL = 'https://www.webwaiver.com/sign/chaverim-of-bergen-county/liability-release-and-waiver';
+function waiverLinkFor(c, now) {
+  const q = ['date=' + new Date(now).toLocaleDateString('en-CA', { timeZone: 'America/New_York' })];
+  const nm = String(c.caller || '').trim(); if (nm && !/^\d/.test(nm)) q.push('name=' + encodeURIComponent(nm));
+  const ph = String(c.phone || '').replace(/\D+/g, '').replace(/^1(?=\d{10}$)/, '');
+  if (ph.length >= 10) q.push('phone=' + encodeURIComponent(ph.replace(/^(\d{3})(\d{3})(\d{4})$/, '($1) $2-$3')));
+  if (c.callNum) q.push('call=' + encodeURIComponent(c.callNum));
+  return WEBWAIVER_URL + '?' + q.join('&');
+}
+exports.waiverLink = onRequest({ region: 'us-east1', maxInstances: 3, memory: '256MiB' }, async (req, res) => {
+  res.set('Cache-Control', 'private, no-store'); res.set('X-Robots-Tag', 'noindex'); res.set('Referrer-Policy', 'no-referrer');
+  let to = WEBWAIVER_URL;
+  try {
+    const code = (/\/([a-z0-9]{7})\/?$/.exec(String(req.path || '')) || [])[1];
+    if (code) {
+      const s = await admin.firestore().collection('calls').where('waiverCode', '==', code).limit(1).get();
+      if (!s.empty) {
+        const c = s.docs[0].data(); const at = Number(String(s.docs[0].id).replace(/\D+/g, '')) || 0;
+        if (Date.now() - at < 7 * 86400000) to = waiverLinkFor(c, Date.now());
+      }
+    }
+  } catch (e) { console.error('waiverLink', e && e.message); }
+  res.redirect(302, to);
+});
+
 exports.fanoutPush = onRequest({ region: 'us-east1', secrets: [PUSH_FANOUT_KEY], maxInstances: 10, timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
   try {
     if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'POST only' }); return; }
