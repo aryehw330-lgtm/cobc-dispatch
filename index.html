@@ -3837,11 +3837,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612161102';
-const APP_BUILD = 'Build 2026-12-16 11:02';
+const APP_BUILD_ID = '202612161132';
+const APP_BUILD = 'Build 2026-12-16 11:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-16', notes:['Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
+  { date:'2026-12-16', notes:['Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.','Bottom tabs are a little bigger.','Call cards: a little more room between sections; call number and time quieter.'] },
@@ -4939,6 +4939,11 @@ function _sendGroupWA(){
 // Alert wording (owner, Dec 16 2026): title = what happened + Call #, message = type · place. Keep them short.
 function _nType(call){ const t=String((call&&call.type)||''); return cleanLabel(t.startsWith('other:')?t.replace('other:',''):(CALL_TYPE_LABELS[t]||t)).replace(/\s*Quantity:\s*/,' x'); }
 function _nWhat(call){ return [_nType(call), fmtLoc(call)].filter(Boolean).join(' · '); }
+// The approved/assigned member's own copy, written by the sender so it's right on every phone (also an Android app that's closed).
+function _nApproved(call, units, others){ const n=u=>String(u||'').replace(/^BC-?/i,'').trim(); const me=units.map(n).filter(u=>u && !_isInterstateUnit(u)); if(!me.length) return null;
+  const o=[...new Set(others.map(n))].filter(u=>u && !_isInterstateUnit(u));
+  const tail=me.length>1 ? ' · On call: '+[...new Set(me.concat(o))].map(u=>'BC-'+u).join(', ') : (o.length?' · With '+o.map(u=>'BC-'+u).join(', '):'');
+  return { units:me.map(u=>u.replace(/^0+(?=\d)/,'')), title:'✅ Approved to respond · Call #'+(call.callNum||''), body:[_nType(call), call.town].filter(Boolean).join(', ')+tail }; }
 function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
 function _nNewTitle(call){ const urg=_nUrgent(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT #':'New Call #')+(call.callNum||'')+' · '+_nType(call); }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
@@ -12106,6 +12111,7 @@ function _doApproveResponderApply(callId, unit, call, req, savedOnServer) {
     title:`BC-${String(unit||'').replace(/^BC-?/i,'')} on Call #${call.callNum||''}`,
     body:[typeLabel, call.town].filter(Boolean).join(', ')
       + (()=>{ const _o=(call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && _normU(u)!==_normU(unit) && !_isInterstateUnit(u)); return _o.length?` · With ${[...new Set(_o)].map(u=>'BC-'+u).join(', ')}`:''; })(),
+    personal:_nApproved(call, [unit], (call.responders||[]).map(r=>r.unit).filter(u=>_normU(u)!==_normU(unit))),
     url:'/cobc-dispatch/', callId:call.id
   }),0);
   window._approveOverrode=null;
@@ -12458,7 +12464,7 @@ async function submitRadioResponders() {
   const _rNames=_newMembers.map(m=>_bcName(m.unit)).join(', ');
   const _newSet=new Set(_newMembers.map(m=>_normU(m.unit)));
   const _alsoOn=[...new Set((call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && !_newSet.has(_normU(u)) && !_isInterstateUnit(u)))];
-  setTimeout(()=>sendPush({target:'all',category:'covered',always:_callUnits(call),callId:call.id,title:`${_rNames} on Call #${call.callNum||''}`,body:[_rLabel, call.town].filter(Boolean).join(', ')+(_alsoOn.length?` · With ${_alsoOn.map(u=>'BC-'+u).join(', ')}`:''),url:'/cobc-dispatch/',callId:id}),0);
+  setTimeout(()=>sendPush({target:'all',category:'covered',always:_callUnits(call),callId:call.id,title:`${_rNames} on Call #${call.callNum||''}`,body:[_rLabel, call.town].filter(Boolean).join(', ')+(_alsoOn.length?` · With ${_alsoOn.map(u=>'BC-'+u).join(', ')}`:''),personal:_nApproved(call,_newMembers.map(m=>m.unit),_alsoOn),url:'/cobc-dispatch/',callId:id}),0);
   // WA: one consolidated message for the newly-added responders (not one per member)
   setTimeout(() => {
     let waMsg;
