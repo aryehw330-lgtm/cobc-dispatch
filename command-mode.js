@@ -158,6 +158,9 @@
   function _cmDetachLive(){ ['locs','log'].forEach(function(k){ if(_cmUnsub[k]){ try{_cmUnsub[k]();}catch(e){} _cmUnsub[k]=null; } }); _cmLocs={}; _cmLog=[]; }
 
   // ── Location sharing + breadcrumb trail ────────────────────────────────────
+  var _cmGeoOff=false;   // this phone is blocking location
+  function _cmSetGeoOff(v){ if(_cmGeoOff!==v){ _cmGeoOff=v; _cmRenderBanner(); } }
+  function cmGeoHelp(){ _cmSheet('📍 Location is off','<div style="font-size:14px;color:#374151;line-height:1.55;">Command can\'t see you on the map until you allow location.<br><br><b>iPhone:</b> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.<br><br><b>Android:</b> Settings → Apps → Chrome (or COBC) → Permissions → Location → Allow.<br><br>Then close this app and open it again.</div>'); }
   function _cmStartShare(){
     if(_cmShareTimer||_cmWatchId!=null||!navigator.geolocation) return;
     var MOVE_M=25; // meters of movement (e.g. a turn) that trigger an early write, ahead of the 30s heartbeat
@@ -176,11 +179,11 @@
       lastWrite=pt;
     }
     _cmWatchId=navigator.geolocation.watchPosition(function(pos){
-      pendingPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
+      _cmSetGeoOff(false); pendingPos={lat:pos.coords.latitude,lng:pos.coords.longitude};
       // No point on file yet, or moved far enough to matter (e.g. turned a corner) — write now
       // instead of waiting for the 30s heartbeat, so the breadcrumb trail catches the turn.
       if(!lastWrite||dist(lastWrite,pendingPos)>=MOVE_M) doWrite(pendingPos,true);
-    }, function(){}, {enableHighAccuracy:true,maximumAge:10000,timeout:30000});
+    }, function(err){ if(err&&err.code===1) _cmSetGeoOff(true); }, {enableHighAccuracy:true,maximumAge:10000,timeout:30000});
     // 30s heartbeat: keeps "last update" fresh (for staleness/no-signal) even while
     // stationary or moving less than MOVE_M — skips if a movement-triggered write already
     // covered this window, so it never doubles up the write cost.
@@ -235,10 +238,10 @@
       return;
     }
     el.style.background='linear-gradient(90deg,#7f1d1d,#b91c1c)';
-    var label=cmIsMissing()?'Missing Person search active':'Command Mode active';
+    var label=_cmGeoOff?'<u onclick="cmGeoHelp()" style="cursor:pointer;">⚠️ Location is off. Tap to fix</u>':(cmIsMember()||myUnit()===cmLeadUnit())?(cmIsMissing()?'Search on · sharing location':'Command on · sharing location'):(cmIsMissing()?'Missing Person search on':'Command on');
     var wlOn=_cmWakeLockPref();
     el.innerHTML='<span style="display:flex;align-items:center;gap:6px;min-width:0;"><span style="width:7px;height:7px;border-radius:50%;background:#fca5a5;box-shadow:0 0 0 3px rgba(252,165,165,.35);flex-shrink:0;animation:cmPulse 1.6s infinite;"></span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+label+'</span></span>'
-      +'<span style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap;"><span style="position:relative;width:28px;height:16px;flex-shrink:0;"><input type="checkbox" onchange="cmToggleWakeLock(this.checked)" '+(wlOn?'checked':'')+' style="opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1;"><span style="position:absolute;inset:0;background:'+(wlOn?'#22c55e':'rgba(255,255,255,.25)')+';border-radius:9px;transition:background .15s;"></span><span style="position:absolute;top:2px;left:'+(wlOn?'14px':'2px')+';width:12px;height:12px;background:#fff;border-radius:50%;transition:left .15s;"></span></span>Awake</label><button onclick="cmMemberSignOut()" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;">Sign out</button></span>';
+      +'<span style="display:flex;gap:6px;align-items:center;flex-shrink:0;"><label style="display:flex;align-items:center;gap:4px;cursor:pointer;font-size:10px;font-weight:700;white-space:nowrap;"><span style="position:relative;width:28px;height:16px;flex-shrink:0;"><input type="checkbox" onchange="cmToggleWakeLock(this.checked)" '+(wlOn?'checked':'')+' style="opacity:0;position:absolute;inset:0;margin:0;cursor:pointer;z-index:1;"><span style="position:absolute;inset:0;background:'+(wlOn?'#22c55e':'rgba(255,255,255,.25)')+';border-radius:9px;transition:background .15s;"></span><span style="position:absolute;top:2px;left:'+(wlOn?'14px':'2px')+';width:12px;height:12px;background:#fff;border-radius:50%;transition:left .15s;"></span></span>Screen on</label><button onclick="cmMemberSignOut()" style="background:rgba(255,255,255,.18);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;'+((cmIsMember()&&myUnit()!==cmLeadUnit())?'':'display:none;')+'">Leave</button></span>';
     if(!document.getElementById('cmPulseStyle')){ var s=document.createElement('style'); s.id='cmPulseStyle'; s.textContent='@keyframes cmPulse{0%,100%{opacity:1}50%{opacity:.35}}'
       +'@keyframes cmSlideDown{from{transform:translateY(-16px);opacity:0}to{transform:translateY(0);opacity:1}}'
       +'@keyframes cmGrad{0%{background-position:0% 50%}100%{background-position:200% 50%}}'
@@ -246,7 +249,7 @@
       document.head.appendChild(s); }
   }
   function cmMemberSignOut(){
-    if(!confirm('Sign out? You will stop sharing your location and be taken off the roster and any calls.')) return;
+    if(!confirm('Leave? You will stop sharing your location and be taken off the roster and any calls.')) return;
     var u=myUnit(); _cmStopShare();
     try{ db().collection('commandLocations').doc(u).delete().catch(function(){}); }catch(e){}
     try{ _cmRosterChange([], [u]).catch(function(){}); }catch(e){}
@@ -260,7 +263,7 @@
            else db().collection('calls').doc(String(c.id)).update({ responders:c.responders }); }catch(e){}
     });
     try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){}
-    showToast('Signed out');
+    showToast('You left. Location sharing is off');
   }
 
   // ── Member/dispatcher chat panel (bottom-half popup from the banner) ─────────
@@ -276,7 +279,7 @@
     var tabs=defs.map(function(d){ var on=_cmMChatTab===d.k; return '<button onclick="cmMemberChatTab(\''+d.k+'\')" style="flex:1;padding:9px 6px;border:none;border-radius:9px;font-family:inherit;font-size:12px;font-weight:800;cursor:pointer;background:'+(on?'#1e3a5f':'#f1f5f9')+';color:'+(on?'#fff':'#64748b')+';">'+d.label+'</button>'; }).join('');
     var msgs=(_cmLog||[]).filter(function(e){ return (e.channel||'note')===_cmMChatTab; }).slice().reverse();
     var list=msgs.map(function(e){ var t=new Date(e.at||0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); var mine=U(e.by)===myUnit(); var inner=e.photo?('<img src="'+e.photo+'" onclick="window.open(\''+e.photo+'\',\'_blank\')" style="max-width:200px;max-height:240px;border-radius:10px;display:block;cursor:pointer;"/>'):('<div style="max-width:82%;background:'+(mine?'#dbeafe':'#f1f5f9')+';color:#0f172a;border-radius:12px;padding:8px 11px;font-size:13px;line-height:1.4;">'+_cmBoldCalls(escapeHTML(e.text||''))+'</div>'); return '<div style="display:flex;flex-direction:column;align-items:'+(mine?'flex-end':'flex-start')+';margin-bottom:8px;">'+inner+'<div style="font-size:10px;color:#94a3b8;margin-top:2px;">'+(e.by?'BC-'+U(e.by)+' · ':'')+t+'</div></div>'; }).join('')||'<div style="padding:16px;color:#9ca3af;font-size:13px;text-align:center;">No messages yet.</div>';
-    p.innerHTML='<div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef2f7;"><div style="font-size:15px;font-weight:800;color:#0f172a;">🎖️ Command Chat</div><button onclick="cmMemberChat()" style="background:#f1f5f9;border:none;border-radius:50%;width:30px;height:30px;font-size:15px;cursor:pointer;color:#64748b;">✕</button></div>'
+    p.innerHTML='<div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid #eef2f7;"><div style="font-size:15px;font-weight:800;color:#0f172a;">'+(cmIsMissing()?'🔍 Search Chat':'🎖️ Command Chat')+'</div><button onclick="cmMemberChat()" style="background:#f1f5f9;border:none;border-radius:50%;width:30px;height:30px;font-size:15px;cursor:pointer;color:#64748b;">✕</button></div>'
       +'<div style="flex-shrink:0;display:flex;gap:6px;padding:10px 12px 0;">'+tabs+'</div>'
       +'<div id="cmMChatList" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px;">'+list+'</div>'
       +'<div style="flex-shrink:0;display:flex;gap:8px;align-items:center;padding:10px 12px calc(env(safe-area-inset-bottom) + 12px);border-top:1px solid #eef2f7;"><label style="flex-shrink:0;width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:#f1f5f9;border-radius:10px;font-size:19px;cursor:pointer;">📷<input type="file" accept="image/*" onchange="cmMemberChatPhoto(event)" style="display:none;"/></label><input id="cmMChatInput" placeholder="Message '+(_cmMChatTab==='dispatch'?'dispatch':'members')+'…" onkeydown="if(event.key===\'Enter\')cmMemberChatSend()" style="flex:1;padding:12px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;box-sizing:border-box;"/><button onclick="cmMemberChatSend()" style="background:#1e3a5f;color:#fff;border:none;border-radius:10px;padding:0 18px;font-weight:800;font-size:14px;cursor:pointer;">Send</button></div>';
@@ -314,7 +317,7 @@
       } else if(cmCanView()){
         leftBtn='<button onclick="openCommandView()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#374151,#1f2937);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(31,41,55,.3);font-family:inherit;">🗺️ Open Map</button>';
       }
-      var joinBtn='<button class="cmChatTopBtn" onclick="cmMemberChat()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(37,99,235,.3);font-family:inherit;">💬 Join Chat'+(all?' · D·M·N':'')+'</button>';
+      var joinBtn='<button class="cmChatTopBtn" onclick="cmMemberChat()" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;background:linear-gradient(135deg,#1e3a5f,#2563eb);color:#fff;border:none;border-radius:12px;padding:12px 8px;font-size:13px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(37,99,235,.3);font-family:inherit;">💬 Chat</button>';
       html='<div style="display:flex;gap:8px;margin-bottom:12px;">'+leftBtn+joinBtn+'</div>';
       // Command Mode: cards stay normal (no roster strip) — just surface who's in
       // command and who's dispatching, so members know who to contact.
@@ -608,7 +611,7 @@
     var body='<div style="display:flex;gap:6px;margin-bottom:12px;">'+tabs+'</div>'
       +'<div id="cmChatList" style="height:44vh;overflow-y:auto;-webkit-overflow-scrolling:touch;background:#fff;border:1px solid #eef2f7;border-radius:12px;padding:10px;margin-bottom:10px;">'+list+'</div>'
       +'<div style="display:flex;gap:8px;"><input id="cmChatInput" placeholder="'+(isNote?'Add a note…':'Message '+(_cmChatTab==='dispatch'?'dispatch':'members')+'…')+'" onkeydown="if(event.key===\'Enter\')cmChatSend()" style="flex:1;padding:12px;border:1.5px solid #ddd;border-radius:10px;font-size:14px;box-sizing:border-box;"/><button onclick="cmChatSend()" style="background:#1e3a5f;color:#fff;border:none;border-radius:10px;padding:0 18px;font-weight:800;font-size:14px;cursor:pointer;">'+(isNote?'Add':'Send')+'</button></div>';
-    _cmSheet('📋 Command Comms', body);
+    _cmSheet(cmIsMissing()?'💬 Search chat':'💬 Command chat', body); _cmClearPulse('cmChatBtn');
     setTimeout(function(){ var l=document.getElementById('cmChatList'); if(l) l.scrollTop=l.scrollHeight; var i=document.getElementById('cmChatInput'); if(i) i.focus(); },30);
   }
   function cmChatSend(){ var i=document.getElementById('cmChatInput'); if(!i) return; var t=(i.value||'').trim(); if(!t) return; var entry={ at:Date.now(), text:t, kind:_cmChatTab==='note'?'note':'chat', channel:_cmChatTab, by:myUnit() }; _cmLog=_cmLog||[]; _cmLog.unshift(entry); _cmAddLog(t,entry.kind,_cmChatTab); i.value=''; cmAddNote(); }
@@ -630,8 +633,7 @@
     var hasMembers=fresh.some(function(e){ return e.channel==='members'; });
     var hasNote=fresh.some(function(e){ return e.kind==='note'||e.channel==='note'; });
     // Animate command-view buttons
-    if(hasDispatch||hasMembers) _cmPulse('cmChatBtn');
-    if(hasNote) _cmPulse('cmNoteBtn');
+    if(hasDispatch||hasMembers||hasNote) _cmPulse('cmChatBtn');
     if(hasDispatch||hasMembers||hasNote){ document.querySelectorAll('.cmChatTopBtn').forEach(function(b){ b.classList.add('cmCommsPulse'); }); }
     // Animate the member banner's Join Chat button + drop a banner alert
     var last=fresh[fresh.length-1];
@@ -665,30 +667,33 @@
     ov.innerHTML=''
       +'<div style="flex-shrink:0;background:#0b1220;color:#fff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.1);">'
         +'<div style="display:flex;align-items:center;gap:9px;min-width:0;flex-shrink:0;"><span style="font-size:18px;">'+(missing?'🔍':'🎖️')+'</span><div style="min-width:0;"><div style="font-size:15px;font-weight:800;white-space:nowrap;">'+(missing?'Missing Person Search':'Command Center')+'</div><div style="font-size:11px;color:#94a3b8;white-space:nowrap;">Lead: BC-'+cmLeadUnit()+'</div></div></div>'
-        +(missing?'':'<div id="cmStats" style="flex:1;min-width:0;display:flex;gap:7px;overflow-x:auto;align-items:center;"></div>')
-        +'<div style="display:flex;gap:8px;flex-shrink:0;margin-left:auto;">'
+                +'<div style="display:flex;gap:8px;flex-shrink:0;margin-left:auto;">'
           +(((cmAmAdmin()||myUnit()===cmLeadUnit()))?'<button onclick="cmEndNight()" style="background:#7f1d1d;color:#fff;border:none;border-radius:10px;padding:8px 16px;min-height:38px;font-size:13px;font-weight:800;cursor:pointer;">End</button>':'')
           +'<button onclick="closeCommandView()" style="background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:10px;padding:8px 14px;min-height:38px;font-size:16px;font-weight:800;cursor:pointer;">✕</button>'
         +'</div>'
       +'</div>'
+      +'<div id="cmStats"></div>'
       +'<div id="cmBody" style="flex:1;display:flex;min-height:0;">'
-        +'<div id="cmLeftCol" style="width:44%;max-width:360px;min-width:150px;flex-shrink:0;display:flex;flex-direction:column;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;border-right:1px solid rgba(255,255,255,.08);">'
+        +'<div id="cmLeftCol" style="width:44%;max-width:360px;min-width:150px;flex-shrink:0;display:flex;flex-direction:column;min-height:0;overflow:hidden;-webkit-overflow-scrolling:touch;border-right:1px solid rgba(255,255,255,.08);">'
+          +'<div id="cmPend" style="flex-shrink:0;max-height:40%;overflow-y:auto;background:#0e1424;"></div>'
           +'<div id="cmCallsPanel" style="flex:1 1 58%;min-height:160px;background:#0e1424;color:#e5e7eb;display:flex;flex-direction:column;overflow:hidden;"></div>'
           +'<div id="cmSidebar" style="flex:1 1 42%;min-height:120px;background:#111827;color:#e5e7eb;display:flex;flex-direction:column;overflow:hidden;border-top:2px solid rgba(255,255,255,.1);"></div>'
+          +'<div id="cmActions"></div>'
         +'</div>'
         +'<div id="cmMapWrap" style="flex:1;position:relative;min-width:0;"><div id="cmMap" style="position:absolute;inset:0;"></div>'
           +'<button onclick="cmToggleMapExpand()" id="cmMapExpandBtn" title="Expand map" style="position:absolute;top:10px;right:10px;z-index:6;background:rgba(11,18,32,.9);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;width:40px;height:40px;font-size:17px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);">⤢</button>'
-          +'<div style="position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(11,18,32,.85);color:#fff;border-radius:10px;padding:8px 11px;font-size:11px;line-height:1.7;">'
-            +'<div><b style="color:#22c55e;">BC-##</b> responding &nbsp; <b style="color:#9ca3af;">BC-##</b> no signal</div>'
-            +'<div><b style="color:#3b82f6;">BC-##</b> lead &nbsp; <b style="color:#ef4444;">▮</b> call</div>'
+          +(missing&&!(cmIsViewer()&&!canEnd)?'<div style="position:absolute;top:10px;left:10px;z-index:6;display:flex;gap:6px;"><button onclick="cmToggleDraw()" id="cmDrawBtn" class="cmMapBtn">✏️ Draw</button><button onclick="cmToggleErase()" id="cmEraseBtn" class="cmMapBtn">🧹 Erase</button></div>':'')
+          +'<div class="cmLegend">'
+            +(missing?'<span><i style="background:#22c55e;"></i>Searching</span>':'<span><i style="background:#22c55e;"></i>On a call</span><span><i style="background:#22d3ee;"></i>Free</span>')
+            +'<span><i style="background:#3b82f6;"></i>Lead</span><span><i style="background:#9ca3af;"></i>No signal</span>'+(missing?'':'<span><i style="background:#ef4444;"></i>Call</span>')
           +'</div>'
         +'</div>'
       +'</div>';
     document.body.appendChild(ov);
-    _cmInjectStyle(); _cmBuildCallsPanel(); _cmBuildSidebar(); if(!missing) _cmBuildStats();
+    _cmInjectStyle(); _cmBuildCallsPanel(); _cmBuildActions(); _cmBuildSidebar(); _cmBuildStats();
     _cmSeenStatus={}; _cmClosedHandled={}; (STATE.calls||[]).forEach(function(c){ _cmSeenStatus[c.id]=c.status; });
     if(_cmTick) clearInterval(_cmTick);
-    _cmTick=setInterval(function(){ if(document.getElementById('cmOverlay')){ _cmDetectCompletions(); if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } else { _cmRenderMissingCard(); } } else { clearInterval(_cmTick); _cmTick=null; } }, 4000);
+    _cmTick=setInterval(function(){ if(document.getElementById('cmOverlay')){ _cmDetectCompletions(); if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } else { _cmBuildStats(); _cmRenderMissingCard(); } } else { clearInterval(_cmTick); _cmTick=null; } }, 4000);
     loadGoogleMapsAPI().then(_cmInitMap).catch(function(){ _cmMapFallback(); });
   }
   function cmToggleMapExpand(){
@@ -714,7 +719,7 @@
     for(var k in (_cmGridShapes||{})){ var g=_cmGridShapes[k]; off(g&&g.rect); off(g&&g.lbl); }
     off(_cmLastSeenMk); if(_cmCurDraw) off(_cmCurDraw.poly);
   }
-  function closeCommandView(){ if(_cmTick){ clearInterval(_cmTick); _cmTick=null; }
+  function closeCommandView(){ if(_cmDrawMode!=='off'){ _cmDrawMode='off'; try{ if(_cmMap&&_cmMap._isGoogle) _cmMap.setOptions({draggable:true,gestureHandling:'auto'}); }catch(e){} } if(_cmTick){ clearInterval(_cmTick); _cmTick=null; }
     if(_cmMap&&_cmMap._isGoogle){ _cmClearOverlays(); _cmMapKeep=_cmMap; _cmMapKeepDiv=_cmMap.getDiv(); try{ if(_cmMapKeepDiv.parentNode) _cmMapKeepDiv.parentNode.removeChild(_cmMapKeepDiv); }catch(e){} }
     var o=document.getElementById('cmOverlay'); if(o) o.remove(); _cmMap=null; _cmMarkers={}; _cmCallMarkers={}; _cmSectorMarkers={}; _cmDrawObjs={}; _cmCurDraw=null; _cmRenderBanner(); _cmGridShapes={}; _cmTrails={}; _cmLastSeenMk=null; _cmSelCall=null; }
 
@@ -722,7 +727,15 @@
   function _cmInjectStyle(){
     if(document.getElementById('cmRespStyle')) return;
     var s=document.createElement('style'); s.id='cmRespStyle';
-    s.textContent='#cmOverlay .cmStat{flex-shrink:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:4px 9px;text-align:center;}'
+    s.textContent='#cmOverlay #cmStats{flex-shrink:0;display:flex;gap:6px;padding:7px 10px;background:#0b1220;border-bottom:1px solid rgba(255,255,255,.1);}'
+      +'#cmOverlay .cmStat{flex:1 1 0;min-width:0;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);border-radius:9px;padding:5px 4px;text-align:center;}'
+      +'#cmOverlay .cmMapBtn{background:rgba(11,18,32,.9);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;height:40px;padding:0 12px;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4);}'
+      +'#cmOverlay .cmLegend{position:absolute;left:10px;bottom:10px;z-index:5;background:rgba(11,18,32,.85);color:#e5e7eb;border-radius:9px;padding:5px 9px;font-size:10.5px;font-weight:700;display:flex;gap:9px;pointer-events:none;}'
+      +'#cmOverlay .cmLegend span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;}#cmOverlay .cmLegend i{width:8px;height:8px;border-radius:50%;display:inline-block;}'
+      +'#cmOverlay #cmActions{flex-shrink:0;display:flex;gap:6px;padding:8px 10px;background:#0b1220;border-top:1px solid rgba(255,255,255,.14);}#cmOverlay #cmActions:empty{display:none;}'
+      +'#cmOverlay #cmActions button{flex:1 1 0;min-width:0;border:none;border-radius:10px;color:#fff;padding:7px 2px 6px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;}#cmOverlay #cmActions button span{display:block;font-size:16px;line-height:20px;}'
+      +'#cmOverlay .cmSec{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px 4px;font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;}'
+      +'#cmOverlay .cmLink{background:none;border:none;color:#7dd3fc;font-size:12px;font-weight:800;padding:4px 0;cursor:pointer;text-transform:none;letter-spacing:0;}'
       +'#cmOverlay .cmStat .n{font-size:15px;font-weight:800;line-height:1;font-family:"DM Mono",monospace;}'
       +'#cmOverlay .cmStat .l{font-size:9.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.04em;margin-top:3px;white-space:nowrap;}'
       +'#cmOverlay .cmCallRow{cursor:pointer;padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06);}'
@@ -735,16 +748,17 @@
       +'#cmCallRows .call-card.active{background:linear-gradient(135deg,rgba(34,197,94,.5),rgba(8,30,16,.66));border-color:rgba(74,222,128,.5);}'
       +'#cmCallRows .call-card.urgent{background:linear-gradient(135deg,rgba(220,38,38,.72),rgba(120,10,10,.6) 55%,rgba(8,4,4,.78));border:2px solid rgba(248,113,113,.7);}'
       +'#cmCallRows .call-card.sel{outline:2px solid #3b82f6;outline-offset:-2px;}'
-      +'#cmCallRows .call-card-addr{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.5);font-size:15px;}'
+      +'#cmCallRows .call-card-addr{color:#fff!important;text-shadow:0 1px 3px rgba(0,0,0,.5);font-size:15px!important;}'
       +'#cmCallRows .call-card-corner{color:rgba(255,255,255,.85)!important;padding:0 13px 8px;}'
       +'#cmCallRows .call-card.active .call-card-type,#cmCallRows .call-card.urgent .call-card-type{color:#fff!important;}'
       +'@media (max-width:600px){'
-        +'#cmOverlay #cmBody{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;}'
+        +'#cmOverlay #cmBody{flex-direction:column;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:calc(66px + env(safe-area-inset-bottom));}'
+        +'#cmOverlay #cmActions{position:fixed;left:0;right:0;bottom:0;z-index:7;padding-bottom:calc(8px + env(safe-area-inset-bottom));}'
         +'#cmOverlay #cmMapWrap{order:1;flex:none;height:38vh;min-height:220px;}'
-        +'#cmOverlay #cmLeftCol{order:2;width:100%!important;max-width:none!important;min-width:0!important;flex:none!important;overflow:visible!important;border-right:none;background:linear-gradient(180deg,#0e1424,#0a1a2b);}'
+        +'#cmOverlay #cmLeftCol{order:2;width:100%!important;max-width:none!important;min-width:0!important;flex:none!important;overflow:visible!important;border-right:none;background:#0e1424;}'
         +'#cmOverlay #cmCallsFilterRow{flex-direction:row!important;justify-content:center;align-items:center;gap:10px;}'
         +'#cmOverlay #cmCallsPanel{flex:none!important;min-height:0;}'
-        +'#cmOverlay #cmCallRows{max-height:52vh;}'
+        +'#cmOverlay #cmCallRows{max-height:none;overflow:visible!important;}'
         +'#cmOverlay #cmSidebar{order:3;flex:none!important;min-height:0;border-top:8px solid rgba(0,0,0,.35);}'
       +'}'
       +'@media (min-width:601px) and (max-height:520px){'
@@ -758,42 +772,42 @@
   // ── Live stat widgets ──────────────────────────────────────────────────────
   function _cmBuildStats(){
     var el=document.getElementById('cmStats'); if(!el) return;
+    var mem=cmMembers(), gps=0; mem.forEach(function(mm){ if(_cmLive(U(mm.unit))) gps++; });
+    function stat(n,l,color){ return '<div class="cmStat"><div class="n" style="color:'+(n===0?'#64748b':(color||'#fff'))+';">'+n+'</div><div class="l">'+l+'</div></div>'; }
+    if(cmIsMissing()){
+      var st=_cmState&&_cmState.startedAt, pend=_cmPendingAll().length;
+      el.innerHTML=stat(st?_cmMins(Date.now()-st):'—','Searching')+stat(mem.length,'Members')+stat(gps,'GPS live','#22c55e')+stat(mem.length-gps,'No signal','#f59e0b')+stat(pend,'Requests','#f59e0b');
+      return;
+    }
     var calls=(STATE.calls||[]).filter(function(c){ return c.status==='open'||c.status==='active'; });
+    var need=calls.filter(function(c){ return !(c.responders||[]).length; }).length;
     var urgent=calls.filter(function(c){ return c.priority==='urgent'; }).length;
-    var respSet={}; calls.forEach(function(c){ (c.responders||[]).forEach(function(r){ respSet[U(r.unit)]=1; }); });
-    var mem=cmMembers(), nosig=0; mem.forEach(function(mm){ var col=_cmMemberColor(U(mm.unit),_cmLocs[U(mm.unit)]); if(col==='#9ca3af')nosig++; });
-    var gps=0, now=Date.now(); Object.keys(_cmLocs).forEach(function(u){ var l=_cmLocs[u]; if(l&&(now-(l.at||0))<CM_STALE_MS) gps++; });
-    var t0=new Date(); t0.setHours(0,0,0,0); t0=t0.getTime();
-    var times=(STATE.calls||[]).filter(function(c){ return c.status==='done'&&c.completedAt>=t0&&c.createdAt; }).map(function(c){ return (c.completedAt-c.createdAt)/60000; }).filter(function(m){ return m>0&&m<300; });
-    var avg=times.length?(times.reduce(function(s,m){return s+m;},0)/times.length):null;
-    function stat(n,l,color){ return '<div class="cmStat"><div class="n" style="color:'+(color||'#fff')+';">'+n+'</div><div class="l">'+l+'</div></div>'; }
-    el.innerHTML=stat(calls.length,'Active',calls.length?'#f87171':'#fff')
-      +stat(urgent,'Urgent',urgent?'#ef4444':'#64748b')
-      +stat(Object.keys(respSet).length,'On a call','#22c55e')
-      +stat(nosig,'No signal','#9ca3af')
-      +stat(gps+'/'+mem.length,'GPS live','#3b82f6');
+    var on=0, free=0; mem.forEach(function(mm){ var u=U(mm.unit); if(_cmUnitCalls(u).length) on++; else if(u!==cmLeadUnit()&&_cmLive(u)) free++; });
+    el.innerHTML=stat(need,'Need units','#f59e0b')+stat(urgent,'Urgent','#f87171')+stat(on,'On a call','#22c55e')+stat(free,'Free','#22d3ee')+stat(mem.length-gps,'No signal','#9ca3af');
+  }
+  function _cmPendingAll(){ var out=[]; (STATE.calls||[]).forEach(function(c){ if(c.status!=='open'&&c.status!=='active') return; (c.pendingResponders||[]).forEach(function(r){ out.push({call:c,r:r}); }); }); return out; }
+  // Main buttons: one row that stays at the bottom of the screen.
+  function _cmBuildActions(){
+    var el=document.getElementById('cmActions'); if(!el) return;
+    var boss=cmAmAdmin()||myUnit()===cmLeadUnit();
+    if(cmIsViewer()&&!boss){ el.innerHTML=''; return; }
+    function b(fn,icon,label,bg,id){ return '<button'+(id?(' id="'+id+'"'):'')+' onclick="'+fn+'" style="background:'+bg+';"><span>'+icon+'</span>'+label+'</button>'; }
+    el.innerHTML=(cmIsMissing()?(boss?b('cmEditReport()','📝','Edit report','#b91c1c'):''):b('cmNewCall()','＋','New call','#dc2626'))
+      +b('cmAddMembers()','👥','Members','#1e3a5f')+b('cmBroadcast()','📣','Broadcast','#065f46')+b('cmAddNote()','💬','Chat','#1d4ed8','cmChatBtn');
   }
 
   // ── Active Calls panel ──────────────────────────────────────────────────────
   function _cmBuildCallsPanel(){
     var el=document.getElementById('cmCallsPanel'); if(!el) return;
     if(cmIsMissing()){
-      var canEdit=cmAmAdmin()||myUnit()===cmLeadUnit();
-      el.innerHTML=''
-        +'<div style="flex-shrink:0;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.06);">'
-          +(canEdit?'<button onclick="cmEditReport()" style="width:100%;background:#1d4ed8;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 2px 8px rgba(29,78,216,.35);">✎ Edit Missing Person Report</button>':'')
-          +'<div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;text-align:center;margin-top:'+(canEdit?'10px':'0')+';">Active Search</div>'
-        +'</div>'
-        +'<div id="cmCallRows" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>';
+      el.innerHTML='<div id="cmCallRows" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>';
       _cmRenderMissingCard();
       return;
     }
     el.innerHTML=''
       +'<div style="flex-shrink:0;padding:10px 12px 8px;border-bottom:1px solid rgba(255,255,255,.06);">'
-        +'<button onclick="cmNewCall()" style="width:100%;background:#dc2626;color:#fff;border:none;border-radius:10px;padding:11px;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:10px;box-shadow:0 2px 8px rgba(220,38,38,.35);">＋ New Call</button>'
         +'<div id="cmCallsFilterRow" style="display:flex;flex-direction:column;align-items:center;gap:8px;">'
-          +'<div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Active Calls</div>'
-          +'<div style="display:flex;gap:6px;overflow-x:auto;justify-content:center;">'+['all','urgent','open','active'].map(function(f){ return '<button data-f="'+f+'" class="cmChipF'+(_cmCallFilter===f?' on':'')+'" onclick="cmSetCallFilter(\''+f+'\')">'+(f==='all'?'All':f.charAt(0).toUpperCase()+f.slice(1))+'</button>'; }).join('')+'</div>'
+          +'<div style="display:flex;gap:6px;overflow-x:auto;justify-content:center;">'+['all','urgent','open','active'].map(function(f){ return '<button data-f="'+f+'" data-l="'+(f==='all'?'All':f==='open'?'Need units':f==='active'?'Covered':'Urgent')+'" class="cmChipF'+(_cmCallFilter===f?' on':'')+'" onclick="cmSetCallFilter(\''+f+'\')">'+'</button>'; }).join('')+'</div>'
         +'</div>'
       +'</div>'
       +'<div id="cmCallRows" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;"></div>';
@@ -866,16 +880,18 @@
   function _cmActiveCalls(){
     var arr=(STATE.calls||[]).filter(function(c){ return c.status==='open'||c.status==='active'; });
     if(_cmCallFilter==='urgent') arr=arr.filter(function(c){ return c.priority==='urgent'; });
-    else if(_cmCallFilter==='open') arr=arr.filter(function(c){ return c.status==='open'; });
-    else if(_cmCallFilter==='active') arr=arr.filter(function(c){ return c.status==='active'; });
+    else if(_cmCallFilter==='open') arr=arr.filter(function(c){ return !(c.responders||[]).length; });
+    else if(_cmCallFilter==='active') arr=arr.filter(function(c){ return !!(c.responders||[]).length; });
     var q=(_cmCallSearch||'').toLowerCase().trim();
     if(q) arr=arr.filter(function(c){ var tl=cleanLabel?cleanLabel(CALL_TYPE_LABELS[c.type]||c.type||''):(c.type||''); return (('#'+(c.callNum||''))+' '+tl+' '+(c.town||'')+' '+(c.address||'')+' bc-'+U(c.createdBy||'')).toLowerCase().indexOf(q)>=0; });
-    arr.sort(function(a,b){ var au=a.priority==='urgent'?0:1, bu=b.priority==='urgent'?0:1; return au-bu||(b.createdAt||0)-(a.createdAt||0); });
+    arr.sort(function(a,b){ var au=a.priority==='urgent'?0:1, bu=b.priority==='urgent'?0:1, an=(a.responders||[]).length?1:0, bn=(b.responders||[]).length?1:0; return au-bu||an-bn||(a.createdAt||0)-(b.createdAt||0); });   // urgent, then uncovered, then longest waiting
     return arr;
   }
   function _cmRenderCallRows(){
     var el=document.getElementById('cmCallRows'); if(!el) return;
     var TC=(typeof TOWN_COLORS!=='undefined'&&TOWN_COLORS)?TOWN_COLORS:{};
+    var _all=(STATE.calls||[]).filter(function(c){ return c.status==='open'||c.status==='active'; }), _cnt={ all:_all.length, urgent:_all.filter(function(c){ return c.priority==='urgent'; }).length, open:_all.filter(function(c){ return !(c.responders||[]).length; }).length }; _cnt.active=_cnt.all-_cnt.open;
+    document.querySelectorAll('#cmCallsFilterRow .cmChipF').forEach(function(b){ b.textContent=b.getAttribute('data-l')+' '+_cnt[b.getAttribute('data-f')]; });
     el.innerHTML=_cmActiveCalls().map(function(c){
       var urgent=c.priority==='urgent'&&c.status!=='done';
       var cls=urgent?'urgent':(c.status||'open');
@@ -884,7 +900,7 @@
       var town=cardTown?cardTown(c):(c.town||'');
       var tcol=(TC[town]||TC.Other||'#f59e0b');
       var ts=c.createdAt?new Date(c.createdAt):null;
-      var timeStr=ts?((ts.toLocaleDateString('en-US',{month:'numeric',day:'numeric'}))+' · '+ts.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})):'';
+      var timeStr=ts?_cmMins(Date.now()-ts.getTime()):'';
       var addr=(typeof fmtLocCardHTML==='function')?fmtLocCardHTML(c):escapeHTML(String(c.address||'').replace(/\s*—?\s*📍.*$/,''));
       var badges=(typeof _respNumBadges==='function')?(_respNumBadges(c)||''):'';
       var pending=(c.pendingResponders||[]).length;
@@ -895,19 +911,19 @@
         +(urgent?'<div style="background:var(--red);color:#fff;font-size:11px;font-weight:800;padding:4px 13px;letter-spacing:.5px;">URGENT</div>':'')
         +'<div class="call-card-header">'
           +'<div style="flex:1;min-width:0;">'
-            +'<div class="call-card-type" style="color:'+(urgent?'var(--red)':tcol)+';">'+escapeHTML(tl)+'</div>'
+            +'<div class="call-card-type" style="color:#fff;">'+escapeHTML(tl)+'</div>'
             +'<div class="call-card-addr">'+addr+'</div>'
             +(c.notes?'<div style="font-size:13px;font-weight:600;color:#fff;margin-top:6px;padding:7px 10px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.16);border-radius:9px;line-height:1.4;text-shadow:0 1px 2px rgba(0,0,0,.35);">'+escapeHTML(c.notes)+'</div>':'')
           +'</div>'
           +'<div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex-shrink:0;">'
-            +'<div style="background:'+sc+';color:#fff;padding:4px 11px;border-radius:8px;font-size:12px;font-weight:800;letter-spacing:.4px;text-shadow:0 1px 1px rgba(0,0,0,.3);">'+(c.status||'open').toUpperCase()+'</div>'
-            +(pending?'<div style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:7px;font-size:11px;font-weight:800;white-space:nowrap;">⏳ '+pending+'</div>':'')
+            +'<div style="background:'+sc+';color:#fff;padding:4px 11px;border-radius:8px;font-size:12px;font-weight:800;letter-spacing:.4px;text-shadow:0 1px 1px rgba(0,0,0,.3);">'+((c.responders||[]).length?'ACTIVE':'OPEN')+'</div>'
+            +(pending?'<div style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:7px;font-size:11px;font-weight:800;white-space:nowrap;">✋ '+pending+'</div>':'')
           +'</div>'
         +'</div>'
         +(badges?'<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 13px;margin:2px 0 4px;">'+badges+'</div>':'')
         +'<div class="call-card-corner">'+townChip+'<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">'+(c.phone?'<a href="tel:'+c.phone+'" onclick="event.stopPropagation()" title="Call caller" style="text-decoration:none;font-size:15px;background:rgba(34,197,94,.22);border:1px solid rgba(34,197,94,.5);border-radius:7px;padding:1px 7px;">📞</a>':'')+'<span style="font-family:\'DM Mono\',monospace;font-weight:700;">#'+(c.callNum||'—')+'</span><span style="opacity:.55;">·</span><span>'+timeStr+'</span></span></div>'
       +'</div>';
-    }).join('')||'<div style="padding:16px 12px;color:#64748b;font-size:12px;">No active calls.</div>';
+    }).join('')||'<div style="padding:16px 12px;color:#94a3b8;font-size:13px;text-align:center;">No calls here right now.</div>';
   }
   function _cmLogLabel(e){
     var who=e.responder?(' · BC-'+U(e.responder)):(e.dispatcher?(' · BC-'+U(e.dispatcher)):(e.by?(' · BC-'+U(e.by)):''));
@@ -927,15 +943,13 @@
     showToast(to==='urgent'?'🚨 Escalated':'De-escalated'); _cmCallPopup(id);
   }
   function _cmCallTypeLabel(c){ var r=(c&&c.type)||''; return cleanLabel?cleanLabel(r.indexOf('other:')===0?r.replace('other:',''):(CALL_TYPE_LABELS[r]||r)):r; }
+  // Complete = the same steps as Dispatch (who responded, CC / CNC, alert to everyone, WhatsApp).
   function cmClearCall(id){
     var c=(STATE.calls||[]).find(function(x){ return x.id===id; }); if(!c) return;
-    if(!confirm('Clear (complete) call #'+(c.callNum||'')+'? It leaves the active board.')) return;
-    _cmClosedHandled[id]=1;   // this device owns the closing note; skip auto-detect
-    c.status='done'; c.completedAt=Date.now(); c.completedBy=myUnit();
-    try{ if(typeof logCallEvent==='function') logCallEvent(c,'completed',{by:myUnit(),responders:(c.responders||[]).length,durationMin:Math.round((c.completedAt-c.createdAt)/60000),viaCommand:true}); }catch(e){}
-    _cmSyncCall(c);
-    showToast('Call cleared'); _cmSelCall=null; _cmRefreshView();
-    _cmCloseNotePrompt(id);   // ask command for a closing note
+    if(cmIsLinkedMissingCall(id)){ showToast('This is the search itself. Use End to close it'); return; }
+    var s=document.getElementById('cmSheet'); if(s) s.remove(); _cmSelCall=null;
+    _cmRaise('callCompleteModal'); _cmRaise('whoRespondedModal');
+    try{ openCompleteModal(id); _cmRaise('callCompleteModal'); _cmRaise('whoRespondedModal'); }catch(e){ showToast('Could not open. Complete it from Dispatch'); }
   }
   function _cmCloseNotePrompt(id){
     var c=(STATE.calls||[]).find(function(x){ return x.id===id; }); if(!c) return;
@@ -1030,8 +1044,8 @@
   function _cmDrawSync(){
     if(_cmMap&&_cmMap._isGoogle) _cmMap.setOptions({ draggable:_cmDrawMode==='off', gestureHandling:_cmDrawMode==='off'?'auto':'none' });
     var d=document.getElementById('cmDrawBtn'), e=document.getElementById('cmEraseBtn');
-    if(d){ d.style.background=_cmDrawMode==='draw'?'#db2777':'#7c3aed'; d.textContent=_cmDrawMode==='draw'?'✏️ Drawing…':'✏️ Draw'; }
-    if(e){ e.style.background=_cmDrawMode==='erase'?'#dc2626':'#4b5563'; e.textContent=_cmDrawMode==='erase'?'🧹 Tap a line':'🧹 Erase'; }
+    if(d){ d.style.background=_cmDrawMode==='draw'?'#db2777':'rgba(11,18,32,.9)'; d.textContent=_cmDrawMode==='draw'?'✏️ Done':'✏️ Draw'; }
+    if(e){ e.style.background=_cmDrawMode==='erase'?'#dc2626':'rgba(11,18,32,.9)'; e.textContent=_cmDrawMode==='erase'?'🧹 Done':'🧹 Erase'; }
     showToast(_cmDrawMode==='draw'?'Drag on the map to draw':_cmDrawMode==='erase'?'Tap a drawn line to erase it':'Drawing off');
   }
   function _cmEraseDrawing(id){
@@ -1042,7 +1056,19 @@
   function _transIcon(){ return { url:'data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"></svg>'), size:new google.maps.Size(1,1), anchor:new google.maps.Point(0,0) }; }
   function _cmDotIcon(color,big){ var r=big?7:6, s=big?20:18, c=s/2; var svg='<svg xmlns="http://www.w3.org/2000/svg" width="'+s+'" height="'+s+'"><circle cx="'+c+'" cy="'+c+'" r="'+r+'" fill="'+color+'" stroke="#fff" stroke-width="2.5"/></svg>'; return { url:'data:image/svg+xml;base64,'+btoa(svg), size:new google.maps.Size(s,s), anchor:new google.maps.Point(c,c), labelOrigin:new google.maps.Point(c,s+8) }; }
   function _cmUnitOnCall(u){ try{ return (STATE.calls||[]).some(function(c){ if(c.status!=='open'&&c.status!=='active') return false; return (c.responders||[]).some(function(r){ return U(r.unit)===u; }); }); }catch(e){ return false; } }
-  function _cmMemberColor(u,loc){ if(u===cmLeadUnit()) return '#3b82f6'; if(!loc||(Date.now()-(loc.at||0))>CM_STALE_MS) return '#9ca3af'; return '#22c55e'; }
+  function _cmMemberColor(u,loc){ if(u===cmLeadUnit()) return '#3b82f6'; if(!loc||(Date.now()-(loc.at||0))>CM_STALE_MS) return '#9ca3af'; return (cmIsMissing()||_cmUnitOnCall(u))?'#22c55e':'#22d3ee'; }
+  function _cmUnitCalls(u){ return (STATE.calls||[]).filter(function(c){ return (c.status==='open'||c.status==='active')&&(c.responders||[]).some(function(r){ return U(r.unit)===u; }); }); }
+  function _cmMins(ms){ var m=Math.max(0,Math.round(ms/60000)); return m<60?(m+' min'):(Math.floor(m/60)+'h '+(m%60)+'m'); }
+  function _cmLive(u){ var l=_cmLocs[u]; return !!(l&&(Date.now()-(l.at||0))<=CM_STALE_MS); }
+  // What this member is doing right now, in words.
+  function _cmUnitStatus(u){
+    var lead=u===cmLeadUnit(), l=_cmLocs[u], bits=[];
+    if(lead) bits.push('Lead');
+    if(!cmIsMissing()){ var on=_cmUnitCalls(u); if(on.length) bits.push('On '+on.map(function(c){ return '#'+(c.callNum||'—'); }).join(', ')); else if(!lead&&_cmLive(u)) bits.push('Free'); }
+    else if(!lead&&_cmLive(u)) bits.push('Searching');
+    if(!_cmLive(u)) bits.push(l&&l.at?('no signal '+_cmMins(Date.now()-l.at)):'no signal');
+    return bits.join(' · ');
+  }
   function _cmCallLatLng(call){
     if(_cmCallCoords[call.id]) return _cmCallCoords[call.id];
     var m=String(call.address||'').match(/(-?\d{1,3}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/);
@@ -1053,7 +1079,7 @@
 
   function _cmRefreshView(){
     _cmDetectCompletions();
-    if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } else { _cmRenderMissingCard(); }
+    _cmBuildStats(); if(!cmIsMissing()) _cmRenderCallRows(); else _cmRenderMissingCard();
     if(!_cmMap||!_cmMap._isGoogle){ _cmBuildSidebar(); return; }
     var G=google.maps, seen={};
     // Members + breadcrumb trails
@@ -1133,6 +1159,7 @@
         }
         if(!cmIsMissing()) return;
         if(c.status!=='open'&&c.status!=='active') return;
+        var _lk=_cmState&&_cmState.linkedCallId; if(_lk?c.id!==_lk:!/missing/i.test(c.type||'')) return;   // only the search's own call, never an unrelated one
         var changed=false;
         cmMembers().forEach(function(mm){
           var u=U(mm.unit); c.responders=c.responders||[];
@@ -1155,49 +1182,36 @@
   // ── Sidebar ────────────────────────────────────────────────────────────────
   function _cmBuildSidebar(){
     var sb=document.getElementById('cmSidebar'); if(!sb) return;
-    var mem=cmMembers(), responding=0,stale=0;
-    mem.forEach(function(mm){ var col=_cmMemberColor(U(mm.unit),_cmLocs[U(mm.unit)]); if(col==='#22c55e')responding++; else if(col==='#9ca3af')stale++; });
-    var hc=document.getElementById('cmHeadcount'); if(hc) hc.textContent=mem.length+' members · '+responding+' responding · '+stale+' no signal';
-    var missing=cmIsMissing();
-    var isWatcherOnly=cmIsViewer()&&!cmAmAdmin()&&myUnit()!==cmLeadUnit();
-    sb.innerHTML=''
-      +(isWatcherOnly?'':'<div style="padding:12px;display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid rgba(255,255,255,.08);">'
-        +'<button onclick="cmAddMembers()" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#1e3a5f;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">＋ Members</button>'
-        +((missing&&(cmAmAdmin()||myUnit()===cmLeadUnit()))?'<button onclick="cmManageViewers()" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#0e7490;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">👁 Watchers</button>':'')
-        +(missing?'<button onclick="cmToggleDraw()" id="cmDrawBtn" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#7c3aed;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">✏️ Draw</button>':'')
-        +(missing?'<button onclick="cmToggleErase()" id="cmEraseBtn" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#4b5563;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">🧹 Erase</button>':'')
-        +'<button onclick="cmBroadcast()" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#065f46;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;">📣 Broadcast</button>'
-        +'<button onclick="cmAddNote()" id="cmNoteBtn" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#374151;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;position:relative;">✎ Note/Log</button>'
-        +'<button onclick="cmChatMenu()" id="cmChatBtn" style="flex:1 1 calc(50% - 6px);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#1d4ed8;color:#fff;border:none;border-radius:8px;padding:9px;font-size:12px;font-weight:700;cursor:pointer;position:relative;">💬 Chat</button>'
-      +'</div>')
-      +'<div style="flex:1;overflow-y:auto;">'
-        +(missing&&(cmAmAdmin()||myUnit()===cmLeadUnit())?(function(){
-          var pendAll=[];
-          (STATE.calls||[]).forEach(function(c){ if(c.status!=='open'&&c.status!=='active') return; (c.pendingResponders||[]).forEach(function(r){ pendAll.push({call:c,r:r}); }); });
-          if(!pendAll.length) return '';
-          return '<div style="padding:10px 12px 4px;font-size:11px;font-weight:800;color:#f59e0b;text-transform:uppercase;letter-spacing:.05em;">⏳ Pending requests ('+pendAll.length+')</div><div>'
-            +pendAll.map(function(p){ var u=U(p.r.unit); var nm=p.r.name||''; return '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(245,158,11,.08);"><span style="flex:1;min-width:0;font-size:12px;color:#fde68a;"><b style="color:#fbbf24;">BC-'+u+'</b> '+escapeHTML(nm)+' wants to respond'+(p.call.callNum?(' · #'+p.call.callNum):'')+'</span><button onclick="event.stopPropagation();cmApproveResp(\''+p.call.id+'\',\''+u+'\')" style="background:#16a34a;color:#fff;border:none;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">✓</button><button onclick="event.stopPropagation();cmRejectResp(\''+p.call.id+'\',\''+u+'\')" style="background:#dc2626;color:#fff;border:none;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:800;cursor:pointer;">✕</button></div>'; }).join('')
-            +'</div>';
-        })():'')
-        +'<div style="padding:10px 12px 4px;font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Roster ('+mem.length+')</div>'
-        +'<div>'+mem.map(function(mm){ var u=U(mm.unit); var col=_cmMemberColor(u,_cmLocs[u]); var lbl=col==='#22c55e'?'responding':col==='#9ca3af'?'no signal':'lead';
-            var cb=missing?('<input type="checkbox" onclick="event.stopPropagation();cmToggleBreadcrumb(\''+u+'\',this.checked)" '+(_cmBreadcrumbSel[u]?'checked':'')+' title="Show breadcrumb trail on map" style="width:16px;height:16px;flex-shrink:0;cursor:pointer;">'):'';
-            var canRemove=(cmAmAdmin()||myUnit()===cmLeadUnit())&&u!==cmLeadUnit();
-            var rm=canRemove?('<button onclick="event.stopPropagation();cmRemoveMember(\''+u+'\')" title="Remove from roster" style="flex-shrink:0;background:none;border:none;color:#64748b;font-size:15px;font-weight:800;cursor:pointer;padding:0 2px;">✕</button>'):'';
-            return '<div onclick="cmFocusMember(\''+u+'\')" style="display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);">'+cb+'<span style="width:9px;height:9px;border-radius:50%;background:'+col+';flex-shrink:0;"></span><span style="font-weight:800;color:'+col+';">BC-'+u+'</span><span style="color:#94a3b8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">'+escapeHTML(mm.name||'')+'</span><span style="color:#64748b;font-size:11px;flex-shrink:0;">'+lbl+'</span>'+rm+'</div>';
-          }).join('')||'<div style="padding:12px;color:#64748b;font-size:12px;">No members yet — tap ＋ Members.</div>'+'</div>'
-        +'<div style="padding:12px 12px 4px;font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;">Incident Log</div>'
+    var mem=cmMembers().slice(), missing=cmIsMissing(), boss=cmAmAdmin()||myUnit()===cmLeadUnit();
+    // Keep the reader's place: this is rebuilt on every location update.
+    var old=document.getElementById('cmSideScroll'), keep=old?old.scrollTop:0;
+    function rank(u){ return u===cmLeadUnit()?0:!_cmLive(u)?3:(!missing&&!_cmUnitOnCall(u))?1:2; }   // lead, free, busy, no signal
+    mem.sort(function(a,b){ var x=U(a.unit), y=U(b.unit); return rank(x)-rank(y)||(parseInt(x)||0)-(parseInt(y)||0); });
+    var pend=(boss||cmAmDispatcher())?_cmPendingAll():[];
+    var pe=document.getElementById('cmPend'); if(pe) pe.innerHTML=(pend.length?('<div class="cmSec" style="color:#f59e0b;">✋ Want to respond ('+pend.length+')</div><div>'
+            +pend.map(function(p){ var u=U(p.r.unit); return '<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid rgba(255,255,255,.05);background:rgba(245,158,11,.08);"><span style="flex:1;min-width:0;font-size:13px;color:#fde68a;"><b style="color:#fbbf24;">BC-'+u+'</b> '+escapeHTML(p.r.name||'')+(p.call.callNum?(' · #'+p.call.callNum):'')+(p.r.eta?(' · '+escapeHTML(String(p.r.eta))+' min away'):'')+'</span><button onclick="cmApproveResp(\''+p.call.id+'\',\''+u+'\')" style="background:#16a34a;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">Approve</button><button onclick="cmRejectResp(\''+p.call.id+'\',\''+u+'\')" aria-label="Reject" style="background:#dc2626;color:#fff;border:none;border-radius:8px;padding:9px 12px;font-size:12px;font-weight:800;cursor:pointer;">✕</button></div>'; }).join('')+'</div>'):'');
+    sb.innerHTML='<div id="cmSideScroll" style="flex:1;overflow-y:auto;">'
+        +'<div class="cmSec"><span>Roster ('+mem.length+')'+(missing?' · check to show path':'')+'</span>'+((missing&&boss)?'<button class="cmLink" onclick="cmManageViewers()">👁 Watchers</button>':'')+'</div>'
+        +'<div>'+mem.map(function(mm){ var u=U(mm.unit), col=_cmMemberColor(u,_cmLocs[u]);
+            var cb=missing?('<input type="checkbox" onclick="event.stopPropagation();cmToggleBreadcrumb(\''+u+'\',this.checked)" '+(_cmBreadcrumbSel[u]?'checked':'')+' title="Show path on map" style="width:18px;height:18px;flex-shrink:0;cursor:pointer;">'):'';
+            var rm=(boss&&u!==cmLeadUnit())?('<button onclick="event.stopPropagation();cmRemoveMember(\''+u+'\')" title="Remove from roster" style="flex-shrink:0;background:none;border:none;color:#64748b;font-size:15px;font-weight:800;cursor:pointer;padding:4px 6px;">✕</button>'):'';
+            return '<div onclick="cmFocusMember(\''+u+'\')" style="display:flex;align-items:center;gap:9px;padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,.05);">'+cb+'<span style="width:9px;height:9px;border-radius:50%;background:'+col+';flex-shrink:0;"></span><span style="font-weight:800;color:'+col+';">BC-'+u+'</span><span style="color:#94a3b8;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;">'+escapeHTML(mm.name||'')+'</span><span style="color:'+col+';font-size:12px;font-weight:700;flex-shrink:0;">'+_cmUnitStatus(u)+'</span>'+rm+'</div>';
+          }).join('')+(mem.length?'':'<div style="padding:12px;color:#94a3b8;font-size:13px;">No members yet. Tap Members to add.</div>')+'</div>'
+        +'<div class="cmSec"><span>Log</span><button class="cmLink" id="cmLogMore" onclick="cmToggleLog()"></button></div>'
         +'<div id="cmLogList"></div>'
       +'</div>';
-    _cmRenderLog();
+    var sc=document.getElementById('cmSideScroll');
+    _cmRenderLog(); if(sc&&keep) sc.scrollTop=keep;
   }
-  function _cmRenderLog(){ var el=document.getElementById('cmLogList'); if(!el) return; el.innerHTML=(_cmLog||[]).map(function(e){ var t=new Date(e.at||0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return '<div style="padding:6px 12px;font-size:12px;color:#cbd5e1;border-bottom:1px solid rgba(255,255,255,.04);"><span style="color:#64748b;">'+t+'</span> · '+_cmBoldCalls(escapeHTML(e.text||''))+'</div>'; }).join('')||'<div style="padding:8px 12px;color:#64748b;font-size:12px;">No events yet.</div>'; }
+  var _cmLogAll=false;
+  function cmToggleLog(){ _cmLogAll=!_cmLogAll; _cmRenderLog(); }
+  function _cmRenderLog(){ var el=document.getElementById('cmLogList'); if(!el) return; var all=_cmLog||[], more=document.getElementById('cmLogMore'); if(more) more.textContent=all.length>8?(_cmLogAll?'Show less':'Show all '+all.length):''; el.innerHTML=(_cmLogAll?all:all.slice(0,8)).map(function(e){ var t=new Date(e.at||0).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); return '<div style="padding:6px 12px;font-size:12px;color:#cbd5e1;border-bottom:1px solid rgba(255,255,255,.04);"><span style="color:#64748b;">'+t+'</span> · '+_cmBoldCalls(escapeHTML(e.text||''))+'</div>'; }).join('')||'<div style="padding:8px 12px;color:#64748b;font-size:12px;">No events yet.</div>'; }
 
   function cmFocusMember(u){ var loc=_cmLocs[u]; if(loc&&_cmMap&&_cmMap._isGoogle){ _cmMap.panTo({lat:loc.lat,lng:loc.lng}); _cmMap.setZoom(16); } _cmMemberPopup(u); }
   function _cmMemberPopup(u){
     var mm=cmMembers().find(function(x){ return U(x.unit)===u; }); var loc=_cmLocs[u];
     var m=(STATE.members||[]).find(function(x){ return U(x.unit||x.id)===u; }); var phone=m&&m.phone?m.phone:'';
-    var status=u===cmLeadUnit()?'Command Lead':(!loc||(Date.now()-(loc.at||0))>CM_STALE_MS?'No recent signal':'Active — responding');
+    var status=u===cmLeadUnit()?'Command Lead':(!loc||(Date.now()-(loc.at||0))>CM_STALE_MS?'No recent signal':(_cmUnitStatus(u)||'GPS live'));
     var when=loc&&loc.at?new Date(loc.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'—';
     // Calls this member is currently on (kick-off targets)
     var onCalls=(STATE.calls||[]).filter(function(c){ return (c.status==='open'||c.status==='active')&&(c.responders||[]).some(function(r){ return U(r.unit)===u; }); });
@@ -1228,7 +1242,7 @@
     var c=(STATE.calls||[]).find(function(x){ return x.id===id; }); if(!c) return;
     _cmSelCall=id; _cmRenderCallRows();
     var ll=_cmCallLatLng(c); if(ll&&_cmMap&&_cmMap._isGoogle){ _cmMap.panTo(ll); if(_cmMap.getZoom()<14) _cmMap.setZoom(15); }
-    var tl=cleanLabel?cleanLabel(CALL_TYPE_LABELS[c.type]||c.type||''):(c.type||'');
+    var tl=_cmCallTypeLabel(c);
     var urgent=c.priority==='urgent';
     var t=c.createdAt?new Date(c.createdAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'—';
     var durMin=c.createdAt?Math.round((Date.now()-c.createdAt)/60000):0;
@@ -1245,7 +1259,7 @@
       +chip('Responding',((c.responders||[]).length)+' units')
     +'</div>';
     body+='<div style="font-size:12px;color:#374151;margin-bottom:12px;"><b>📍 </b>'+escapeHTML(loc||'No location')+'</div>';
-    if(c.phone) body+='<a href="tel:'+c.phone+'" style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;padding:10px 12px;margin-bottom:12px;text-decoration:none;"><span style="font-size:16px;">📞</span><div style="min-width:0;"><div style="font-size:10px;font-weight:800;color:#059669;text-transform:uppercase;letter-spacing:.04em;">Caller</div><div style="font-size:14px;font-weight:800;color:#065f46;">'+escapeHTML((c.callerName?c.callerName+' · ':'')+c.phone)+'</div></div></a>';
+    if(c.phone) body+='<a href="tel:'+c.phone+'" style="display:flex;align-items:center;gap:8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:9px;padding:10px 12px;margin-bottom:12px;text-decoration:none;"><span style="font-size:16px;">📞</span><div style="min-width:0;"><div style="font-size:10px;font-weight:800;color:#059669;text-transform:uppercase;letter-spacing:.04em;">Caller</div><div style="font-size:14px;font-weight:800;color:#065f46;">'+escapeHTML(((c.callerName||c.caller)?(c.callerName||c.caller)+' · ':'')+c.phone)+'</div></div></a>';
     if(c.notes) body+='<div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 11px;font-size:12.5px;color:#78350f;margin-bottom:12px;">📝 '+escapeHTML(c.notes)+'</div>';
     var resp=(c.responders||[]);
     body+='<div style="font-size:11px;font-weight:800;color:#94a3b8;text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px;">Responding members ('+resp.length+')</div>';
@@ -1277,11 +1291,11 @@
     body+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px;">';
     if(nearest) body+='<button onclick="cmAssignNearest(\''+id+'\')" style="grid-column:1/-1;background:#b45309;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">⚡ Assign nearest idle → BC-'+nearest.unit+' ('+nearest.miles.toFixed(1)+' mi)</button>';
     body+='<button onclick="cmAssignMember(\''+id+'\')" style="background:#1e3a5f;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">👥 Assign member</button>';
-    body+='<button onclick="cmEscalate(\''+id+'\')" style="background:'+(urgent?'#475569':'#dc2626')+';color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">'+(urgent?'▽ De-escalate':'▲ Escalate')+'</button>';
-    body+='<button onclick="cmClearCall(\''+id+'\')" style="background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">✓ Clear call</button>';
-    body+='<button onclick="cmCancelCallCmd(\''+id+'\')" style="background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">✕ Cancel</button>';
+    body+='<button onclick="cmEscalate(\''+id+'\')" style="background:'+(urgent?'#475569':'#dc2626')+';color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">'+(urgent?'Make normal':'🚨 Make urgent')+'</button>';
+    body+='<button onclick="cmClearCall(\''+id+'\')" style="background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">✓ Complete</button>';
+    body+='<button onclick="cmCancelCallCmd(\''+id+'\')" style="background:#334155;color:#fff;border:none;border-radius:10px;padding:12px;font-weight:800;font-size:13px;cursor:pointer;">✕ Cancel call</button>';
     body+='</div></div>';
-    _cmSheet('🔴 Call #'+(c.callNum||'—')+' · '+tl, body);
+    _cmSheet((urgent?'🚨 ':'')+'Call #'+(c.callNum||'—')+' · '+escapeHTML(tl), body);
   }
   function _cmSheet(title,bodyHtml){
     var old=document.getElementById('cmSheet'); if(old) old.remove();
@@ -1399,7 +1413,15 @@
   }
 
   // ── Broadcast ───────────────────────────────────────────────────────────────
-  function cmBroadcast(){ var msg=prompt('Broadcast to all members:'); if(!msg||!msg.trim()) return; cmMembers().forEach(function(mm){ try{ sendPush({ target:'unit', unit:U(mm.unit), title:(cmIsMissing()?'🔍 Search':'🎖️ Command'), body:msg.trim(), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} }); try{ sendWA({ target:'all', message:(cmIsMissing()?'🔍 SEARCH: ':'🎖️ COMMAND: ')+msg.trim() }); }catch(e){} _cmAddLog('📣 Broadcast: '+msg.trim(),'broadcast'); showToast('📣 Sent'); }
+  function cmBroadcast(){
+    _cmSheet('📣 Broadcast','<div style="font-size:13px;color:#475569;margin-bottom:10px;">Sends an alert to the '+cmMembers().length+' members on the roster, and posts in the WhatsApp group.</div>'
+      +'<textarea id="cmBcText" rows="3" placeholder="Type your message…" style="width:100%;padding:11px;border:1.5px solid #ddd;border-radius:9px;font-size:16px;margin-bottom:12px;box-sizing:border-box;resize:vertical;"></textarea>'
+      +'<button onclick="cmSendBroadcast()" style="width:100%;background:#065f46;color:#fff;border:none;border-radius:10px;padding:14px;font-weight:800;font-size:15px;cursor:pointer;">Send to everyone</button>');
+    setTimeout(function(){ var i=document.getElementById('cmBcText'); if(i) i.focus(); },30);
+  }
+  function cmSendBroadcast(){ var i=document.getElementById('cmBcText'), msg=i?(i.value||'').trim():''; if(!msg){ showToast('Type a message first'); return; }
+    var sh=document.getElementById('cmSheet'); if(sh) sh.remove();
+    cmMembers().forEach(function(mm){ try{ sendPush({ target:'unit', unit:U(mm.unit), title:(cmIsMissing()?'🔍 Search':'🎖️ Command'), body:msg, url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} }); try{ sendWA({ target:'all', message:(cmIsMissing()?'🔍 SEARCH: ':'🎖️ COMMAND: ')+msg }); }catch(e){} _cmAddLog('📣 Broadcast: '+msg,'broadcast'); showToast('📣 Sent'); }
 
   // ── End + incident report + Command Center Logs ─────────────────────────────
   function _cmOpCalls(start){ var s=start||0; return (STATE.calls||[]).filter(function(c){ if(!c) return false; return (c.createdAt&&c.createdAt>=s)||(c.completedAt&&c.completedAt>=s)||(c.status==='active'||c.status==='open'); }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); }); }
@@ -1524,13 +1546,14 @@
   function cmEndNight(){
     if(!((myUnit()===cmLeadUnit())||cmAmAdmin())){ showToast('Only the lead or an admin can end it'); return; }
     var report=_cmReportText();
+    var still=cmIsMissing()?[]:(STATE.calls||[]).filter(function(c){ return c.status==='open'||c.status==='active'; });
     var body=''
-      +'<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">Send or save the full incident report — every note and log entry — then end the operation. Ending also saves a copy to Command Logs automatically.</div>'
+      +(still.length?'<div style="background:#fffbeb;border:1px solid #fde68a;color:#92400e;border-radius:9px;padding:9px 11px;font-size:13px;font-weight:700;margin-bottom:10px;">⚠️ '+still.length+(still.length===1?' call is':' calls are')+' still open ('+still.map(function(c){ return '#'+(c.callNum||'—'); }).join(', ')+'). Ending takes the roster members off '+(still.length===1?'it':'them')+'.</div>':'')
+      +'<div style="font-size:12px;color:#6b7280;margin-bottom:10px;">Send the full report if you need it, then end. Ending saves it to Command Logs on its own.</div>'
       +'<pre style="background:#0b1220;color:#cbd5e1;border-radius:10px;padding:12px;font-size:11px;line-height:1.5;white-space:pre-wrap;max-height:30vh;overflow:auto;font-family:\'DM Mono\',monospace;margin-bottom:14px;">'+escapeHTML(report)+'</pre>'
       +'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">'
         +'<button onclick="cmReportWhatsApp()" style="background:#075e54;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:800;font-size:13px;cursor:pointer;">📱 WhatsApp</button>'
         +'<button onclick="cmReportEmail()" style="background:#1e3a5f;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:800;font-size:13px;cursor:pointer;">✉️ Email</button>'
-        +'<button onclick="cmReportSave()" style="grid-column:1/-1;background:#7c3aed;color:#fff;border:none;border-radius:10px;padding:13px;font-weight:800;font-size:13px;cursor:pointer;">💾 Save to Command Logs</button>'
       +'</div>'
       +'<button onclick="cmReportEndConfirm()" style="width:100%;background:#7f1d1d;color:#fff;border:none;border-radius:12px;padding:15px;font-weight:800;font-size:15px;cursor:pointer;margin-top:6px;">🏁 End Operation</button>';
     _cmSheet((cmIsMissing()?'🔍':'🎖️')+' End & Report', body);
@@ -1671,9 +1694,10 @@
   // Called from index.html whenever a dispatcher/member adds someone as a responder
   // on a call (approve, radio, retro, urgent auto-approve) — keeps the missing-person
   // roster in sync so anyone actually on the call is also tracked/sharing location.
-  function cmSyncMember(unit,name,phone){
+  function cmSyncMember(unit,name,phone,callId){
     try{
       if(!cmIsActive()||!cmIsMissing()) return;
+      var lk=_cmState&&_cmState.linkedCallId; if(callId&&lk&&callId!==lk) return;   // joined some other call, not the search
       var u=U(unit); if(!u) return;
       if(cmMembers().some(function(m){ return U(m.unit)===u; })) return;
       _cmRosterChange([{unit:u,name:name||''}], []).then(function(saved){
@@ -1691,7 +1715,7 @@
     var lead=cmLeadUnit();
     var pills=mem.map(function(mm){
       var u=U(mm.unit); var loc=_cmLocs[u]; var stale=!loc||(Date.now()-(loc.at||0))>CM_STALE_MS;
-      var isLead=u===lead; var color=isLead?'#3b82f6':(stale?'#9ca3af':'#22c55e'); var label=isLead?'lead':(stale?'no signal':'responding');
+      var isLead=u===lead; var color=isLead?'#3b82f6':(stale?'#9ca3af':'#22c55e'); var label=isLead?'lead':(stale?'no signal':'searching');
       return '<span style="display:inline-flex;align-items:center;gap:5px;background:'+color+';color:#fff;padding:4px 10px;border-radius:8px;font-size:12px;font-weight:800;white-space:nowrap;flex:0 0 auto;">BC-'+u+'<span style="font-weight:600;font-size:9.5px;opacity:.9;">'+label+'</span></span>';
     }).join('');
     return '<div style="display:flex;flex-wrap:nowrap;align-items:center;gap:5px;margin:1px 0 5px;padding:0 13px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;"><span style="font-size:10px;font-weight:800;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.05em;flex:0 0 auto;">'+(cmIsMissing()?'🔍':'🎖️')+' On this call</span>'+pills+'</div>';
@@ -1706,10 +1730,10 @@
     openCommandView:openCommandView, closeCommandView:closeCommandView, cmToggleMapExpand:cmToggleMapExpand, cmMemberSignOut:cmMemberSignOut, cmMemberChat:cmMemberChat, cmMemberChatTab:cmMemberChatTab, cmMissingInfo:cmMissingInfo, cmMemberChatPhoto:cmMemberChatPhoto, cmMemberChatSend:cmMemberChatSend,
     cmSetLinkMode:cmSetLinkMode, cmStartSearchForCall:cmStartSearchForCall, cmPhotoPick:cmPhotoPick, cmTogglePick:cmTogglePick, cmConfirmStart:cmConfirmStart,
     cmFilterSetup:cmFilterSetup, cmAddMembers:cmAddMembers, cmFilterAdd:cmFilterAdd, cmConfirmAdd:cmConfirmAdd,
-    cmFocusMember:cmFocusMember, cmAssignNearest:cmAssignNearest, cmAssignUnitToCall:cmAssignUnitToCall, cmAssignMember:cmAssignMember, cmApproveResp:cmApproveResp, cmRejectResp:cmRejectResp, cmBroadcast:cmBroadcast,
+    cmFocusMember:cmFocusMember, cmAssignNearest:cmAssignNearest, cmAssignUnitToCall:cmAssignUnitToCall, cmAssignMember:cmAssignMember, cmApproveResp:cmApproveResp, cmRejectResp:cmRejectResp, cmBroadcast:cmBroadcast, cmSendBroadcast:cmSendBroadcast, cmToggleLog:cmToggleLog,
     cmPromptNote:cmPromptNote, cmChatTab:cmChatTab, cmChatSend:cmChatSend, cmOpenChat:cmOpenChat, cmChatMenu:cmChatMenu, cmEditReport:cmEditReport, cmSaveReport:cmSaveReport,
     cmAddNote:cmAddNote, cmEndNight:cmEndNight, cmToggleDraw:cmToggleDraw, cmToggleErase:cmToggleErase, _cmSyncSettingsButton:_cmSyncSettingsButton, _cmSyncCommsButton:_cmSyncCommsButton,
-    cmSetCallFilter:cmSetCallFilter, cmCallSearchInput:cmCallSearchInput, _cmCallPopup:_cmCallPopup, cmCallResp:cmCallResp, cmRemoveResp:cmRemoveResp, cmEscalate:cmEscalate, cmClearCall:cmClearCall, cmCancelCallCmd:cmCancelCallCmd, cmSaveCloseNote:cmSaveCloseNote, cmSkipCloseNote:cmSkipCloseNote,
+    cmSetCallFilter:cmSetCallFilter, cmCallSearchInput:cmCallSearchInput, _cmCallPopup:_cmCallPopup, cmCallResp:cmCallResp, cmRemoveResp:cmRemoveResp, cmEscalate:cmEscalate, cmClearCall:cmClearCall, cmGeoHelp:cmGeoHelp, cmCancelCallCmd:cmCancelCallCmd, cmSaveCloseNote:cmSaveCloseNote, cmSkipCloseNote:cmSkipCloseNote,
     cmManageViewers:cmManageViewers, cmFilterViewers:cmFilterViewers, cmConfirmViewers:cmConfirmViewers, cmRemoveViewer:cmRemoveViewer,
     cmNewCall:cmNewCall,
     cmReportWhatsApp:cmReportWhatsApp, cmReportEmail:cmReportEmail, cmReportSave:cmReportSave, cmReportEndConfirm:cmReportEndConfirm,
