@@ -2305,7 +2305,7 @@ textarea.input{min-height:80px;resize:vertical;}
               <span id="backupCaret" style="font-size:14px;color:rgba(255,255,255,.5);">▸</span>
             </div>
             <div id="backupBody" style="display:none;margin-top:10px;">
-            <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.55;margin-bottom:12px;">A snapshot of all calls + equipment is saved to the cloud automatically once a day (kept 30 days). You can also download a backup file now, or restore from one if data is ever lost.</div>
+            <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.55;margin-bottom:12px;">All calls from the last 12 months, plus equipment, members and the schedule, are saved automatically once a day (kept 30 days). Restore brings back deleted calls only; it never changes calls that are still here. Google also backs up the whole database daily.</div>
             <div id="backupStatusLine" style="font-size:11px;color:rgba(255,255,255,.5);margin-bottom:12px;"></div>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
               <button style="padding:12px;background:linear-gradient(135deg,#e6c463,#d4a93a);color:#3a2c05;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;" onclick="downloadBackupFile()">⬇️ Download Backup</button>
@@ -3837,11 +3837,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612151040';
-const APP_BUILD = 'Build 2026-12-15 10:40';
+const APP_BUILD_ID = '202612152152';
+const APP_BUILD = 'Build 2026-12-15 21:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-15', notes:['Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
+  { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.','Bottom tabs are a little bigger.','Call cards: a little more room between sections; call number and time quieter.'] },
   { date:'2026-12-10', notes:['Dispatch call details: calmer buttons — dark with a thin colored outline instead of bright solid colors, and a little shorter.','Call details: caller name and phone number share one row; Fleet vehicle and Equipment are now two buttons — tap to open the list (you can pick more than one truck); Cancel call sits next to Close.','Dispatch: the "Responding" filter button is now called "Live Calls" — it shows every open and in-progress call. The hotline badge now says "Incoming Call".','Call cards: address, call type and car are the same size (a long car name wraps to the next line); addresses never show the country. The header sits closer to the top of the screen. Call cards: everything is one size — the car sits next to the call type on every call, and the address under a place name is full size; the address can use 3 lines and the full card width below the status; call # and date sit next to the responders and your ETA (they drop to the next line when there are many). One font and matching sizes — call number, date, timer, responder box and buttons now line up and read easier. Your ETA pill text is crisp. The car (e.g. "– Tesla") is bigger next to the call type.'] },
@@ -21949,64 +21949,116 @@ const RESET_REUSABLE = true;
 // ═════════════════════════════════════════════════════════════════
 // §BACKUP  Cloud daily snapshot + manual download/restore (admin)
 // ═════════════════════════════════════════════════════════════════
-// A full snapshot of calls + equipment (+ numbers/members/locations) is written to
-// the Firestore `backups` collection once per day, kept 30 days. Admins can also
-// download a backup file on demand, or restore from a cloud snapshot / uploaded file.
-// This is the undo for a bad delete or a mistaken reset.
+// A full copy is written to the Firestore `backups` collection once per day, kept 30 days:
+//   backups/{date}                = main record (equipment, numbers, members, schedule, settings + list of parts)
+//   backups/{date}_p{run}_{n}     = the calls, split into pieces so no record nears Firestore's 1 MB limit
+// Calls come straight from the server (last 12 months), not from what this phone has loaded (Dec 15 2026:
+// the old backup only held ~20 recent calls). Google's own daily backup covers the whole database as well.
+// Restore only ADDS BACK calls that are missing; it never overwrites a call that still exists.
 const _BACKUP_KEEP_DAYS = 30;
-function _backupPayload(){
+const _BACKUP_PART_BYTES = 600*1024;
+const _BACKUP_CONFIG_DOCS = ['dispatchSchedule','schedOverrides','commonCalls','customCarData','vehicles','numbers'];
+function _splitBackupCalls(calls, maxBytes){
+  const size=o=>{ try{ return new Blob([JSON.stringify(o)]).size; }catch(e){ return 2000; } };
+  const parts=[]; let cur=[], n=0;
+  calls.forEach(c=>{ const s=size(c)+2; if(cur.length && n+s>maxBytes){ parts.push(cur); cur=[]; n=0; } cur.push(c); n+=s; });
+  if(cur.length) parts.push(cur);
+  return parts;
+}
+async function _fullBackupPayload(){
+  const db=firebase.firestore();
+  const snap=await db.collection('calls').where('createdAt','>=',Date.now()-366*86400000).get({source:'server'});
+  const config={};
+  for(const id of _BACKUP_CONFIG_DOCS){ const d=await db.collection('config').doc(id).get({source:'server'}); if(d.exists) config[id]=d.data(); }
   return {
     version: (typeof APP_BUILD!=='undefined'?APP_BUILD:''),
     at: Date.now(),
     by: (SESSION&&SESSION.unit)||'',
-    calls: STATE.calls||[],
+    calls: snap.docs.map(d=>({...d.data(), id:d.id})),
     equipment: STATE.equipment||[],
     numbers: STATE.numbers||[],
     members: STATE.members||[],
     locations: STATE.locations||[],
+    config,
   };
 }
+// Pieces first, main record last — so a main record always points at a finished copy.
+async function _writeCloudBackup(key){
+  const col=firebase.firestore().collection('backups');
+  const p=await _fullBackupPayload();
+  const run=Math.random().toString(36).slice(2,8), ids=[];
+  const parts=_splitBackupCalls(p.calls, _BACKUP_PART_BYTES);
+  for(let i=0;i<parts.length;i++){
+    const id=key+'_p'+run+'_'+(i+1);
+    await col.doc(id).set({partAt:p.at, partOf:key, calls:parts[i]});
+    ids.push(id);
+  }
+  await col.doc(key).set({...p, calls:[], callParts:ids, callTotal:p.calls.length});
+  return p.calls.length;
+}
+async function _readCloudBackup(docId){
+  const col=firebase.firestore().collection('backups');
+  const doc=await col.doc(docId).get({source:'server'});
+  if(!doc.exists) return null;
+  const d=doc.data()||{};
+  if(Array.isArray(d.callParts)){
+    d.calls=[];
+    for(const id of d.callParts){
+      const p=await col.doc(id).get({source:'server'});
+      if(!p.exists) throw new Error('backup piece missing: '+id);
+      d.calls.push(...((p.data()||{}).calls||[]));
+    }
+  }
+  return d;
+}
 function _todayKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
-// Auto: once per day, on an admin/dispatch device, write the daily snapshot + prune old.
+// Auto: once per day, on an admin/dispatch device, write the daily copy + prune old.
+let _backupBusy=false, _backupRetryAt=0;
 async function _maybeDailyBackup(){
+  if(_backupBusy || Date.now()<_backupRetryAt) return;
   try{
     if(!_firebaseReady) return;
     if(!['admin','dispatch'].includes((SESSION&&SESSION.role)||'')) return;
-    if(!(STATE.calls||[]).length && !(STATE.equipment||[]).length) return; // nothing loaded yet
+    if(!(STATE.equipment||[]).length || !(STATE.members||[]).length) return; // not fully loaded yet
     const key=_todayKey();
-    const lastLocal=localStorage.getItem('cobc_backup_day');
-    if(lastLocal===key) return; // already done today on this device
-    const ref=firebase.firestore().collection('backups').doc(key);
-    const snap=await ref.get();
-    if(!snap.exists){
-      await ref.set(_backupPayload());
-      console.log('[backup] daily snapshot written:', key);
+    if(localStorage.getItem('cobc_backup_day2')===key) return; // already done today on this device
+    _backupBusy=true;
+    const col=firebase.firestore().collection('backups');
+    const snap=await col.doc(key).get({source:'server'});
+    // (a copy without callParts was written by an older app version and is not complete → redo it)
+    if(!snap.exists || !Array.isArray((snap.data()||{}).callParts)){
+      const n=await _writeCloudBackup(key);
+      console.log('[backup] daily copy written:', key, n+' calls');
     }
-    localStorage.setItem('cobc_backup_day', key);
-    // Prune snapshots older than KEEP_DAYS
+    localStorage.setItem('cobc_backup_day2', key);
     try{
       const cutoff=Date.now()-_BACKUP_KEEP_DAYS*86400000;
-      const old=await firebase.firestore().collection('backups').where('at','<',cutoff).get();
-      old.forEach(d=>{ try{ d.ref.delete(); }catch(e){} });
+      for(const f of ['at','partAt']){
+        const old=await col.where(f,'<',cutoff).get();
+        old.forEach(d=>{ d.ref.delete().catch(()=>{}); });
+      }
     }catch(e){}
-  }catch(e){ console.warn('[backup] daily snapshot failed:', e); }
+  }catch(e){ _backupRetryAt=Date.now()+30*60000; console.warn('[backup] daily copy failed (retry in 30 min):', e); }
+  finally{ _backupBusy=false; }
 }
 async function backupNowToCloud(){
   const _role=(SESSION&&SESSION.role)||'';
   if(_role!=='admin' && _role!=='dispatch'){ showToast('Admin only'); return; }
   if(typeof firebase==='undefined' || !_firebaseReady){ showToast('⚠️ Not connected yet — try again in a moment'); return; }
+  if(_backupBusy){ showToast('Backup already running…'); return; }
+  _backupBusy=true;
   showToast('☁️ Backing up…');
   try{
-    const key=_todayKey()+'_'+new Date().toTimeString().slice(0,5).replace(':','');
-    await firebase.firestore().collection('backups').doc(key).set(_backupPayload());
-    localStorage.setItem('cobc_backup_day', _todayKey());
-    showToast('✅ Backup saved to cloud');
+    const n=await _writeCloudBackup(_todayKey()+'_'+new Date().toTimeString().slice(0,8).replace(/:/g,''));
+    showToast('✅ Backup saved: '+n+' calls');
     try{ renderBackupPanel(); }catch(e){}
   }catch(e){ showToast('⚠️ Cloud backup failed — try Download instead'); console.warn(e); }
+  finally{ _backupBusy=false; }
 }
-function downloadBackupFile(){
+async function downloadBackupFile(){
+  showToast('Preparing backup…');
   try{
-    const data=JSON.stringify(_backupPayload(),null,2);
+    const data=JSON.stringify(await _fullBackupPayload(),null,2);
     const blob=new Blob([data],{type:'application/json'});
     const url=URL.createObjectURL(blob);
     const a=document.createElement('a');
@@ -22014,67 +22066,106 @@ function downloadBackupFile(){
     document.body.appendChild(a); a.click();
     setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
     showToast('⬇️ Backup downloaded');
-  }catch(e){ showToast('Download failed'); console.warn(e); }
+  }catch(e){ showToast('⚠️ Download failed — check your connection'); console.warn(e); }
 }
 function openRestorePicker(){
-  if(((SESSION&&SESSION.role)||'')!=='admin'){ showToast('Admin only — restore is a full data overwrite'); return; }
+  if(((SESSION&&SESSION.role)||'')!=='admin'){ showToast('Admin only'); return; }
   const inp=document.getElementById('restoreFileInput'); if(inp){ inp.value=''; inp.click(); }
 }
 function restoreFromFile(ev){
   const f=ev&&ev.target&&ev.target.files&&ev.target.files[0]; if(!f) return;
   const rd=new FileReader();
-  rd.onload=()=>{ try{ const obj=JSON.parse(rd.result); _applyRestore(obj, 'file: '+f.name); }catch(e){ showToast('Not a valid backup file'); } };
+  rd.onload=()=>{ let obj=null; try{ obj=JSON.parse(rd.result); }catch(e){ showToast('Not a valid backup file'); return; } _applyRestore(obj, 'file: '+f.name); };
   rd.readAsText(f);
 }
-// Shared restore: confirm, then write calls + equipment back to Firestore in batches.
+// Calls in the backup that no longer exist (and weren't already brought back).
+async function _missingFromBackup(obj){
+  const snap=await firebase.firestore().collection('calls').get({source:'server'});
+  const have=new Set(); snap.docs.forEach(d=>{ have.add(String(d.id)); const r=(d.data()||{}).restoredFrom; if(r) have.add(String(r)); });
+  const seen=new Set();
+  return (obj.calls||[]).filter(c=>{
+    if(!c||!c.id) return false;
+    const id=String(c.restoredFrom||c.id);
+    if(have.has(id)||have.has(String(c.id))||seen.has(id)||_isResetPurged(c)) return false;
+    seen.add(id); return true;
+  }).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+}
+// A restored call gets a NEW id: every phone remembers deleted ids and would remove the old one again.
+// One that was still open/active over 12 h ago comes back as Cancelled, so no "units needed" alerts go out.
+function _restoredCallCopy(c){
+  const now=Date.now(), orig=String(c.restoredFrom||c.id);
+  const out={...c, id:orig+'_r'+now.toString(36), restoredFrom:orig, restoredAt:now, restoredBy:(SESSION&&SESSION.unit)||'', updatedAt:now};
+  if(['open','active','draft'].includes(c.status) && now-(c.createdAt||0)>12*3600000){ out.restoredStatus=c.status; out.status='cancelled'; }
+  return out;
+}
+async function _writeRestoredCalls(list){
+  const db=firebase.firestore(), made=list.map(_restoredCallCopy);
+  for(let i=0;i<made.length;i+=100){
+    const batch=db.batch();
+    made.slice(i,i+100).forEach(c=>batch.set(db.collection('calls').doc(c.id), c));
+    await batch.commit();
+  }
+  return made;
+}
+// Shared restore: show what's missing, let the admin tick what to bring back.
 async function _applyRestore(obj, sourceLabel){
   if((SESSION.role||'')!=='admin'){ showToast('Admin only'); return; }
-  if(!obj || (!Array.isArray(obj.calls) && !Array.isArray(obj.equipment))){ showToast('Backup has no data'); return; }
-  const nCalls=(obj.calls||[]).length, nEq=(obj.equipment||[]).length;
+  if(!obj || !Array.isArray(obj.calls)){ showToast('This backup has no calls in it'); return; }
+  showToast('Checking for missing calls…');
+  let miss;
+  try{ miss=await _missingFromBackup(obj); }catch(e){ showToast('⚠️ Could not check — try again when connected'); console.warn('restore check:',e); return; }
+  if(!miss.length){ showToast('✅ Nothing missing — every call in this backup is still in the app'); return; }
+  const esc=s=>escHtml(s).replace(/"/g,'&quot;');
   const when=obj.at?new Date(obj.at).toLocaleString():'unknown date';
-  if(!confirm('RESTORE from '+sourceLabel+'\n\nSnapshot: '+when+'\nCalls: '+nCalls+'   Equipment: '+nEq+'\n\nThis OVERWRITES current calls + equipment on ALL devices with this snapshot. Items added since this backup will be lost. Continue?')) return;
-  showToast('♻️ Restoring…');
-  try{
-    const db=firebase.firestore();
-    // Restore calls (merge by id) in batches of 400
-    const calls=obj.calls||[];
-    for(let i=0;i<calls.length;i+=400){
-      const batch=db.batch();
-      calls.slice(i,i+400).forEach(c=>{ if(c&&c.id) batch.set(db.collection('calls').doc(String(c.id)), c); });
-      await batch.commit();
-    }
-    // Restore equipment into local STATE + the equipment mirror doc the app reads
-    if(Array.isArray(obj.equipment) && obj.equipment.length){
-      STATE.equipment=obj.equipment; 
-    }
-    if(Array.isArray(obj.numbers) && obj.numbers.length) STATE.numbers=obj.numbers;
-    if(Array.isArray(obj.locations) && obj.locations.length) STATE.locations=obj.locations;
-    save();
-    try{ renderCalls&&renderCalls(); renderHome&&renderHome(); renderInventory&&renderInventory(); renderEquipmentDashboard&&renderEquipmentDashboard(); }catch(e){}
-    showToast('✅ Restore complete');
-    logCallEvent && logCallEvent({id:'restore',callNum:''}, 'restore', {by:SESSION.unit, source:sourceLabel, calls:nCalls, equipment:nEq});
-  }catch(e){ showToast('⚠️ Restore error — see console'); console.warn('restore:', e); }
+  const old=document.getElementById('restorePick'); if(old) old.remove();
+  const ov=document.createElement('div'); ov.id='restorePick';
+  ov.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:18px;';
+  ov.innerHTML='<div style="background:#1e2a3a;border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:18px;width:100%;max-width:380px;max-height:82vh;display:flex;flex-direction:column;">'
+    +'<div style="font-size:16px;font-weight:800;color:#fff;">♻️ Bring back deleted calls</div>'
+    +'<div style="font-size:12px;color:rgba(255,255,255,.7);margin:5px 0 10px;line-height:1.45;">Backup from '+esc(when)+'. '+(miss.length===1?'This call is':'These '+miss.length+' calls are')+' in the backup but not in the app. Tick what you want back. Other calls are not touched. A call from the last 12 hours that was still open comes back open; older ones come back as cancelled.</div>'
+    +'<label style="display:flex;align-items:center;gap:10px;padding:8px 2px;color:#e6c463;font-size:13px;font-weight:700;"><input type="checkbox" id="rpAll" style="width:18px;height:18px;"> Select all</label>'
+    +'<div style="overflow-y:auto;flex:1;border-top:1px solid rgba(255,255,255,.14);">'
+    +miss.map((c,i)=>'<label style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.1);color:#fff;"><input type="checkbox" class="rpOne" data-i="'+i+'" style="width:18px;height:18px;flex-shrink:0;"><span style="min-width:0;font-size:13px;font-weight:700;">'+esc((c.callNum?'#'+c.callNum+' · ':'')+(cleanLabel(CALL_TYPE_LABELS[c.type]||c.type||'Call')))+'<br><span style="font-size:11px;font-weight:500;color:rgba(255,255,255,.65);">'+esc([c.town,c.createdAt?new Date(c.createdAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):''].filter(Boolean).join(' · '))+'</span></span></label>').join('')
+    +'</div><div style="display:flex;gap:10px;margin-top:12px;">'
+    +'<button id="rpNo" style="flex:1;padding:13px;background:rgba(255,255,255,.1);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;">Close</button>'
+    +'<button id="rpYes" disabled style="flex:1;padding:13px;background:#e6c463;color:#3a2c05;border:none;border-radius:10px;font-size:14px;font-weight:800;opacity:.45;">Bring back</button></div></div>';
+  document.body.appendChild(ov);
+  const ones=[...ov.querySelectorAll('.rpOne')], all=ov.querySelector('#rpAll'), yes=ov.querySelector('#rpYes');
+  const upd=()=>{ const n=ones.filter(x=>x.checked).length; yes.disabled=!n; yes.style.opacity=n?'1':'.45'; yes.textContent=n?'Bring back '+n:'Bring back'; all.checked=n===ones.length; };
+  all.onchange=()=>{ ones.forEach(x=>x.checked=all.checked); upd(); };
+  ones.forEach(x=>x.onchange=upd);
+  ov.querySelector('#rpNo').onclick=()=>ov.remove();
+  yes.onclick=async()=>{
+    const pick=ones.filter(x=>x.checked).map(x=>miss[+x.dataset.i]);
+    yes.disabled=true; yes.textContent='Restoring…';
+    try{
+      const made=await _writeRestoredCalls(pick);
+      ov.remove();
+      showToast('✅ '+made.length+' call'+(made.length>1?'s':'')+' brought back');
+      made.forEach(c=>{ try{ logCallEvent(c,'restore',{by:SESSION.unit, byName:SESSION.name, source:sourceLabel}); }catch(e){} });
+    }catch(e){ console.warn('restore:',e); showToast('⚠️ Restore failed — nothing or only part came back. Open it again to see what is still missing'); ov.remove(); }
+  };
 }
 // Admin reset-tab panel: last-backup status + list of recent cloud snapshots to restore.
 async function renderBackupPanel(){
   const line=document.getElementById('backupStatusLine');
   const list=document.getElementById('cloudBackupList');
   if(line){
-    const day=localStorage.getItem('cobc_backup_day');
-    line.innerHTML = day ? ('Last cloud snapshot on this device: <b>'+day+'</b>') : 'No snapshot recorded yet on this device.';
+    const day=localStorage.getItem('cobc_backup_day2');
+    line.innerHTML = day ? ('Daily backup last checked by this device: <b>'+day+'</b>') : 'No snapshot recorded yet on this device.';
   }
   if(!list) return;
   list.innerHTML='<div style="font-size:11px;color:var(--text3);">Loading cloud snapshots…</div>';
   try{
     const q=await firebase.firestore().collection('backups').orderBy('at','desc').limit(10).get();
     if(q.empty){ list.innerHTML='<div style="font-size:11px;color:var(--text3);">No cloud snapshots yet.</div>'; return; }
-    let html='<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;">Restore a cloud snapshot</div>';
+    let html='<div style="font-size:12px;font-weight:700;color:var(--text2);margin-bottom:6px;">Bring back deleted calls from a backup</div>';
     q.forEach(doc=>{
       const d=doc.data()||{};
       const when=d.at?new Date(d.at).toLocaleString():doc.id;
-      const nC=(d.calls||[]).length, nE=(d.equipment||[]).length;
+      const full=Array.isArray(d.callParts), nC=full?(d.callTotal||0):(d.calls||[]).length, nE=(d.equipment||[]).length;
       html+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(0,0,0,.03);border:1px solid var(--border2);border-radius:9px;padding:9px 11px;margin-bottom:6px;">'
-        +'<div style="min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">'+when+'</div><div style="font-size:11px;color:var(--text3);">'+nC+' calls · '+nE+' equipment</div></div>'
+        +'<div style="min-width:0;"><div style="font-size:12px;font-weight:700;color:var(--text);">'+when+'</div><div style="font-size:11px;color:var(--text3);">'+nC+' calls · '+nE+' equipment'+(full?'':' · recent calls only')+'</div></div>'
         +'<button class="btn-sm btn-ghost" style="flex-shrink:0;font-size:11px;padding:7px 11px;" onclick="restoreFromCloud(\''+doc.id+'\')">Restore</button></div>';
     });
     list.innerHTML=html;
@@ -22082,9 +22173,9 @@ async function renderBackupPanel(){
 }
 async function restoreFromCloud(docId){
   try{
-    const doc=await firebase.firestore().collection('backups').doc(docId).get();
-    if(!doc.exists){ showToast('Snapshot not found'); return; }
-    _applyRestore(doc.data(), 'cloud snapshot '+docId);
+    const d=await _readCloudBackup(docId);
+    if(!d){ showToast('Backup not found'); return; }
+    _applyRestore(d, 'cloud backup '+docId);
   }catch(e){ showToast('Could not load snapshot'); }
 }
 // ═════════════════════════════════════════════════════════════════
