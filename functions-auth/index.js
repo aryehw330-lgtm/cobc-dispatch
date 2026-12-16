@@ -424,9 +424,10 @@ exports.monthlyFullBackup = onSchedule(
   async () => { await runFullBackup(); }
 );
 
-// ── Daily app backup, 12:05 AM (Dec 2026) ───────────────────────────────────────
+// ── Daily app backup, 11:50 PM, saved under the NEXT day's date (Dec 2026) ───────────────────────────────────────
 // Writes backups/{date} (+ pieces) in the same format as the app's _writeCloudBackup, so the
-// app's Restore list can use it and no phone has to read a year of calls. If this ever fails,
+// app's Restore list can use it and no phone has to read a year of calls. (At 12:05 AM a phone
+// opened just after midnight got there first, Dec 16.) If this ever fails,
 // the first dispatch/admin phone of the day writes the copy itself.
 // Equipment, members and locations come from the Google Sheet, which only the phones load: they are
 // carried over from the last copy, and the first dispatch/admin phone of the day refreshes them.
@@ -435,7 +436,7 @@ const DAILY_PART_BYTES = 600 * 1024;
 const DAILY_KEEP_DAYS = 30;
 async function runDailyBackup() {
   const db = admin.firestore(), col = db.collection('backups'), now = Date.now();
-  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now));
+  const key = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(now + 15 * 60000));
   const cur = await col.doc(key).get();
   if (cur.exists && Array.isArray(cur.data().callParts)) { console.log('dailyBackup: ' + key + ' already done'); return; }
 
@@ -473,7 +474,7 @@ async function runDailyBackup() {
   }
 }
 exports.dailyBackup = onSchedule(
-  { schedule: 'every day 00:05', region: 'us-east1', timeZone: 'America/New_York', timeoutSeconds: 300, memory: '512MiB', retryCount: 2 },
+  { schedule: 'every day 23:50', region: 'us-east1', timeZone: 'America/New_York', timeoutSeconds: 300, memory: '512MiB', retryCount: 2 },
   async () => { await runDailyBackup(); }
 );
 
