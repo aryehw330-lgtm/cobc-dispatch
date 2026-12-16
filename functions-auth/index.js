@@ -12,6 +12,7 @@
  *                                       pause for the rest of the hour (stops scripts).
  *   { googleIdToken: "<jwt>" }       → Google One Tap credential, verified with Google.
  *   { googleAccessToken: "<token>" } → Google button flow, verified with Google.
+ *   { action: "refreshRole" }       → signed-in phone: new login if the sheet role changed.
  *   { action: "pk…" }                → Face ID / fingerprint (passkeys), see handlePasskey.
  *
  * Retired (2026-11-15): { email } alone and { pin } without unit — those let anyone
@@ -91,6 +92,56 @@ const b64u = (buf) => Buffer.from(buf).toString('base64url');
 async function ensureLoginEnabled(uid) {
   try { const u = await admin.auth().getUser(uid); if (u.disabled) await admin.auth().updateUser(uid, { disabled: false }); }
   catch (e) { /* user-not-found: first sign-in, nothing to do */ }
+}
+
+// ── Role changes (Dec 2026) ───────────────────────────────────────────────────
+// A login carries the member's role from the moment it was made. These keep it in step with
+// column E of the member sheet. serverState is blocked to every app user.
+const normRole = (r) => String(r || '').toLowerCase().split(',').map(x => x.trim()).filter(Boolean).sort().join(', ');
+const STAFF_ROLES = ['admin', 'dispatch', 'search supervisor', 'equipment'];
+// True when the old role allowed something the new one doesn't.
+const lostAccess = (was, now) => STAFF_ROLES.some(k => normRole(was).includes(k) && !normRole(now).includes(k));
+const mintedRef = () => admin.firestore().collection('serverState').doc('mintedRoles');
+// Remember which role we last gave this member (so the hourly check knows who is out of date).
+async function noteMinted(unit, role) {
+  try { await mintedRef().set({ roles: { [normUnit(unit)]: normRole(role) } }, { merge: true }); }
+  catch (e) { console.error('noteMinted failed', e); }
+}
+// A signed-in phone asks "did my role change?". The answer comes only from the member sheet.
+async function handleRefreshRole(req, res) {
+  const h = String(req.get('Authorization') || '');
+  let d = null;
+  try { d = await admin.auth().verifyIdToken(h.startsWith('Bearer ') ? h.slice(7) : '', true); } catch (e) { /* not signed in, or signed out by the server */ }
+  if (!d || d.authorized !== true || !d.unit) { res.status(401).json({ ok: false, error: 'Sign in first' }); return; }
+  const unit = normUnit(d.unit);
+  const m = await memberByUnit(unit);
+  const role = String((m && (m.status || m.role)) || '').trim().toLowerCase();
+  if (!m || !role) { res.json({ ok: false, error: 'Role not found' }); return; }
+  if (normRole(role) === normRole(d.role)) { await noteMinted(unit, role); res.json({ ok: true, same: true, role }); return; }
+  const token = await admin.auth().createCustomToken('member-' + unit, { authorized: true, unit: m.id || unit, role });
+  await noteMinted(unit, role);
+  console.log('refreshRole: BC-' + unit + ' ' + normRole(d.role) + ' -> ' + normRole(role));
+  res.json({ ok: true, role, token });
+}
+// Part of the hourly check: anyone who lost dispatch / admin / search supervisor / equipment and
+// whose phone hasn't picked it up is signed out. Skips itself if it would hit more than 5 people
+// at once (that means the sheet was misread, not that 5 people were demoted).
+async function signOutLostRoles(rosterRoles) {
+  const snap = await mintedRef().get();
+  const minted = (snap.exists && snap.data().roles) || {};
+  const save = {}, out = [];
+  for (const u of Object.keys(rosterRoles)) {
+    const now = normRole(rosterRoles[u]); if (!now) continue;
+    if (!minted[u]) save[u] = now;
+    else if (lostAccess(minted[u], now)) out.push(u);
+  }
+  if (out.length > 5) { console.error('roles: ' + out.length + ' people would be signed out, looks wrong, skipping'); out.length = 0; }
+  for (const u of out) {
+    try { await admin.auth().revokeRefreshTokens('member-' + u); save[u] = normRole(rosterRoles[u]); }
+    catch (e) { if (e.code === 'auth/user-not-found') save[u] = normRole(rosterRoles[u]); else console.error('roles: sign out failed BC-' + u, e); }
+  }
+  if (Object.keys(save).length) await mintedRef().set({ roles: save }, { merge: true });
+  return out.map(u => 'BC-' + u);
 }
 
 async function handlePasskey(req, res, body) {
@@ -184,6 +235,7 @@ async function handlePasskey(req, res, body) {
     const token = await admin.auth().createCustomToken('member-' + unit, {
       authorized: true, unit: m.id || unit, role: String(m.status || m.role || 'member').toLowerCase(),
     });
+    await noteMinted(unit, m.status || m.role || 'member');
     res.json({ ok: true, token, member: m });
     return;
   }
@@ -230,6 +282,11 @@ exports.getAuthToken = onRequest(
     if (typeof body.action === 'string' && body.action.startsWith('pk')) {
       try { await handlePasskey(req, res, body); }
       catch (e) { console.error('passkey error:', e); res.status(500).json({ ok: false, error: 'Face ID service error' }); }
+      return;
+    }
+    if (body.action === 'refreshRole') {
+      try { await handleRefreshRole(req, res); }
+      catch (e) { console.error('refreshRole error:', e); res.status(500).json({ ok: false, error: 'Could not check the role' }); }
       return;
     }
     const pin = body.pin ? String(body.pin).trim() : '';
@@ -299,6 +356,7 @@ exports.getAuthToken = onRequest(
     try {
       await ensureLoginEnabled(uid);
       customToken = await admin.auth().createCustomToken(uid, claims);
+      await noteMinted(memberData.id, claims.role);
     } catch (err) {
       console.error('createCustomToken failed:', err);
       res.status(500).json({ ok: false, error: 'Token generation failed' });
@@ -316,12 +374,12 @@ exports.getAuthToken = onRequest(
 // Safety: if the member list can't be read or looks wrong (fewer than 50 people),
 // it does nothing — a glitch must never sign everyone out.
 exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region: 'us-east1', timeZone: 'America/New_York' }, async () => {
-  let roster; const names = {};
+  let roster; const names = {}, rosterRoles = {};
   try {
     const r = await fetch(await _membersUrl(), { redirect: 'follow' });
     const j = await r.json();
     roster = new Set((j.members || []).map(m => normUnit(m.id || m.unit)).filter(Boolean));
-    (j.members || []).forEach(m => { const u = normUnit(m.id || m.unit); if (u) names[u] = String(m.name || ((m.firstName || '') + ' ' + (m.lastName || ''))).toLowerCase().replace(/[^a-z]/g, ''); });
+    (j.members || []).forEach(m => { const u = normUnit(m.id || m.unit); if (u) rosterRoles[u] = m.status || m.role || ''; if (u) names[u] = String(m.name || ((m.firstName || '') + ' ' + (m.lastName || ''))).toLowerCase().replace(/[^a-z]/g, ''); });
   } catch (e) { console.error('cutOff: roster fetch failed, skipping', e); return; }
   if (roster.size < 50) { console.error('cutOff: roster looks wrong (' + roster.size + '), skipping'); return; }
 
@@ -358,6 +416,9 @@ exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region
     }
     await ref.set({ names, at: Date.now() });
   } catch (e) { console.error('cutOff: reassigned check failed', e); }
+  let lost = [];
+  try { lost = await signOutLostRoles(rosterRoles); } catch (e) { console.error('cutOff: role check failed', e); }
+  console.log('cutOff: lost access (signed out)=' + (lost.join(', ') || 'none'));
   console.log('cutOff: roster=' + roster.size + ' cut off=' + (cut.join(', ') || 'none') + ' reassigned (signed out)=' + (reassigned.join(', ') || 'none'));
 });
 
