@@ -3846,11 +3846,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612161227';
-const APP_BUILD = 'Build 2026-12-16 12:27';
+const APP_BUILD_ID = '202612161246';
+const APP_BUILD = 'Build 2026-12-16 12:46';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-16', notes:['Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'Command Center and Missing Person search: cleaner screen, main buttons always at the bottom, and you can see who is free, on a call or has no signal.', 'In a search or command, the red bar tells you when your location is being shared, or if it is off.', 'Missing Person search: tap “Ask to join” on the call, and you are added once you are approved.', 'Admins and Search Supervisors: start a search right from the Missing Person call. The address and notes fill in for you.', 'Search photos: add up to 6 of the missing person. Tap one to see it full screen, pinch to zoom, swipe for the next.', 'Role changes now reach the member’s phone by themselves. No need to sign out and back in.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
+  { date:'2026-12-16', notes:['Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'Command Center and Missing Person search: cleaner screen, main buttons always at the bottom, and you can see who is free, on a call or has no signal.', 'In a search or command, the red bar tells you when your location is being shared, or if it is off.', 'Missing Person search: tap “Ask to join” on the call, and you are added once you are approved.', 'Admins and Search Supervisors: start a search right from the Missing Person call. The address and notes fill in for you.', 'Search photos: add up to 6 of the missing person. Tap one to see it full screen, pinch to zoom, swipe for the next.', 'Role changes now reach the member’s phone by themselves. No need to sign out and back in.', 'Fixed: after signing in, a search or command that was already on could be missing until you reopened the app.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.','Bottom tabs are a little bigger.','Call cards: a little more room between sections; call number and time quieter.'] },
@@ -8592,6 +8592,7 @@ function _signOutNow() {
   try { localStorage.removeItem('cobc_session'); } catch(e){}
   try { stopShiftBannerTimer&&stopShiftBannerTimer(); } catch(e){}
   try { stopAppHeartbeat&&stopAppHeartbeat(); } catch(e){}
+  try { const _sl=_isNativeApp()&&Capacitor.Plugins.SearchLocation; if(_sl) _sl.stop().catch(()=>{}); } catch(e){}   // Android app: stop sharing location
   try { SESSION={role:null,unit:null,name:null}; } catch(e){}
   // Reload to a clean state. replace() avoids leaving the signed-in page in history.
   try { location.replace(location.pathname + location.search); }
@@ -16477,6 +16478,7 @@ function showInstallInstructions() {
   showAddToHomePrompt(true);
 }
 function showAddToHomePrompt(force){
+  if(_isNativeApp()) return;   // the Play Store app is already an app
   const isStandalone = window.navigator.standalone===true || window.matchMedia('(display-mode: standalone)').matches;
   if(isStandalone && !force) return; // already installed
   if(!force && localStorage.getItem('cobc_a2hs_seen')) return; // only once
@@ -25391,7 +25393,7 @@ function fmtMemberBadgeD(memberStr) {
   };
 })();
 </script>
-<script src="command-mode.js?v=20261216g"></script>
+<script src="command-mode.js?v=20261216h"></script>
 <script>
 // TEST APP banner (Dec 2026) - always visible so the test app is never mistaken for the real one.
 (function(){ try{ if(typeof IS_TEST_APP==='undefined' || !IS_TEST_APP) return;

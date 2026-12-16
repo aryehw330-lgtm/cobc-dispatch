@@ -72,7 +72,13 @@
     try{
       db().collection('config').doc('commandMode').onSnapshot(function(doc){
         _cmState=doc.exists?doc.data():null; _cmOnStateChange();
-      }, function(e){ console.warn('[command] state sub',e); });
+      }, function(e){
+        // Asked before sign-in was ready (fresh sign-in, or a phone that restores it slowly): the
+        // database refuses and never calls back. Wait for the sign-in, then ask again (Dec 16 2026).
+        console.warn('[command] state sub',e&&e.code);
+        var again=function(){ var u=null; try{ u=firebase.auth().currentUser; }catch(x){} if(!u){ setTimeout(again,1000); return; } _cmReady=false; initCommandMode(); };
+        setTimeout(again,1500);
+      });
     }catch(e){ console.warn('[command] init',e); }
   }
   function _cmOnStateChange(){
@@ -181,7 +187,51 @@
   var _cmGeoOff=false;   // this phone is blocking location
   function _cmSetGeoOff(v){ if(_cmGeoOff!==v){ _cmGeoOff=v; _cmRenderBanner(); } }
   function cmGeoHelp(){ _cmSheet('📍 Location is off','<div style="font-size:14px;color:#374151;line-height:1.55;">Command can\'t see you on the map until you allow location.<br><br><b>iPhone:</b> Settings → Privacy &amp; Security → Location Services → Safari Websites → While Using.<br><br><b>Android:</b> Settings → Apps → COBC Dispatch → Permissions → Location → Allow.<br><br>Then close this app and open it again.</div>'); }
+  // ── Android app 1.2+: the phone itself shares the location, also with the screen off or in a
+  // pocket (Dec 2026). iPhone, browsers and older Android apps keep sharing while the app is open.
+  var _cmNatOn=false, _cmNatBusy=false, _cmNatWant=false, _cmNatSwept=false;
+  function _cmNative(){ try{ var C=window.Capacitor; return (C&&C.isNativePlatform&&C.isNativePlatform()&&C.isPluginAvailable&&C.isPluginAvailable('SearchLocation'))?C.Plugins.SearchLocation:null; }catch(e){ return null; } }
+  function _cmNatOk(v){ try{ var k='cobc_bg_location_ok'; if(v!==undefined) localStorage.setItem(k,v); return localStorage.getItem(k)||''; }catch(e){ return ''; } }
+  // Asked once, before the phone's own location question.
+  function _cmNatAsk(){
+    if(document.getElementById('cmLocAsk')) return;
+    var ov=document.createElement('div'); ov.id='cmLocAsk'; ov.style.cssText='position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:18px;';
+    ov.innerHTML='<div role="dialog" aria-label="Share your location" style="background:#fff;border-radius:18px;max-width:380px;width:100%;padding:22px;box-sizing:border-box;"><div style="font-size:19px;font-weight:800;color:#111827;margin-bottom:8px;">📍 Share your location?</div>'
+      +'<div style="font-size:15px;color:#374151;line-height:1.5;">You are on a '+(cmIsMissing()?'search':'command night')+'. COBC Dispatch collects your location so command can see you on the map, <b>even when the app is closed or the screen is off</b>.<br><br>It stops when you leave or when the '+(cmIsMissing()?'search':'night')+' ends. A notification shows the whole time, with a Stop button.</div>'
+      +'<button data-v="yes" style="width:100%;margin-top:18px;background:#1e3a5f;color:#fff;border:none;border-radius:12px;padding:14px;font-size:16px;font-weight:800;cursor:pointer;font-family:inherit;">Share my location</button>'
+      +'<button data-v="open" style="width:100%;margin-top:8px;background:#f1f5f9;color:#111827;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">Only while the app is open</button></div>';
+    ov.onclick=function(e){ var b=e.target.closest('button'); if(!b) return; ov.remove(); _cmNatOk(b.dataset.v); if(_cmNatWant) _cmStartShare(); };
+    document.body.appendChild(ov);
+  }
+  function _cmNatStart(){
+    var P=_cmNative(); if(!P||_cmNatOn||_cmNatBusy) return; if(_cmNatTimer&&!arguments[0]) return; if(document.visibilityState!=='visible') return;   // Android allows a start only while the app is on screen
+    var u=null; try{ u=firebase.auth().currentUser; }catch(e){} if(!u||!u.refreshToken) { setTimeout(function(){ if(_cmNatWant) _cmNatStart(); },3000); return; }
+    var o=firebase.app().options; _cmNatBusy=true;
+    P.start({ unit:myUnit(), name:(SESSION&&SESSION.name)||'', refreshToken:u.refreshToken, apiKey:o.apiKey, project:o.projectId, startedAt:(_cmState&&_cmState.startedAt)||0, missing:cmIsMissing() })
+      .then(function(){ _cmNatBusy=false; _cmNatOn=true; _cmSetGeoOff(false); if(!_cmNatWant) _cmNatStop(); else _cmRenderBanner(); })
+      .catch(function(e){ _cmNatBusy=false; if(e&&e.code==='denied'){ _cmSetGeoOff(true); _cmNatWatch(); } else if(!e||e.code!=='background'){ _cmNatOk('open'); if(_cmNatWant) _cmStartShare(); } });
+  }
+  // Refused (or another permission question was up at that moment): start as soon as it is allowed.
+  var _cmNatTimer=null;
+  function _cmNatWatch(){
+    if(_cmNatTimer) return;
+    _cmNatTimer=setInterval(function(){
+      if(!_cmNatWant||_cmNatOn){ clearInterval(_cmNatTimer); _cmNatTimer=null; return; } if(document.visibilityState!=='visible') return;
+      var P=_cmNative(); if(P) P.status().then(function(r){ if(r&&r.allowed&&!_cmNatOn) _cmNatStart(true); }).catch(function(){});
+    },4000);
+  }
+  function _cmNatStop(){ var P=_cmNative(); _cmNatOn=false; if(P) try{ P.stop().catch(function(){}); }catch(e){} }
+  // Back on screen: start it if it isn't running (added to a search while the phone was away, or Stop was tapped).
+  document.addEventListener('visibilitychange',function(){
+    if(document.visibilityState!=='visible'||!_cmNatWant||_cmNatOk()!=='yes') return; var P=_cmNative(); if(!P) return;
+    P.status().then(function(r){ _cmNatOn=!!(r&&r.running); if(!_cmNatOn&&(r&&r.allowed)) _cmNatStart(true); }).catch(function(){});
+  });
   function _cmStartShare(){
+    if(_cmNative()){
+      _cmNatWant=true;
+      if(_cmNatOk()==='yes'){ if(!_cmWakeLock) _cmRequestWakeLock(); _cmNatStart(); return; }
+      if(_cmNatOk()!=='open'){ _cmNatAsk(); return; }
+    }
     if(_cmShareTimer||_cmWatchId!=null||!navigator.geolocation) return;
     var MOVE_M=25; // meters of movement (e.g. a turn) that trigger an early write, ahead of the 30s heartbeat
     var lastWrite=null; // {lat,lng,at}
@@ -228,8 +278,8 @@
     _cmRenderBanner();
   }
   function _cmReleaseWakeLock(){ try{ if(_cmWakeLock){ _cmWakeLock.release().catch(function(){}); } }catch(e){} _cmWakeLock=null; }
-  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible'&&_cmShareTimer&&!_cmWakeLock) _cmRequestWakeLock(); });
-  function _cmStopShare(){ if(_cmShareTimer){ clearInterval(_cmShareTimer); _cmShareTimer=null; } if(_cmWatchId!=null&&navigator.geolocation){ navigator.geolocation.clearWatch(_cmWatchId); _cmWatchId=null; } _cmReleaseWakeLock(); }
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible'&&(_cmShareTimer||_cmNatWant)&&!_cmWakeLock) _cmRequestWakeLock(); });
+  function _cmStopShare(){ if(_cmNatWant||!_cmNatSwept){ _cmNatWant=false; _cmNatSwept=true; _cmNatStop(); var ask=document.getElementById('cmLocAsk'); if(ask) ask.remove(); } if(_cmShareTimer){ clearInterval(_cmShareTimer); _cmShareTimer=null; } if(_cmWatchId!=null&&navigator.geolocation){ navigator.geolocation.clearWatch(_cmWatchId); _cmWatchId=null; } _cmReleaseWakeLock(); }
 
   // ── Member banner ──────────────────────────────────────────────────────────
   function _cmRenderBanner(){
