@@ -100,7 +100,7 @@
       if(staleFor<CM_NUDGE_STALE_MS) return;
       if(now-(_cmLastNudge[u]||0)<CM_NUDGE_COOLDOWN_MS) return;
       _cmLastNudge[u]=now;
-      try{ sendPush({ target:'unit', unit:u, title:'🔍 Search — check in', body:'Reopen the app to resume sharing your location. Tip: send 2 members per call — one keeps this app open (screen won\'t lock while it\'s open), the other navigates.', url:'/cobc-dispatch/', urgent:false }); _cmAddLog('📍 Auto-nudged BC-'+u+' (no signal '+Math.round(staleFor/60000)+'m)','roster'); }catch(e){}
+      try{ sendPush({ target:'unit', unit:u, title:'🔍 Your location stopped', body:'Open the app to share it again. With 2 members, one keeps the app open and the other navigates.', url:'/cobc-dispatch/', urgent:false }); _cmAddLog('📍 Auto-nudged BC-'+u+' (no signal '+Math.round(staleFor/60000)+'m)','roster'); }catch(e){}
     });
   }
   // ── Dispatcher shift-change sync: as new dispatchers come on duty during an active op,
@@ -550,9 +550,9 @@
             var _t=(type==='missing'?'🔍 Missing Person':'🎖️ Command Event');
             var _loc=call.town?(call.address?(call.address+', '+call.town):call.town):(call.address||'');
             var _body=(type==='missing'
-              ? ('Search started'+(subject&&subject.name?(' — '+subject.name):'')+(_loc?(' · last seen '+_loc):''))
-              : ('Command event started'+(_loc?(' — '+_loc):'')));
-            setTimeout(function(){ try{ sendPush({ target:'all', title:'🚨 '+_t+' #'+(call.callNum||''), body:_body, url:'/cobc-dispatch/', callId:call.id, urgent:'true' }); }catch(e){} }, 200);
+              ? ([subject&&subject.name?subject.name:'', _loc?('Last seen '+_loc):''].filter(Boolean).join(' · ')||'Open the app for details')
+              : (_loc||'Open the app for details'));
+            setTimeout(function(){ try{ sendPush({ target:'all', title:'🚨 '+(type==='missing'?'Missing Person search started':'Command event started')+(call.callNum?(' · Call #'+call.callNum):''), body:_body, url:'/cobc-dispatch/', callId:call.id, urgent:'true' }); }catch(e){} }, 200);
           }catch(e){}
           resolve(call.id);
         };
@@ -914,13 +914,16 @@
     var m={ responder_pending:'Requested to respond', responder_approved:'Responder approved', auto_approved:'Auto-approved (urgent)', completed:'Call completed', cancelled:'Call cancelled', created:'Call created', escalated:'Escalated to urgent', deescalated:'De-escalated' };
     return (m[e.action]||String(e.action||'update').replace(/_/g,' '))+who;
   }
+  // Alert wording helpers live in index.html; these fall back safely if a phone still has the older page cached.
+  function _nType(c){ try{ if(typeof window._nType==='function') return window._nType(c); }catch(e){} return String((c&&c.type)||'').replace('other:','').replace(/_/g,' '); }
+  function _nWhat(c){ try{ if(typeof window._nWhat==='function') return window._nWhat(c); }catch(e){} return [_nType(c), (c&&c.address)||'', (c&&c.town)||''].filter(Boolean).join(' · '); }
   function _cmSyncCall(c){ try{ if(typeof firestoreUpsertCall==='function') firestoreUpsertCall(c); else db().collection('calls').doc(String(c.id)).set(c,{merge:true}); }catch(e){} try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); }catch(e){} }
   function cmEscalate(id){
     var c=(STATE.calls||[]).find(function(x){ return x.id===id; }); if(!c) return;
     var to=c.priority==='urgent'?'normal':'urgent'; c.priority=to;
     try{ if(typeof logCallEvent==='function') logCallEvent(c, to==='urgent'?'escalated':'deescalated', {by:myUnit()}); }catch(e){}
     _cmSyncCall(c); _cmAddLog((to==='urgent'?'▲ Escalated':'▽ De-escalated')+' call #'+(c.callNum||'')+' by BC-'+myUnit(),'status');
-    if(to==='urgent'){ cmMembers().forEach(function(mm){ try{ sendPush({ target:'unit', unit:U(mm.unit), title:'🚨 Escalated', body:'Call #'+(c.callNum||'')+' escalated to URGENT', url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} }); }
+    if(to==='urgent'){ cmMembers().forEach(function(mm){ try{ sendPush({ target:'unit', unit:U(mm.unit), title:'🚨 Call #'+(c.callNum||'')+' is now URGENT', body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} }); }
     showToast(to==='urgent'?'🚨 Escalated':'De-escalated'); _cmCallPopup(id);
   }
   function _cmCallTypeLabel(c){ var r=(c&&c.type)||''; return cleanLabel?cleanLabel(r.indexOf('other:')===0?r.replace('other:',''):(CALL_TYPE_LABELS[r]||r)):r; }
@@ -1216,7 +1219,7 @@
   function cmNudgeMember(u){
     u=U(u);
     try{
-      sendPush({ target:'unit', unit:u, title:(cmIsMissing()?'🔍 Search':'🎖️ Command')+' — check in', body:'Reopen the app to resume sharing your location. Tip: send 2 members per call — one keeps this app open (screen won\'t lock while it\'s open), the other navigates.', url:'/cobc-dispatch/', urgent:false });
+      sendPush({ target:'unit', unit:u, title:(cmIsMissing()?'🔍':'🎖️')+' Your location stopped', body:'Open the app to share it again. With 2 members, one keeps the app open and the other navigates.', url:'/cobc-dispatch/', urgent:false });
       _cmAddLog('📍 Nudged BC-'+u+' to resume GPS by BC-'+myUnit(),'roster');
       showToast('Nudge sent to BC-'+u);
     }catch(e){ showToast('Could not send nudge'); }
@@ -1305,8 +1308,8 @@
     try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){}
     try{ if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } }catch(e){}
     // Direct heads-up to the assigned unit + the standard "Assigned to Call" broadcast everyone sees
-    try{ sendPush({ target:'unit', unit:n.unit, title:'🎖️ Command assignment', body:'Assigned to Call '+(c.callNum?('#'+c.callNum):'')+' — '+(c.town||''), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
-    try{ sendPush({ target:'all', title:'Assigned to Call', body:'#'+(c.callNum||'')+' · BC-'+n.unit+' is responding — '+(c.town||''), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
+    try{ sendPush({ target:'unit', unit:n.unit, title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
+    try{ sendPush({ target:'all', title:'BC-'+n.unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
     _cmAddLog('➡️ BC-'+n.unit+' assigned to call '+(c.callNum?('#'+c.callNum):'')+' ('+n.miles.toFixed(1)+' mi)','assign');
     showToast('Assigned BC-'+n.unit); var s=document.getElementById('cmSheet'); if(s) s.remove();
   }
@@ -1322,8 +1325,8 @@
     try{ db().collection('calls').doc(String(c.id)).update({ responders:c.responders, status:c.status }); }catch(e){}
     try{ if(typeof save==='function') save(); if(typeof renderCalls==='function') renderCalls(); if(typeof renderHome==='function') renderHome(); }catch(e){}
     try{ if(!cmIsMissing()){ _cmBuildStats(); _cmRenderCallRows(); } }catch(e){}
-    try{ sendPush({ target:'unit', unit:unit, title:'🎖️ Command assignment', body:'Assigned to Call '+(c.callNum?('#'+c.callNum):'')+' — '+(c.town||''), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
-    try{ sendPush({ target:'all', title:'Assigned to Call', body:'#'+(c.callNum||'')+' · BC-'+unit+' is responding — '+(c.town||''), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
+    try{ sendPush({ target:'unit', unit:unit, title:'🎖️ You\'re assigned · Call #'+(c.callNum||''), body:_nWhat(c), url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){}
+    try{ sendPush({ target:'all', title:'BC-'+unit+' on Call #'+(c.callNum||''), body:[_nType(c), c.town].filter(Boolean).join(', '), url:'/cobc-dispatch/?page=dispatch', callId:c.id }); }catch(e){}
     _cmAddLog('➡️ BC-'+unit+' assigned to call '+(c.callNum?('#'+c.callNum):'')+' by BC-'+myUnit(),'assign');
     showToast('Assigned BC-'+unit); setTimeout(function(){ _cmMemberPopup(unit); },300);
   }
@@ -1355,7 +1358,7 @@
     _cmRosterChange(add, []).then(function(saved){
       if(_cmState) _cmState.members=saved;   // the snapshot reconciles too
       _cmAddLog('➕ Added '+add.map(function(a){ return 'BC-'+a.unit; }).join(', '),'roster');
-      add.forEach(function(a){ try{ sendPush({ target:'unit', unit:a.unit, title:(cmIsMissing()?'🔍 Search':'🎖️ Command'), body:'You\'ve been added — location sharing is on. Open the app.', url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} });
+      add.forEach(function(a){ try{ sendPush({ target:'unit', unit:a.unit, title:(cmIsMissing()?'🔍 You\'re on the search':'🎖️ You\'re on the command team'), body:'Location sharing is on. Open the app.', url:'/cobc-dispatch/?page=dispatch', urgent:'true' }); }catch(e){} });
       var s=document.getElementById('cmSheet'); if(s) s.remove(); _cmPick={}; _cmBuildSidebar(); showToast('Added '+add.length);
     }).catch(function(e){ console.warn('[command] add members failed',e); showToast('Could not add — '+((e&&e.code)||'error')); });
   }
@@ -1389,7 +1392,7 @@
     var mem=(STATE.members||[]); var add=picked.map(function(u){ var m=mem.find(function(x){ return U(x.unit||x.id)===u; }); return { unit:u, name:m?((m.firstName||m.name||'')+' '+(m.lastName||'')).trim():'', addedBy:myUnit(), at:Date.now() }; });
     db().collection('config').doc('commandMode').update({ viewers:cmViewers().concat(add) }).then(function(){
       _cmAddLog('👁 Added watcher'+(add.length>1?'s':'')+' '+add.map(function(a){ return 'BC-'+a.unit; }).join(', '),'roster');
-      add.forEach(function(a){ try{ sendPush({ target:'unit', unit:a.unit, title:(cmIsMissing()?'🔍 Search':'🎖️ Command')+' — watch access', body:'You can now watch the live '+(cmIsMissing()?'search':'command center')+'. Open the app → Settings.', url:'/cobc-dispatch/?page=more', urgent:'false' }); }catch(e){} });
+      add.forEach(function(a){ try{ sendPush({ target:'unit', unit:a.unit, title:(cmIsMissing()?'🔍 You can watch the search':'🎖️ You can watch the command center'), body:'Open the app → Settings.', url:'/cobc-dispatch/?page=more', urgent:'false' }); }catch(e){} });
       _cmPick={}; showToast('Added '+add.length+' watcher'+(add.length>1?'s':'')); cmManageViewers();
     }).catch(function(){ showToast('Could not add'); });
   }

@@ -3837,11 +3837,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612160001';
-const APP_BUILD = 'Build 2026-12-16 00:01';
+const APP_BUILD_ID = '202612161052';
+const APP_BUILD = 'Build 2026-12-16 10:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-16', notes:['New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
+  { date:'2026-12-16', notes:['Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
   { date:'2026-12-11', notes:['New in Settings: Call Details Look — Auto (follows your phone\'s light/dark mode), ☀️ Light or 🌙 Dark, for the call details screen.','Call details: the same short waiver bar (Waiver not signed · Open · Text caller) for everyone, and calmer big buttons.','Call cards are cleaner: 📍 address, ℹ️ call type and car, 📝 note, all the same size. Shorter street names, a lighter underline, and no date on today\'s calls.','Request Backup fits on one line.','On Scene: after you tap it, your card shows ✓ On scene in the same spot, so the other buttons don\'t jump. Fixed a short flicker back to En Route.','Your ETA now sits under the BC badges, and it\'s hidden on calls you\'re already on (your badge already shows it).','BC badges: all the same size, the arrival line is bigger, and ✓ shows who\'s on scene.','Long store names fit on one line, with the street and town always in full.','New call: Silent, Interstate and Draft switches on one line, with Cancel under them. Cancel asks before throwing away a call you started.','Call cards: no empty gap under short addresses.','Timer uses a plain stopwatch on every phone.','Member call cards: Details on the left, Call Caller on the right.','Short addresses show bigger, so they are easier to tap.','Fixed: the call card no longer jumps when you tap On Scene.','Addresses are a little bigger on every card.','The car stays in one piece: if it does not fit next to the call type, it moves to its own line.','iPhone: header sits a little higher.','Call type and car keep their dot when they fit on one line.','Call cards: icons lined up on the left, wider info box.','iPhone: bottom tabs sit lower.','Smaller OPEN / EN ROUTE / ON SCENE label on call cards.','iPhone: tabs no longer jump when the app opens.','Bottom tabs are a little bigger.','Call cards: a little more room between sections; call number and time quieter.'] },
@@ -4573,8 +4573,8 @@ async function sendTestPush() {
     await sendPush({
       target: 'unit',
       unit: String(SESSION.unit),
-      title: '🔔 COBC Test',
-      body: 'Push notifications are working! ✅',
+      title: '🔔 Test alert',
+      body: 'Your notifications are working ✅',
       url: '/cobc-dispatch/',
       urgent: 'true'
     });
@@ -4677,7 +4677,19 @@ const _normUnitPg = (u) => String(u || '').trim().toUpperCase().replace(/^BC-?/,
 //               "#412 · BC-50, BC-52 responding — Lockout, Teaneck · Also on call: BC-60"
 //               "#412 · BC-50, BC-52 — Lockout, Teaneck"   (older app versions)
 function _mineAlertText(title, body, myUnit) {
-  if (!myUnit || !/Assigned to Call/i.test(String(title || ''))) return null;
+  if (!myUnit) return null;
+  const _t = String(title || ''), _b = String(body || '');
+  // Dec 16 2026 wording:  title "BC-50, BC-52 on Call #412"   body "Car Lockout, Teaneck · With BC-60"
+  const n = /^((?:BC-|Interstate).*) on Call #(\S*)$/i.exec(_t);
+  if (n) {
+    const on = (n[1].match(/BC-?\d+/gi) || []).map(_normUnitPg);
+    if (on.indexOf(myUnit) < 0) return null;
+    const w = /^(.*?)\s*·\s*With\s+(BC-.*)$/i.exec(_b);
+    const rest = on.concat(w ? (w[2].match(/\d+/g) || []).map(_normUnitPg) : []).filter((u, i, a) => u !== myUnit && a.indexOf(u) === i).map((u) => 'BC-' + u);
+    return { t: '✅ Approved to respond · Call #' + n[2], b: (w ? w[1] : _b) + (rest.length ? ' · With ' + rest.join(', ') : '') };
+  }
+  // Older wording (a phone that hasn't updated yet can still send it)
+  if (!/Assigned to Call/i.test(_t)) return null;
   const b = String(body || '');
   const m = /^#(\S*)\s*·\s*(.+?)\s+(is\s+)?responding\s*—\s*(.*)$/i.exec(b) || /^#(\S*)\s*·\s*((?:BC-?\d+\s*,?\s*)+)()—\s*(.*)$/i.exec(b);
   if (!m) return null;
@@ -4687,8 +4699,8 @@ function _mineAlertText(title, body, myUnit) {
   const am = /^(.*?)\s*·\s*Also on call:\s*(.*)$/i.exec(place);
   if (am) { place = am[1]; also = (am[2].match(/\d+/g) || []).map(_normUnitPg); }
   const others = units.concat(also).filter((u, i, a) => u !== myUnit && a.indexOf(u) === i).map((u) => 'BC-' + u);
-  const t = (m[3] && units.length === 1) ? ('✅ Approved to respond to call #' + m[1]) : ('✅ You\'re assigned to call #' + m[1]);
-  return { t: t, b: (others.length ? 'With ' + others.join(', ') + ' — ' : '') + place };
+  const t = '✅ Approved to respond · Call #' + m[1];
+  return { t: t, b: place + (others.length ? ' · With ' + others.join(', ') : '') };
 }
 async function sendPush(payload) {
   if (IS_TEST_APP && payload && (payload.waText || payload.waChat)) { const { waText, waChat, ...noWa } = payload; payload = noWa; }   // test app: no WhatsApp
@@ -4924,12 +4936,17 @@ function _sendGroupWA(){
 
 // "🚗 BC-24 is responding to call #142"
 // "BC-38 and BC-97" / "BC-97, BC-37 and BC-23"
+// Alert wording (owner, Dec 16 2026): title = what happened + Call #, message = type · place. Keep them short.
+function _nType(call){ const t=String((call&&call.type)||''); return cleanLabel(t.startsWith('other:')?t.replace('other:',''):(CALL_TYPE_LABELS[t]||t)).replace(/\s*Quantity:\s*/,' x'); }
+function _nWhat(call){ return [_nType(call), fmtLoc(call)].filter(Boolean).join(' · '); }
+function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
+function _nNewTitle(call){ const urg=_nUrgent(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT #':'New Call #')+(call.callNum||'')+' · '+_nType(call); }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
 function _thanksBody(call){
   try{
     const seen=new Set(), units=[];
     (call.responders||[]).forEach(r=>{ const u=String((r&&r.unit)||r||'').replace(/^BC-?/i,'').trim(); if(u && !seen.has(u)){ seen.add(u); units.push(_bcName(u)); } });
-    if(units.length) return `Thank you ${_waJoinUnits(units)} for responding`;
+    if(units.length) return `Thank you ${_waJoinUnits(units)}`;
   }catch(e){}
   return `Thank you for responding`;
 }
@@ -5010,8 +5027,8 @@ async function sendTestPush() {
   await sendPush({
     target: 'unit',
     unit: String(SESSION.unit),
-    title: '🔔 COBC Test',
-    body: 'Push notifications are working! ✅',
+    title: '🔔 Test alert',
+    body: 'Your notifications are working ✅',
     url: '/cobc-dispatch/',
     urgent: 'true'
   });
@@ -11282,8 +11299,8 @@ async function _createCallInner() {
     // Phone alert to every Admin + Search Supervisor (not the person who made it).
     try{
       const _me=String(SESSION.unit||'').replace(/^BC-?/i,'');
-      const _apTitle=(call.isTest?'🧪 TEST — ':'')+'🔍 Missing Person — needs your approval';
-      const _apBody=(call.address?call.address+' · ':'')+'Intake by BC-'+_me+'. Open the app to approve or reject.';
+      const _apTitle=(call.isTest?'🧪 TEST — ':'')+'🔍 Missing Person · needs approval';
+      const _apBody=(call.address?call.address+' · ':'')+'From BC-'+_me+' · tap to review';
       // Every approver EXCEPT the person who made it — they already see the red banner, and if they
       // approve it themselves a push would just be a double (owner, Nov 23: "make sure no doubles go out").
       const _apUnits=_dedupeUnits([..._adminUnits(), ..._searchSupUnits()]).filter(u=>String(u)!==_me).map(String);
@@ -11306,8 +11323,8 @@ async function _createCallInner() {
 setTimeout(() => {
       sendPush({
       target: 'all',
-      title: (call.isTest?'🧪 TEST — ':'') + ((priority === 'high' || priority === 'urgent') ? `🚨 URGENT COBC Call #${call.callNum||''}` : `New COBC Call #${call.callNum||''}`),
-      body: `${_typeLabel} — ${fmtLoc(call)}`,
+      title: _nNewTitle(call),
+      body: fmtLoc(call),
       url: '/cobc-dispatch/',
       urgent: priority === 'high' || priority === 'urgent' ? 'true' : 'false',
       callId: call.id,
@@ -11712,8 +11729,8 @@ function confirmRespond() {
 
   // Push notification: on-duty dispatchers + every admin.
   const typeLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const pushTitle = `📲 Response Request — BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')}`;
-  const pushBody  = `${SESSION.name}${isObserver?' (Observer)':''} · ${typeLabel} at ${fmtLoc(call)} · ETA ${eta} min${notes?' · '+notes:''}`;
+  const pushTitle = `📲 BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')} wants ${isObserver?'to observe ':''}Call #${call.callNum||''}`;
+  const pushBody  = `ETA ${eta} min · ${_nWhat(call)}${notes?' · '+notes:''}`;
 
   // One alert per person: on-duty dispatchers (or all dispatchers if nobody is on duty) + admins,
   // de-duplicated, so someone who is both dispatcher and admin gets it ONCE.
@@ -11738,7 +11755,7 @@ function requestWithdraw(id){
   renderCalls(); renderHome();
   showToast('Request sent to dispatch');
   const _lbl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  setTimeout(()=>{ try{ sendPush({target:'dispatchers',title:`✕ BC-${myU} wants OFF Call #${call.callNum||''}`,body:`${_lbl} — ${fmtLoc(call)} · approve to remove them`,url:'/cobc-dispatch/?page=dispatch',callId:id}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendPush({target:'dispatchers',title:`✕ BC-${myU} wants OFF Call #${call.callNum||''}`,body:_nWhat(call),url:'/cobc-dispatch/?page=dispatch',callId:id}); }catch(e){} },0);
 }
 // Dispatch approves the withdrawal — removes the responder from the call.
 function approveWithdraw(callId, unit){
@@ -11752,7 +11769,7 @@ function approveWithdraw(callId, unit){
   try{ renderCallDetail(callId); }catch(e){}
   renderCalls(); renderHome();
   showToast('✅ BC-'+u+' removed from call');
-  setTimeout(()=>{ try{ sendPush({target:'unit',unit:u,title:'✓ Off the call',body:`Dispatch confirmed — you're no longer on Call #${call.callNum||''}.`,url:'/cobc-dispatch/'}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendPush({target:'unit',unit:u,title:`✓ You're off Call #${call.callNum||''}`,body:'Dispatch approved your request.',url:'/cobc-dispatch/'}); }catch(e){} },0);
 }
 function removeApprovedResponder(callId, unit) {
   const call=STATE.calls.find(c=>c.id===callId);
@@ -11788,8 +11805,8 @@ function removeApprovedResponder(callId, unit) {
       sendPush({
         target:'unit',
         unit:String(unit),
-        title:'❌ Removed from Call',
-        body:`You have been removed from the ${_rmTypeLabel} at ${fmtLoc(call)}. Do not respond.`,
+        title:`❌ Removed from Call #${call.callNum||''}`,
+        body:`Do not respond · ${_nWhat(call)}`,
         url:'/cobc-dispatch/',
         callId:callId
       });
@@ -11840,7 +11857,7 @@ function _doCancelCallApply(id,call) {
     title:`🚫 Call #${call.callNum||''} Cancelled`,
     body:`${_cxTypeLabel} — ${fmtLoc(call)}`,
     // Members who were on it get ONE alert, worded for them (owner, Nov 26)
-    personal: _cxUnits.length ? { units:_cxUnits, title:`🚫 Call #${call.callNum||''} Cancelled — Do Not Respond`, body:`${_cxTypeLabel} at ${fmtLoc(call)} has been cancelled.` } : null,
+    personal: _cxUnits.length ? { units:_cxUnits, title:`🚫 Call #${call.callNum||''} cancelled · do not go`, body:_nWhat(call) } : null,
     url:'/cobc-dispatch/'
   }),0);
   // WhatsApp group: the call was posted there, so the cancel goes there too
@@ -12086,9 +12103,9 @@ function _doApproveResponderApply(callId, unit, call, req, savedOnServer) {
   // (iPhone can't merge two alerts after they arrive, so the separate approval push was dropped).
   setTimeout(()=>sendPush({
     target:'all', category:'covered', always:_callUnits(call), callId:call.id,callId:call.id,
-    title:'Assigned to Call',
-    body:`#${call.callNum||''} · BC-${String(unit||'').replace(/^BC-?/i,'')} is responding — ${typeLabel}, ${call.town}`
-      + (()=>{ const _o=(call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && _normU(u)!==_normU(unit) && !_isInterstateUnit(u)); return _o.length?` · Also on call: ${[...new Set(_o)].map(u=>'BC-'+u).join(', ')}`:''; })(),
+    title:`BC-${String(unit||'').replace(/^BC-?/i,'')} on Call #${call.callNum||''}`,
+    body:[typeLabel, call.town].filter(Boolean).join(', ')
+      + (()=>{ const _o=(call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && _normU(u)!==_normU(unit) && !_isInterstateUnit(u)); return _o.length?` · With ${[...new Set(_o)].map(u=>'BC-'+u).join(', ')}`:''; })(),
     url:'/cobc-dispatch/', callId:call.id
   }),0);
   window._approveOverrode=null;
@@ -12117,7 +12134,7 @@ function rejectResponder(callId,unit) {
       try{ logCallEvent(call,'responder_rejected',{responder:unit,rejectedBy:SESSION.unit,overrode:res.overrode}); }catch(e){}
       save(); renderCalls(); renderHome();
       showToast('❌ BC-'+_normU(unit)+' rejected — replaced earlier decision ('+res.overrode+')');
-      sendPush({target:'unit',unit:String(unit),title:`Update: you're NOT on call #${call.callNum||''}`,body:'Dispatch changed the decision — please do not respond to this call.',url:'/cobc-dispatch/',callId:call.id,urgent:'true'});
+      sendPush({target:'unit',unit:String(unit),title:`❌ Change: you're NOT on Call #${call.callNum||''}`,body:`Do not respond · ${_nWhat(call)}`,url:'/cobc-dispatch/',callId:call.id,urgent:'true'});
       return;
     }
     _rejectResponderApply(call, unit, res.req, _rejAt);
@@ -12134,10 +12151,10 @@ function _rejectResponderApply(call, unit, req, _rejAt){
   // Smart rejection message: if member not allowed for this call type → chiefs message, else → capacity message
   const notAllowed = memberHasRestriction(unit) && !isAllowedForUnit(call.type, unit);
   const typeLabel = cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const rejTitle = notAllowed ? 'Not approved for this call type' : 'Coverage filled';
+  const rejTitle = notAllowed ? `❌ Not approved · Call #${call.callNum||''}` : `Call #${call.callNum||''} is covered`;
   const rejBody  = notAllowed
-    ? `You are not approved for ${typeLabel} calls. Please contact the chiefs to find out more.`
-    : `Thank you for offering — we have enough members responding to the ${call.address} call.`;
+    ? `You're not approved for ${typeLabel} calls. Questions? Contact the chiefs.`
+    : 'Enough members are going. Thank you for offering!';
   // PUSH HOOK #4 — member rejected → that specific member
   sendPush({
     target: 'unit',
@@ -12185,7 +12202,7 @@ function submitBackup() {
     renderCalls(); renderHome();
     showToast('🆘 Backup alert sent');
     const _bL=CALL_TYPE_LABELS[call.type]||call.type;
-    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`🆘 Backup Needed — Call #${call.callNum||''}`,body:`${_bL} — ${fmtLoc(call)}`,personal:_bMe?{units:[_bMe],title:`✅ Your backup request went out — Call #${call.callNum||''}`,body:'Members were alerted that you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
+    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} Needs Backup`,body:_nWhat(call),personal:_bMe?{units:[_bMe],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
     setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
     return;
   }
@@ -12229,7 +12246,7 @@ function _requestTakenPopup(title, msg){
 }
 function _submitBackupNotify(call,_approved,id){
   showToast('🆘 Backup request sent to dispatch');
-  const _bTitle=`🆘 Backup Requested — Call #${call.callNum||''}`, _bBody=`BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')} needs backup — ${fmtLoc(call)}`;
+  const _bTitle=`${_nUrgent(call)?'🚨 ':''}BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')} needs backup · Call #${call.callNum||''}`, _bBody=_nWhat(call);
   _notifyStaff(_bTitle, _bBody, '/cobc-dispatch/?page=dispatch');
 }
 
@@ -12249,7 +12266,7 @@ function approveBackup(callId, time) {
   showToast('🆘 Backup approved — alert sent');
   // NOW the gated broadcast goes out to everyone
   const _bLabel=CALL_TYPE_LABELS[call.type]||call.type;
-  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`🆘 Backup Needed — Call #${call.callNum||''}`,body:`${_bLabel} — ${fmtLoc(call)}`,personal:_bReq?{units:[_bReq],title:`✅ Your backup request went out — Call #${call.callNum||''}`,body:'Members were alerted that you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
+  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} Needs Backup`,body:_nWhat(call),personal:_bReq?{units:[_bReq],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
   setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
 }
 
@@ -12266,7 +12283,7 @@ function rejectBackup(callId, time) {
   try{ renderPendingRespondersBanner(document.getElementById('pendingRespondersBanner')); }catch(e){}
   try{ renderCallDetail(callId); }catch(e){}
   showToast('Backup request denied');
-  setTimeout(()=>{ try{ sendPush({target:'unit',unit:String(req.unit||'').replace(/^BC-?/i,''),title:'Backup request denied',body:'Dispatch denied your backup request for this call.',url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendPush({target:'unit',unit:String(req.unit||'').replace(/^BC-?/i,''),title:`❌ Backup denied · Call #${call.callNum||''}`,body:_nWhat(call),url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
 }
 
 // ── Radio Responder ──
@@ -12441,7 +12458,7 @@ async function submitRadioResponders() {
   const _rNames=_newMembers.map(m=>_bcName(m.unit)).join(', ');
   const _newSet=new Set(_newMembers.map(m=>_normU(m.unit)));
   const _alsoOn=[...new Set((call.responders||[]).map(r=>String(r.unit||'').replace(/^BC-?/i,'')).filter(u=>u && !_newSet.has(_normU(u)) && !_isInterstateUnit(u)))];
-  setTimeout(()=>sendPush({target:'all',category:'covered',always:_callUnits(call),callId:call.id,title:'Assigned to Call',body:`#${call.callNum||''} · ${_rNames} responding — ${_rLabel}, ${call.town}`+(_alsoOn.length?` · Also on call: ${_alsoOn.map(u=>'BC-'+u).join(', ')}`:''),url:'/cobc-dispatch/',callId:id}),0);
+  setTimeout(()=>sendPush({target:'all',category:'covered',always:_callUnits(call),callId:call.id,title:`${_rNames} on Call #${call.callNum||''}`,body:[_rLabel, call.town].filter(Boolean).join(', ')+(_alsoOn.length?` · With ${_alsoOn.map(u=>'BC-'+u).join(', ')}`:''),url:'/cobc-dispatch/',callId:id}),0);
   // WA: one consolidated message for the newly-added responders (not one per member)
   setTimeout(() => {
     let waMsg;
@@ -13169,8 +13186,8 @@ async function _mpApprove(id){
   try{ await publishCall(id); }catch(e){ console.warn('mp approve/publish', e); showToast('⚠️ Could not send it out — try again'); return; }
   const c=(STATE.calls||[]).find(x=>x.id===id)||call;
   showToast('✅ Approved — sent out as call #'+(c.callNum||''));
-  _mpPush([intake], (c.isTest?'🧪 TEST — ':'')+'✅ Missing Person approved — sent out',
-    'Call #'+(c.callNum||'')+(c.address?' · '+c.address:'')+' · approved by BC-'+_normU(SESSION.unit), c.id);
+  _mpPush([intake], (c.isTest?'🧪 TEST — ':'')+'✅ Missing Person sent out · Call #'+(c.callNum||''),
+    (c.address?c.address+' · ':'')+'Approved by BC-'+_normU(SESSION.unit), c.id);
 }
 async function _mpReject(id){
   const call=(STATE.calls||[]).find(c=>c.id===id); if(!call) return;
@@ -13187,7 +13204,7 @@ async function _mpReject(id){
   try{ logCallEvent(call,'cancelled',{by:SESSION.unit, reason:'Missing Person not approved: '+reason}); }catch(e){}
   showToast('❌ Not approved — dispatcher notified');
   _mpPush([intake], (call.isTest?'🧪 TEST — ':'')+'❌ Missing Person not approved',
-    'Reason: '+reason+' (BC-'+_normU(SESSION.unit)+')', call.id);
+    reason+' · BC-'+_normU(SESSION.unit), call.id);
 }
 async function _mpDispatch(id){
   const call=(STATE.calls||[]).find(c=>c.id===id); if(!call) return;
@@ -13244,8 +13261,9 @@ async function publishCall(id) {
   // Push + WA piggybacked in one server-side request (most reliable path)
   setTimeout(()=>sendPush({
     target:'all',
-    title:`${call.isTest?'🧪 TEST — ':''}New COBC Call #${call.callNum||''}`,
-    body:`${_typeLabel} — ${fmtLoc(call)}`,
+    title:_nNewTitle(call),
+    body:fmtLoc(call),
+    urgent:(call.type==='missing_person'||call.priority==='high'||call.priority==='urgent')?'true':'false',
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
@@ -13560,10 +13578,10 @@ function saveCallEdit() {
   renderCalls(); renderHome(); showToast('Call updated'); firestoreUpsertCall(call);
   // Notify everyone of the edit — push + WhatsApp, "Update to Call #X" + details
   const _eLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const _eDetails=[_eLabel+' — '+fmtLoc(call), call.priority==='urgent'?'⚠️ URGENT':'', call.notes?('Notes: '+call.notes):''].filter(Boolean).join(' · ');
+  const _eDetails=[call.priority==='urgent'?'⚠️ URGENT':'', _nWhat(call), call.notes||''].filter(Boolean).join(' · ');
   // A draft (e.g. a Missing Person waiting for approval) hasn't gone out yet — editing it must stay silent.
   if(call.status!=='draft'){
-    setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call),callId:call.id,title:`✏️ Update to Call #${call.callNum||''}`,body:_eDetails,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
+    setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call),callId:call.id,title:`✏️ Call #${call.callNum||''} updated`,body:_eDetails,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
     setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgUpdate(call) }); }catch(e){} },800);
   }
   openCallDetail(id);
@@ -13812,7 +13830,8 @@ function _submitCompletionNotify(call){
   showToast('📋 Sent to dispatch for approval');
   const _tl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
   // Admins + on-duty dispatchers (all dispatchers if nobody is on duty), one alert per person.
-  _notifyStaff('📋 Completion Request', `Completion request for call #${call.callNum||''}`, '/cobc-dispatch/?page=dispatch');
+  const _cq=call.completionRequest||{};
+  _notifyStaff(`📋 BC-${String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,'')} says Call #${call.callNum||''} is done`, [_cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch');
 }
 async function approveCallCompletion(id){
   const _c0=STATE.calls.find(c=>c.id===id);
@@ -13851,7 +13870,7 @@ function denyCallCompletion(id){
   logCallEvent(call,'completion_denied',{requestedBy:cr.by,deniedBy:SESSION.unit});
   save(); firestoreUpsertCall(call); renderCalls(); renderHome();
   showToast('Completion request denied — call stays active');
-  sendPush({target:'unit',unit:String(cr.by),title:'Completion Not Confirmed',body:'Dispatch needs the call to stay active. Please check in.',url:'/cobc-dispatch/',callId:call.id});
+  sendPush({target:'unit',unit:String(cr.by),title:`Call #${call.callNum||''} is still open`,body:'Dispatch did not close it yet. Please check in.',url:'/cobc-dispatch/',callId:call.id});
 }
 // ── Live locations live OUTSIDE the call (Dec 1 2026) ──
 // Each responder's dot is its own small record: calls/{id}/locs/{unit}. Only phones that are
@@ -14744,8 +14763,8 @@ function resendCallAlert(id, btn) {
   if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='📢 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
   setTimeout(()=>sendPush({
     target:'all',
-    title:`Any Units Available? — Call #${call.callNum||''}`,
-    body:`${_typeLabel} — ${fmtLoc(call)}${_waitTag}`,
+    title:`Any units for Call #${call.callNum||''}?`,
+    body:`${_nWhat(call)}${_waitTag}`,
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
@@ -16118,11 +16137,11 @@ function renderAdminStats() {
 
 // ── Settings tab ──
 const NOTIF_TYPES=[
-  ['covered','✅ Covered calls','"BC-38 is responding to call #330"'],
+  ['covered','✅ Covered calls','"BC-38 on Call #330"'],
   ['completed','🏁 Completed calls','"Call #330 completed"'],
   ['cancelled','🚫 Cancelled calls','"Call #330 cancelled"'],
-  ['backup','🆘 Backup requests','"Backup needed — call #330"'],
-  ['updates','✏️ Call updates','"Update to call #330"']
+  ['backup','🆘 Backup requests','"Call #330 Needs Backup"'],
+  ['updates','✏️ Call updates','"Call #330 updated"']
 ];
 function _notifPrefs(){ try{ return JSON.parse(localStorage.getItem('cobc_notif_prefs')||'{}')||{}; }catch(e){ return {}; } }
 function renderNotifTypes(){
@@ -16138,7 +16157,7 @@ function renderNotifTypes(){
     + (()=>{ const off=Array.isArray(p.waitOff)?p.waitOff:[]; const mins=['3 min','5 min','10 min','20 min','30 min','40+ min'];
         return `<div style="padding:10px 0 4px;border-top:1px solid rgba(255,255,255,.08);">
           <div style="font-size:14px;font-weight:700;">⏳ Caller waiting reminders</div>
-          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">"Any units available for call #330?" — sent again while nobody has taken the call. Tick the ones you want.</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">"Any units for Call #330?" — sent again while nobody has taken the call. Tick the ones you want.</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${mins.map((m,i)=>`<label style="display:flex;align-items:center;gap:7px;padding:8px 9px;border:1px solid rgba(255,255,255,.14);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">
             <input type="checkbox" ${off.includes(i+1)?'':'checked'} onchange="setWaitReminder(${i+1},this.checked)" style="width:18px;height:18px;accent-color:#e6c463;"/>${i+1}<span style="font-weight:500;color:var(--text3);font-size:11.5px;">${m}</span></label>`).join('')}</div>
         </div>`; })();
@@ -25299,7 +25318,7 @@ function fmtMemberBadgeD(memberStr) {
   };
 })();
 </script>
-<script src="command-mode.js?v=20261117c"></script>
+<script src="command-mode.js?v=20261216a"></script>
 <script>
 // TEST APP banner (Dec 2026) - always visible so the test app is never mistaken for the real one.
 (function(){ try{ if(typeof IS_TEST_APP==='undefined' || !IS_TEST_APP) return;

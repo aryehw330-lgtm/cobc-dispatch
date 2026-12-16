@@ -227,7 +227,19 @@ const _normUnitSW = (u) => String(u || '').trim().toUpperCase().replace(/^BC-?/,
 //               "#412 · BC-50, BC-52 responding — Lockout, Teaneck · Also on call: BC-60"
 //               "#412 · BC-50, BC-52 — Lockout, Teaneck"   (older app versions)
 function _mineAlertText(title, body, myUnit) {
-  if (!myUnit || !/Assigned to Call/i.test(String(title || ''))) return null;
+  if (!myUnit) return null;
+  const _t = String(title || ''), _b = String(body || '');
+  // Dec 16 2026 wording:  title "BC-50, BC-52 on Call #412"   body "Car Lockout, Teaneck · With BC-60"
+  const n = /^((?:BC-|Interstate).*) on Call #(\S*)$/i.exec(_t);
+  if (n) {
+    const on = (n[1].match(/BC-?\d+/gi) || []).map(_normUnitSW);
+    if (on.indexOf(myUnit) < 0) return null;
+    const w = /^(.*?)\s*·\s*With\s+(BC-.*)$/i.exec(_b);
+    const rest = on.concat(w ? (w[2].match(/\d+/g) || []).map(_normUnitSW) : []).filter((u, i, a) => u !== myUnit && a.indexOf(u) === i).map((u) => 'BC-' + u);
+    return { t: '✅ Approved to respond · Call #' + n[2], b: (w ? w[1] : _b) + (rest.length ? ' · With ' + rest.join(', ') : '') };
+  }
+  // Older wording (a phone that hasn't updated yet can still send it)
+  if (!/Assigned to Call/i.test(_t)) return null;
   const b = String(body || '');
   const m = /^#(\S*)\s*·\s*(.+?)\s+(is\s+)?responding\s*—\s*(.*)$/i.exec(b) || /^#(\S*)\s*·\s*((?:BC-?\d+\s*,?\s*)+)()—\s*(.*)$/i.exec(b);
   if (!m) return null;
@@ -237,8 +249,8 @@ function _mineAlertText(title, body, myUnit) {
   const am = /^(.*?)\s*·\s*Also on call:\s*(.*)$/i.exec(place);
   if (am) { place = am[1]; also = (am[2].match(/\d+/g) || []).map(_normUnitSW); }
   const others = units.concat(also).filter((u, i, a) => u !== myUnit && a.indexOf(u) === i).map((u) => 'BC-' + u);
-  const t = (m[3] && units.length === 1) ? ('✅ Approved to respond to call #' + m[1]) : ('✅ You\'re assigned to call #' + m[1]);
-  return { t: t, b: (others.length ? 'With ' + others.join(', ') + ' — ' : '') + place };
+  const t = '✅ Approved to respond · Call #' + m[1];
+  return { t: t, b: place + (others.length ? ' · With ' + others.join(', ') : '') };
 }
 async function _showAlert(title, body, data, fromForeground) {
   data = data || {};
@@ -254,7 +266,7 @@ async function _showAlert(title, body, data, fromForeground) {
   try {
     const callId = data.callId || null;
     const isApproval = /Approved to respond|you ARE approved/i.test(String(title || ''));
-    const isAssigned = /Assigned to Call/i.test(String(title || ''));
+    const isAssigned = /Assigned to Call|^(BC-|Interstate).* on Call #/i.test(String(title || ''));
     const myUnit = (isApproval || isAssigned) ? _normUnitSW(await _idbGet('myUnit')) : '';
     const mine = isAssigned ? _mineAlertText(title, body, myUnit) : null;
     const aboutMe = !!mine;
@@ -326,7 +338,7 @@ self.addEventListener('notificationclick', (event) => {
   try { page = new URL(url, self.location.origin).searchParams.get('page'); } catch(e) {}
   // Backup rule (owner, Dec 9 2026): any request alert for staff opens the Dispatch tab, even if the
   // link lost its ?page=… (the app ignores 'dispatch' for members, so they stay on Open Calls).
-  if (!page && /Response Request|Completion Request|wants OFF|Backup|Missing Person.*(approve|request)|needs approval/i.test(String(event.notification.title||''))) page = 'dispatch';
+  if (!page && /Response Request|Completion Request|wants (OFF|to observe|Call)|says Call|Backup|Missing Person.*(approve|request)|needs approval/i.test(String(event.notification.title||''))) page = 'dispatch';
 
   event.waitUntil((async () => {
     // Save callId + PAGE for the app to read when it comes forward (iPhone: the app may be closed or
