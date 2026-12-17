@@ -78,8 +78,11 @@ self.addEventListener('fetch', (event) => {
     const savedShell = () => caches.match(BASE + 'index.html').then((c) => c || caches.match(BASE));
     event.respondWith((async () => {
       try {
+        // no-cache = always ask the host if the page changed. Without it the phone could reuse a copy up to
+        // 10 minutes old, kept separately per address (an alert opens ?page=…), so right after a publish
+        // the old build and its "New version is ready" bar kept coming back (Dec 16 2026).
         const res = await Promise.race([
-          fetch(req),
+          fetch(req, { cache: 'no-cache' }).catch(() => fetch(req)),
           new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 10000))
         ]);
         if (res && res.ok) {
