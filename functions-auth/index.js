@@ -796,6 +796,7 @@ async function _checkWaivers(key, endpoint) {
 }
 exports.checkWaivers = onSchedule({ schedule: 'every 1 minutes', region: 'us-east1', timeZone: 'America/New_York', secrets: [WEBWAIVER_KEY, WEBWAIVER_ENDPOINT], maxInstances: 1, memory: '256MiB', timeoutSeconds: 50 }, async () => {
   try { await _checkWaivers(WEBWAIVER_KEY.value().trim(), WEBWAIVER_ENDPOINT.value().trim()); } catch (e) { console.error('checkWaivers', (e && e.message) || e); }
+  try { await interstate.nag(); } catch (e) { console.error('interstate nag', (e && e.message) || e); }   // sent 5 minutes ago, no answer
 });
 if (process.env.WAIVER_SELFTEST) exports.waiverSelfTest = { _nyToMs, _checkWaivers };
 
@@ -923,6 +924,19 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
   }
 });
 
+
+// ── Chaverim Interstate API (interstate.js, Dec 2026) ──
+const INTERSTATE_API_KEY = defineSecret('INTERSTATE_API_KEY');                  // from their Developer Portal (ic_…)
+const INTERSTATE_CALLBACK_SECRET = defineSecret('INTERSTATE_CALLBACK_SECRET');  // signs what they send back to us
+const interstate = require('./interstate')(admin, {
+  norm: normUnit,
+  role: async (unit) => { if (!(await members.on())) return null; const m = await members.byUnit(unit); return m ? m.role : ''; },
+  key: () => String(INTERSTATE_API_KEY.value() || '').trim(), secret: () => String(INTERSTATE_CALLBACK_SECRET.value() || '').trim(),
+  // Only the real project may ever talk to the real Interstate server.
+  base: process.env.INTERSTATE_BASE || (process.env.GCLOUD_PROJECT === 'cobc-dispatch' ? 'https://dispatch.interstatechaverim.com' : 'https://interstate.invalid'),
+});
+exports.interstate = onRequest({ region: 'us-east1', cors: true, maxInstances: 5, timeoutSeconds: 60, memory: '256MiB', secrets: [INTERSTATE_API_KEY, INTERSTATE_CALLBACK_SECRET] }, interstate.http);
+exports.interstateCallback = onRequest({ region: 'us-east1', maxInstances: 5, timeoutSeconds: 30, memory: '256MiB', secrets: [INTERSTATE_CALLBACK_SECRET] }, interstate.callback);
 
 // First switch-on, done by hand: step 'look' = counts only; 'seed' = copy today's roles/emails/PINs and scramble; 'on' / 'off'.
 // No web address: the owner's Firebase login writes serverState/authSetup {step} and syncMembers picks it up.
