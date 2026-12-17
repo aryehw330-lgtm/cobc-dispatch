@@ -786,19 +786,24 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
     // supervisors may send anything; other members only to staff (or a test to themselves), stamped if unfamiliar.
     if (!/admin|dispatch|search/.test(String(who.role || '').toLowerCase())) {
       const me = nu(who.unit), own = target === 'unit' && !!me && nu(b.unit) === me;
+      const line = String(b.title || '') + ' ' + String(b.body || '');
+      const named = new RegExp('BC-?0*' + me.replace(/[^A-Z0-9]/g, '') + '(?![0-9])', 'i').test(line);
+      const known = /wants (to observe )?Call #|needs backup|is done|wants OFF|join the search|Car Shift Request/i.test(String(b.title || ''));
       let why = '';
       if (!own) {
         if (target !== 'units' && target !== 'dispatchers' && !(target === 'topic' && topic === 'admin')) why = 'member alert to ' + target;
         else if (target === 'units') {
           const ms = await db.collection('members').get(); const staff = new Set();
           ms.forEach(d => { const m = d.data() || {}; if (/admin|dispatch|search|equipment/i.test(String(m.status || '') + ' ' + String(m.role || ''))) { staff.add(nu(d.id)); if (m.id) staff.add(nu(m.id)); if (m.unit) staff.add(nu(m.unit)); } });
-          if (ms.size >= 50 && [...units].some(u => !staff.has(u))) why = 'sent to non-staff';
+          // One non-staff name must not stop the alert: up to 3 are fine on a normal alert, else only they are dropped.
+          if (ms.size >= 50) {
+            const extra = [...units].filter(u => !staff.has(u));
+            if (extra.length === units.size) why = 'sent to non-staff only';
+            else if (extra.length > 3 || (extra.length && !(named && known))) extra.forEach(u => units.delete(u));
+          }
         }
       }
       if (why) { console.warn('[guard] BLOCKED backupPush by BC-' + me + ': ' + why); res.status(403).json({ ok: false, blocked: true, error: 'Not allowed for your role' }); return; }
-      const line = String(b.title || '') + ' ' + String(b.body || '');
-      const named = new RegExp('BC-?0*' + me.replace(/[^A-Z0-9]/g, '') + '(?![0-9])', 'i').test(line);
-      const known = /wants (to observe )?Call #|needs backup|is done|wants OFF|join the search|Car Shift Request/i.test(String(b.title || ''));
       if (!own && !(named && known)) b.body = String(b.body || '') + ' · Sent by BC-' + me;
     }
     const snap = await db.collection('pushTokens').get();
