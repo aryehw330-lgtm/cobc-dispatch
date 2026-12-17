@@ -1910,6 +1910,7 @@ textarea.input{min-height:80px;resize:vertical;}
     <!-- ══ ADMIN (Numbers / Stats / Schedule / Vehicles / Admin Tools) ══ -->
     <div class="page hidden" id="page-more">
       <div class="section-header"><div class="section-title" id="page-more-title">Admin</div></div>
+      <div id="nameCheckBox"></div>
       <div id="adminMgmtBtnWrap" style="display:none;margin-bottom:12px;"></div>
       <div class="sub-tabs" id="more-sub-tabs" style="overflow-x:auto;flex-wrap:nowrap;">
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('adminstats',this)">📈 Admin Stats</button>
@@ -2695,7 +2696,7 @@ textarea.input{min-height:80px;resize:vertical;}
     </button>
     <button class="tab" onclick="tapTab('equipment')" id="tab-equipment"><span class="tab-icon">📦</span>Equip<span class="tab-badge" id="tab-equipment-badge" style="display:none;">0</span></button>
     <button class="tab" onclick="tapTab('members')" id="tab-members"><span class="tab-icon">👥</span>Members</button>
-    <button class="tab" onclick="tapTab('more')" id="tab-more"><span class="tab-icon" id="tab-more-icon">⚙️</span><span id="tab-more-label">Admin</span></button>
+    <button class="tab" onclick="tapTab('more')" id="tab-more"><span class="tab-icon" id="tab-more-icon">⚙️</span><span id="tab-more-label">Admin</span><span class="tab-badge" id="tab-more-badge" style="display:none;">0</span></button>
   </div>
 </div>
 <script>
@@ -3846,10 +3847,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612162347';
-const APP_BUILD = 'Build 2026-12-16 23:47';
+const APP_BUILD_ID = '202612170029';
+const APP_BUILD = 'Build 2026-12-17 00:29';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.'] },
   { date:'2026-12-16', notes:['One incoming-call banner per phone number: the same call no longer shows twice.', 'Available Equipment on call cards now shows the address under each location.', 'Android app: Google Maps buttons open with the address filled in, instead of a “No connection” screen.', 'Equipment locations (like TVAC Trailer): tap one and pick Google Maps, Waze or Apple Maps (with their real logos).', 'Dispatchers: tapping a member request alert opens Dispatch and stays there (it could jump to Open Calls).', 'Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'Command Center and Missing Person search: cleaner screen, main buttons always at the bottom, and you can see who is free, on a call or has no signal.', 'In a search or command, the red bar tells you when your location is being shared, or if it is off.', 'Missing Person search: tap “Ask to join” on the call, and you are added once you are approved.', 'Admins and Search Supervisors: start a search right from the Missing Person call. The address and notes fill in for you.', 'Search photos: add up to 6 of the missing person. Tap one to see it full screen, pinch to zoom, swipe for the next.', 'Role changes now reach the member’s phone by themselves. No need to sign out and back in.', 'The waiver link in WhatsApp and texts is now short.', 'Fixed: after signing in, a search or command that was already on could be missing until you reopened the app.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
@@ -7698,6 +7700,7 @@ function _swStoreMyUnit(){
   }catch(e){}
 }
 function _applyRoleUI(role) {
+  try{ _nameCheckWatch(role==='admin'); }catch(e){}
   try{ _swStoreMyUnit(); }catch(e){}
   const isDispatch = ['admin','dispatch'].includes(role);
   const isMember = !isDispatch;
@@ -8390,6 +8393,8 @@ setTimeout(()=>{
   } else if (_goPage === 'dispatch') {
     // Completion-request notification — land on Dispatch tab
     showTab('dispatch');
+  } else if (_goPage === 'more') {
+    showTab('more');   // member sheet change to check (Dec 17 2026)
   } else if (SESSION.role === 'dispatch') {
     // Dispatchers land on the Dispatch board first
     showTab('dispatch');
@@ -12688,6 +12693,52 @@ function checkIdbPendingCall() {
   } catch(err) {}
 }
 
+// ── Member sheet changes to check (owner, Dec 17 2026) ───────────────────────────────────────
+// The server compares the member sheet every hour (functions-auth/nameCheck.js). When a name changes,
+// a number is given out again, or a member is removed, admins get a card on top of the Admin page and
+// a red number on the Admin tab. Stats don't move until an admin answers; the first answer wins.
+const NAME_CHECK_URL=IS_TEST_APP?'https://us-east1-cobc-dispatch-test.cloudfunctions.net/answerNameCheck':'https://us-east1-cobc-dispatch.cloudfunctions.net/answerNameCheck';
+let _nameChecks=[], _ncUnsub=null, _ncSure=null, _ncBusy=null;
+const _ncEsc=t=>String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+const _ncKey=s=>String(s||'').toLowerCase().replace(/[^a-z\u00c0-\u024f\u0590-\u05ff]/g,'');
+function _nameCheckWatch(isAdmin){
+  if(!isAdmin){ if(_ncUnsub){ try{_ncUnsub();}catch(e){} _ncUnsub=null; } _nameChecks=[]; _renderNameChecks(); return; }
+  if(_ncUnsub) return;
+  if(!(window.firebase&&_firebaseReady&&firebase.auth&&firebase.auth().currentUser)){ clearTimeout(window._ncT); window._ncT=setTimeout(()=>{ if(SESSION&&SESSION.role==='admin') _nameCheckWatch(true); },3000); return; }
+  _ncUnsub=firebase.firestore().collection('nameChecks').onSnapshot(q=>{
+    _nameChecks=q.docs.map(d=>({...d.data(),unit:d.id})).sort((a,b)=>(a.at||0)-(b.at||0)); _renderNameChecks();
+  }, e=>{ console.warn('name checks',e); _ncUnsub=null; });
+}
+function _renderNameChecks(){
+  const n=_nameChecks.length, bd=document.getElementById('tab-more-badge');
+  if(bd){ bd.textContent=n; bd.style.display=n?'':'none'; }
+  const box=document.getElementById('nameCheckBox'); if(!box) return;
+  const row=(l,v)=>`<div style="display:flex;gap:8px;font-size:14px;line-height:1.5;"><span style="width:36px;flex-shrink:0;color:rgba(255,255,255,.6);">${l}</span><b style="color:#fff;min-width:0;overflow-wrap:anywhere;">${v}</b></div>`;
+  const btn=(u,a,t,bg)=>`<button type="button" onclick="_nameCheckTap('${u}','${a}')" ${_ncBusy?'disabled':''} style="flex:1;border:none;border-radius:10px;padding:11px 8px;font-family:inherit;font-size:14px;font-weight:800;color:#fff;background:${bg};cursor:pointer;${_ncBusy?'opacity:.55;':''}">${t}</button>`;
+  box.innerHTML=_nameChecks.map(c=>{
+    const u=_ncEsc(c.unit), old=_ncEsc(c.oldName||'Former member'), rem=c.kind==='removed', re=c.kind==='reused', sure=_ncSure===c.unit;
+    const yrs=c.from?(c.from===c.to?c.from:c.from+'–'+c.to):'';
+    const head=rem?'removed from the sheet':re?'number given out again':'name changed';
+    const body=rem?row('Was',old):row('Was',old+(re?` <span style="font-weight:600;color:rgba(255,255,255,.65);">(${c.calls||0} calls${yrs?', '+yrs:''})</span>`:''))+row('Now',_ncEsc(c.newName));
+    const ask=sure?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin:9px 0 8px;">${rem?`Move ${old}'s calls to the Hall of Fame?`:re?`${_ncEsc(c.newName)} starts at 0. ${old} stays in the Hall of Fame.`:`${old}'s calls move to the Hall of Fame. ${_ncEsc(c.newName)} starts at 0.`} Are you sure?</div><div style="display:flex;gap:8px;">${btn(u,'cancel','Go back','rgba(255,255,255,.16)')}${btn(u,'new',_ncBusy===c.unit?'Saving…':'Yes','#b91c1c')}</div>`
+      :`<div style="display:flex;gap:8px;margin-top:10px;">${btn(u,'same',_ncBusy===c.unit?'Saving…':rem?'Keep in stats':'Same person','#16a34a')}${btn(u,'sure',rem?'Hall of Fame':'New person','#1d4ed8')}</div>`;
+    return `<div class="name-check" style="border:1px solid rgba(230,196,99,.6);border-radius:14px;padding:13px 14px;margin-bottom:12px;background:linear-gradient(160deg,rgba(212,169,58,.24),rgba(18,15,9,.7));"><div style="font-size:15px;font-weight:800;color:var(--gold-light,#e6c463);margin-bottom:5px;">👤 BC-${u}: ${head}</div>${body}${ask}</div>`;
+  }).join('');
+}
+async function _nameCheckTap(unit, a){
+  if(_ncBusy) return;
+  if(a==='sure'||a==='cancel'){ _ncSure=a==='sure'?unit:null; _renderNameChecks(); return; }
+  const c=_nameChecks.find(x=>x.unit===unit); if(!c) return;
+  _ncBusy=unit; _renderNameChecks();
+  let msg='Could not save. Check your connection and try again';
+  try{
+    const r=await fetch(NAME_CHECK_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authToken:await _pushAuth(),unit,answer:a,seen:c.kind+'|'+_ncKey(c.newName)})});
+    const j=await r.json();
+    if(j&&j.ok){ msg='✅ BC-'+unit+': '+j.what; _nameChecks=_nameChecks.filter(x=>x.unit!==unit); try{ await loadStatsFromCloud(); }catch(e){} }
+    else if(j&&j.error) msg=j.error;
+  }catch(e){ console.warn('name check',e); }
+  _ncBusy=null; _ncSure=null; _renderNameChecks(); showToast(msg);
+}
 // Open the page a tapped alert asked for (e.g. 'dispatch') once the app is signed in (Dec 2026).
 // Dispatch is only for dispatchers/admins; anyone else stays where they are.
 function _openPageWhenReady(page, tries){
@@ -16177,7 +16228,7 @@ function _liveCountsByYear(year){
     const y=c.createdAt?String(new Date(c.createdAt).getFullYear()):'';
     if(year!=='all' && y!==year) return;
     (c.responders||[]).forEach(r=>{
-      const bc=String(r.unit||'').replace(/^BC-?/i,''); if(!bc) return;
+      const bc=String(r.unit||'').replace(/^BC-?/i,''); if(!bc||!_holderCall(bc,c)) return;
       out[bc]=out[bc]||{p:0,b:0,o:0};
       out[bc][_statKind(c,r)]++;
     });
@@ -19447,6 +19498,13 @@ function _statCallForMember(c){
   return !!c && !c.isTest && c.status!=='draft'
       && (!_statsLiveFrom || (c.createdAt||0) >= _statsLiveFrom);
 }
+// Who held the number (Dec 17 2026): when a BC number goes to a new person, its calls from before that
+// day belong to the previous holder (Hall of Fame), not to the new one. See functions-auth/nameCheck.js.
+let _holderFrom={}, _nameAliases={};
+function _holderCall(unit, c){
+  const u=String(unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''), f=Number(_holderFrom[u])||0;
+  return !f || ((c&&c.createdAt)||0) >= f;
+}
 // Retired numbers kept for the record (from the stats website, Nov 2026).
 const _HALL_OF_FAME_EMBED=[{"bc":90,"name":"Sam Ulrich","calls":341,"observed":19,"from":2023,"to":2025},{"bc":41,"name":"","calls":219,"observed":15,"from":2022,"to":2024},{"bc":119,"name":"Nechemia Berman","calls":164,"observed":22,"from":2024,"to":2025},{"bc":9,"name":"Ed Abramovitz","calls":163,"observed":14,"from":2021,"to":2025},{"bc":22,"name":"Yoni Celnik","calls":150,"observed":19,"from":2021,"to":2025},{"bc":99,"name":"Yakov Cohen","calls":132,"observed":0,"from":2021,"to":2024},{"bc":35,"name":"Juda Glick","calls":87,"observed":5,"from":2021,"to":2025},{"bc":40,"name":"Shloimy Ciment","calls":76,"observed":11,"from":2021,"to":2024},{"bc":100,"name":"Emanuel Klein","calls":67,"observed":2,"from":2022,"to":2023},{"bc":69,"name":"Dovi Pfeffer","calls":55,"observed":7,"from":2022,"to":2022},{"bc":130,"name":"Didi Forman","calls":46,"observed":17,"from":2025,"to":2025},{"bc":102,"name":"Joel Varnai","calls":40,"observed":9,"from":2024,"to":2025},{"bc":125,"name":"Jack Attali","calls":37,"observed":3,"from":2025,"to":2026},{"bc":8,"name":"Elliott Gilden","calls":35,"observed":13,"from":2021,"to":2022},{"bc":96,"name":"Binyamin Schulgasser","calls":35,"observed":2,"from":2024,"to":2026},{"bc":94,"name":"Zvi Bin-Nun","calls":27,"observed":2,"from":2024,"to":2025},{"bc":169,"name":"Avrumy Schwartz","calls":24,"observed":3,"from":2025,"to":2026},{"bc":505,"name":"","calls":21,"observed":9,"from":2025,"to":2025},{"bc":63,"name":"Aaron Bauman","calls":20,"observed":0,"from":2021,"to":2023},{"bc":110,"name":"Isaac Mass","calls":17,"observed":14,"from":2021,"to":2024},{"bc":128,"name":"Pinchas Feinstein","calls":14,"observed":0,"from":2025,"to":2026},{"bc":109,"name":"Dovey Forman","calls":13,"observed":13,"from":2021,"to":2024},{"bc":180,"name":"Abbey Cooper","calls":11,"observed":0,"from":2021,"to":2021},{"bc":60,"name":"Noah Isaacs","calls":11,"observed":0,"from":2021,"to":2022},{"bc":502,"name":"Lazar Weider","calls":6,"observed":0,"from":2025,"to":2025},{"bc":121,"name":"David Dahan","calls":5,"observed":2,"from":2025,"to":2025}];
 let HALL_OF_FAME=_HALL_OF_FAME_EMBED;
@@ -19479,7 +19537,7 @@ async function loadStatsFromCloud(){
     if(mDoc.exists && mDoc.data() && mDoc.data().json){ try{ MEMBER_STATS=JSON.parse(mDoc.data().json); changed=true; }catch(e){} }
     if(pDoc.exists && pDoc.data() && pDoc.data().json){ try{ PERF_DATA=JSON.parse(pDoc.data().json); changed=true; }catch(e){} }
     // Frozen-year list (app-owned years already merged into MEMBER_STATS)
-    try{ const meta=await db.collection('statsHistory').doc('meta').get(); if(meta.exists && meta.data().liveFrom) _statsLiveFrom=Number(meta.data().liveFrom)||0; }catch(e){}
+    try{ const meta=await db.collection('statsHistory').doc('meta').get(); if(meta.exists){ const md=meta.data(); if(md.liveFrom) _statsLiveFrom=Number(md.liveFrom)||0; _holderFrom=md.holderFrom||{}; _nameAliases=md.nameAliases||{}; } }catch(e){}
     try{ const h=await db.collection('statsHistory').doc('hallOfFame').get(); if(h.exists && h.data().json){ HALL_OF_FAME=JSON.parse(h.data().json); changed=true; } }catch(e){}
     if(changed){ try{ const el=document.getElementById("adminLbList"); if(el) renderAdminLeaderboard&&renderAdminLeaderboard(); }catch(e){} }
     return changed;
@@ -19577,7 +19635,8 @@ function _isCurrentMemberRow(bc, name){
     const norm=s=>String(s||'').toLowerCase().replace(/[^a-z]/g,'');
     const last=norm(m.lastName||m.last), first=norm(m.firstName||m.first), nm=norm(name);
     if(!nm || (!last && !first)) return true;
-    return (last && nm.includes(last)) || (first && last==='' && nm.includes(first));
+    if((last && nm.includes(last)) || (first && last==='' && nm.includes(first))) return true;
+    return (_nameAliases[u]||[]).some(a=>norm(a)===nm);   // same person, name was fixed on the sheet
   }catch(e){ return true; }
 }
 function getYearData(yr) {
@@ -19672,7 +19731,7 @@ function calcLiveStats(yr) {
     // responders
     (c.responders||[]).forEach(r=>{
       const u=String(r.unit||'').replace(/^BC-?/i,'');
-      if(_isInterstateUnit(u)) return;
+      if(_isInterstateUnit(u)||!_holderCall(u,c)) return;
       respMap[u]=(respMap[u]||{cnt:0,name:r.name||''});
       respMap[u].cnt++;
     });
@@ -19686,7 +19745,7 @@ function calcLiveStats(yr) {
     }
   });
   _cxList.forEach(c=>{ (c.responders||[]).forEach(r=>{
-    const u=String(r.unit||'').replace(/^BC-?/i,''); if(!u||_isInterstateUnit(u)) return;
+    const u=String(r.unit||'').replace(/^BC-?/i,''); if(!u||_isInterstateUnit(u)||!_holderCall(u,c)) return;
     respMap[u]=(respMap[u]||{cnt:0,name:r.name||''}); respMap[u].cnt++;
   }); });
 
@@ -19742,7 +19801,7 @@ function mergeWithLive(base, live, yr) {
     if(c.status!=='done'&&c.status!=='active'&&c.status!=='cancelled') return;
     const cy=c.completedAt||c.createdAt; if(!cy) return;
     if(cy && yr!=='all' && String(new Date(cy).getFullYear())!==String(yr)) return;
-    (c.responders||[]).forEach(r=>{ const u=String(r.unit||'').replace(/^BC-?/i,''); if(u) _activeSet.add(u); });
+    (c.responders||[]).forEach(r=>{ const u=String(r.unit||'').replace(/^BC-?/i,''); if(u&&_holderCall(u,c)) _activeSet.add(u); });
   });
   m.members = _activeSet.size || m.members;
   // call types
@@ -20106,7 +20165,7 @@ function renderMyStats(bcArg, opts) {
     if(row){yearStats.push({yr,tot:row[1],mp:row[2],mb:row[3],mo:row[4]});totalAll+=row[1];totalP+=row[2];totalB+=row[3];totalO+=row[4];}
   });
   }
-  const liveCalls=_allCalls().filter(c=>_statCallForMember(c)&&(c.responders||[]).some(r=>String(r.unit).replace(/^BC-?/i,'')===bc));
+  const liveCalls=_allCalls().filter(c=>_statCallForMember(c)&&_holderCall(bc,c)&&(c.responders||[]).some(r=>String(r.unit).replace(/^BC-?/i,'')===bc));
   const liveCount=liveCalls.length;
   // Split the live count into Primary/Backup too, so the displayed P+B+O always
   // sums to the grand total (previously live calls only inflated the top number).
@@ -22403,7 +22462,7 @@ function _renderTestModeBanner(){
 // ═════════════════════════════════════════════════════════════════
 // §AUDIT  Unified audit-log viewer (who created/changed/deleted what)
 // ═════════════════════════════════════════════════════════════════
-const _AUDIT_LABELS = {
+const _AUDIT_LABELS = {'member name check':'👤 Member name check',
   created:'📝 Created', published:'📢 Published', edited:'✏️ Edited',
   completed:'✅ Completed', cancelled:'🚫 Cancelled', deleted:'🗑️ Deleted',
   responder_pending:'✋ Requested to respond', responder_approved:'✓ Responder approved',
@@ -22437,7 +22496,7 @@ async function renderAuditLog(){
     const who = e.byName ? (e.byName) : (e.by ? ('BC-'+String(e.by).replace(/^BC-?/i,'')) : 'system');
     const lbl = _AUDIT_LABELS[e.action] || e.action || '—';
     const numTag = e.callNum ? ('#'+e.callNum+' · ') : '';
-    const detail = [numTag+(e.type?cleanLabel(CALL_TYPE_LABELS[e.type]||e.type):''), e.town||''].filter(Boolean).join(' · ');
+    const detail = e.detail ? _ncEsc(e.detail) : [numTag+(e.type?cleanLabel(CALL_TYPE_LABELS[e.type]||e.type):''), e.town||''].filter(Boolean).join(' · ');
     return `<div style="display:flex;gap:10px;padding:9px 10px;border-bottom:1px solid rgba(255,255,255,.12);">
       <div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:800;color:#fff;">${lbl}</div>
       <div style="font-size:12px;color:rgba(255,255,255,.8);margin-top:1px;">${detail||'—'}</div>

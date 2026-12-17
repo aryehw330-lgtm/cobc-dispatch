@@ -367,6 +367,10 @@ exports.getAuthToken = onRequest(
 );
 
 
+// ── Member sheet changes → ask an admin (Dec 17 2026), see nameCheck.js ──────────
+const nameCheck = require('./nameCheck')(admin, normUnit);
+exports.answerNameCheck = onRequest({ region: 'us-east1', cors: true, maxInstances: 3, timeoutSeconds: 60, memory: '256MiB' }, nameCheck.http);
+
 // ── Cut off removed members (runs every hour) ─────────────────────────────────
 // Anyone whose BC# is no longer on the member sheet has their app login turned off
 // on every phone (their current sign-in stops working within an hour). If they are
@@ -374,14 +378,17 @@ exports.getAuthToken = onRequest(
 // Safety: if the member list can't be read or looks wrong (fewer than 50 people),
 // it does nothing — a glitch must never sign everyone out.
 exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region: 'us-east1', timeZone: 'America/New_York' }, async () => {
-  let roster; const names = {}, rosterRoles = {};
+  let roster; const names = {}, rosterRoles = {}, fullNames = {};
   try {
     const r = await fetch(await _membersUrl(), { redirect: 'follow' });
     const j = await r.json();
     roster = new Set((j.members || []).map(m => normUnit(m.id || m.unit)).filter(Boolean));
-    (j.members || []).forEach(m => { const u = normUnit(m.id || m.unit); if (u) rosterRoles[u] = m.status || m.role || ''; if (u) names[u] = String(m.name || ((m.firstName || '') + ' ' + (m.lastName || ''))).toLowerCase().replace(/[^a-z]/g, ''); });
+    (j.members || []).forEach(m => { const u = normUnit(m.id || m.unit); if (u) rosterRoles[u] = m.status || m.role || ''; if (u) fullNames[u] = String(((m.firstName || m.first || '') + ' ' + (m.lastName || m.last || '')).trim() || m.name || ''); if (u) names[u] = String(m.name || ((m.firstName || '') + ' ' + (m.lastName || ''))).toLowerCase().replace(/[^a-z]/g, ''); });
   } catch (e) { console.error('cutOff: roster fetch failed, skipping', e); return; }
   if (roster.size < 50) { console.error('cutOff: roster looks wrong (' + roster.size + '), skipping'); return; }
+
+  // A name changed, a number was given out again, or a member was removed → ask an admin (Dec 17 2026).
+  try { await nameCheck.run(fullNames); } catch (e) { console.error('cutOff: name check failed', e); }
 
   let next, cut = [];
   do {
