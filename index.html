@@ -3865,11 +3865,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612171445';
-const APP_BUILD = 'Build 2026-12-17 14:45';
+const APP_BUILD_ID = '202612171703';
+const APP_BUILD = 'Build 2026-12-17 17:03';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-17', notes:['Dispatchers: an address outside our area now says “Checking who to call…” until the right Chaverim and phone number appear, and the answer comes faster.'] },
+  { date:'2026-12-17', notes:['Dispatchers: an address outside our area now shows everything at once: that it is out of our area, which Chaverim to call and the phone number. It also comes faster.', 'The map screen now shows the Apple Maps, Google Maps and Waze logos next to their names.', 'Drive times: the call card, call details, Respond and the map screen now all show the same time, from where you are right now with live traffic.'] },
   { date:'2026-12-17', notes:['A fast double tap can no longer press a different button that just appeared under your finger.', 'Dispatchers: for an address outside our area, whose area it is now comes from our server, so it may take a second to show.'] },
   { date:'2026-12-17', notes:['Dispatchers and admins: the app is ready for a direct connection to Chaverim Interstate. It is switched off for now, so the Interstate button still opens WhatsApp, same as before.'] },
   { date:'2026-12-17', notes:['Stronger sign-in: PINs are scrambled so nobody can look one up, and new PINs are 6 digits. If you get a temporary PIN, the app asks you to choose your own.', 'Members see open and active calls and their own stats. Finished calls are for dispatchers and admins.', 'Admins: a new member, a new sign-in email, a temporary PIN or a bigger role on the member sheet now shows a card on the Admin page to approve.'] },
@@ -5700,7 +5700,7 @@ function updateCallZoneBadge(){
   const badge=document.getElementById('callZoneBadge');
   if(!badge) return;
   const addr=(document.getElementById('callAddress')||{}).value||'';
-  if(!addr.trim() || !_lastCallLatLng){ badge.style.display='none'; badge.textContent=''; return; }
+  if(!addr.trim() || !_lastCallLatLng){ badge.style.display='none'; badge.textContent=''; badge._ll=null; return; }
   // Core-town safety net: some in-territory towns (e.g. Bergenfield) can fall just outside
   // the drawn polygon. If the address names a known covered town, always treat as in-territory.
   const townEl=document.getElementById('callTown'), townTxt=document.getElementById('callTownText');
@@ -5711,24 +5711,28 @@ function updateCallZoneBadge(){
   } else {
     z=classifyZoneByLatLng(_lastCallLatLng.lat,_lastCallLatLng.lng);
   }
-  badge.style.display='inline-block';
+  // Outside our area: nothing shows until the whole answer is in (whose area + number), then all of it at once (owner, Dec 17 2026).
+  const ll=_lastCallLatLng, out=z.level==='outside', was=badge._ll;
+  // Same address looked up again (the app does that when you leave the box): keep what is shown, no blinking.
+  if(out && was && (_isAreaKey(was)===_isAreaKey(ll) || (badge._addr===addr.trim() && Math.abs(was.lat-ll.lat)<.003 && Math.abs(was.lng-ll.lng)<.003))) return;
+  badge._ll=out?ll:null; badge._addr=addr.trim(); badge._hold=out;
+  badge.style.display=out?'none':'inline-block';
   badge.style.background=z.bg; badge.style.color=z.fg;
-  badge._live=null; badge._down=null; badge._saved=z.note; badge._label=z.label;
-  // Outside: say right away that the answer (whose area, who to call) is on its way.
-  const _wait=z.level==='outside'&&!_isAreaKeep[_isAreaKey(_lastCallLatLng)];
-  _zoneBadgeSet(badge, _wait?'✕ Out of Bergen area':z.label, _wait?'Checking who to call…':z.note); badge._wait=_wait?_lastCallLatLng:null;
+  badge._live=null; badge._down=null; badge._ours=null; badge._saved=z.note; badge._label=z.label;
+  _zoneBadgeSet(badge, z.label, z.note);
   if(z.level==='outside') _isAreaCheck(badge, _lastCallLatLng); else clearTimeout(_isAreaT);
 }
 // County backup list (Google), when our saved map has no group for this spot.
-function _countyNote(badge, ll){
+function _countyNote(badge, ll, done){
   _countyChaverimLookup(ll.lat, ll.lng, hit=>{
-    if(_lastCallLatLng!==ll) return;
+    if(badge._ll!==ll) return;
     // No local chapter known → refer to Chaverim Interstate (same number as the app's contact list)
     if(!hit) hit={n:'No local Chaverim: use 🌐 Send to Interstate',p:'845-425-4357'};
     const note=hit.n+(hit.p?' · '+hit.p:'');
     badge._saved=note; badge._label='✕ Out of Bergen area';
-    if(badge._live===ll) return;   // Interstate already answered
+    if(badge._live===ll){ done&&done(); return; }   // Interstate already answered
     _zoneBadgeSet(badge, '✕ Out of Bergen area', note+(badge._down===ll&&hit.n.indexOf('No local')!==0?' · saved list, may be outdated':''));
+    done&&done();
   });
 }
 // Town for the card chip: use call.town, else parse a town out of the address.
@@ -10258,7 +10262,35 @@ function _callCardHTMLInner(call, mini=false) {
 // ══════════════════════════════════════════════════════════
 //  AUTO-ETA — shows approx drive time to each call on card
 // ══════════════════════════════════════════════════════════
-let _myLoc = null;           // { lat, lng, ts }
+let _myLoc = null;           // { lat, lng, ts, acc }
+// One fresh location for every ETA (Dec 17 2026): a phone that was in a pocket kept its old spot and
+// showed the drive time from miles back. ts = when the phone really took the fix, not when we got it.
+let _locStale = false, _locAsk = null, _locFailAt = 0;
+function _setLoc(pos){
+  const now=Date.now(), t=Number(pos.timestamp)||0, ts=(t>now||t<now-86400000)?now:t, acc=Number(pos.coords.accuracy)||0;
+  if(_myLoc && (ts<_myLoc.ts || (acc>1000 && (_myLoc.acc||0)<acc && ts-_myLoc.ts<60000))) return _myLoc;   // older or much rougher than what we have
+  _myLoc={ lat:pos.coords.latitude, lng:pos.coords.longitude, ts, acc };
+  if(now-ts<90000) _locStale=false;
+  return _myLoc;
+}
+function _freshLoc(maxAge){
+  maxAge=maxAge||45000;
+  if(_myLoc && !_locStale && Date.now()-_myLoc.ts<maxAge) return Promise.resolve(_myLoc);
+  if(_locAsk) return _locAsk;
+  const usable=()=>_myLoc && Date.now()-_myLoc.ts<600000 ? Object.assign({old:Date.now()-_myLoc.ts>120000},_myLoc) : null;
+  if(!navigator.geolocation) return Promise.resolve(usable());
+  _locAsk=new Promise(res=>{
+    navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locStale=false; _locFailAt=0; res(_myLoc); }, ()=>{ _locFailAt=Date.now(); res(usable()); }, { enableHighAccuracy:true, maximumAge:10000, timeout:8000 });
+    setTimeout(()=>res(usable()),9500);
+  }).then(l=>{ _locAsk=null; return l; });
+  return _locAsk;
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState!=='visible' || !_myLoc) return;
+  if(Date.now()-_myLoc.ts>60000) _locStale=true;
+  if(_etaWatchId!==null){ try{ navigator.geolocation.clearWatch(_etaWatchId); }catch(e){} _etaWatchId=null; startAutoETA(); }   // iPhone can stop the old watch in the background
+  _freshLoc().then(()=>{ try{ fillCardETAs(); }catch(e){} });
+});
 let _geoCache = {};          // address string → { lat, lng }
 let _etaWatchId = null;
 // Google Geocoding replaces Nominatim queue
@@ -10299,20 +10331,23 @@ async function _googleRouteInfo(origin, dest, opts) {
   const wantTraffic = !(opts && opts.traffic === false);
   const key = `${wantTraffic?'T':'N'}|${origin.lat.toFixed(2)},${origin.lng.toFixed(2)}|${dest.lat.toFixed(4)},${dest.lng.toFixed(4)}`;
   const hit = _driveEtaCache[key];
-  if (hit && hit.mins && (Date.now()-hit.ts) < 600000) return hit;
+  if (hit && hit.mins && (Date.now()-hit.ts) < 300000) return hit;
   let info = null;
   if (!_gEtaOff()) {
     try {
-      await loadGoogleMapsAPI();
+      const late = ms => new Promise((_, no) => setTimeout(() => no(new Error('Google is not answering')), ms));   // never leave a card on "…"
+      await Promise.race([loadGoogleMapsAPI(), late(8000)]);
       if (!_gDirSvc) _gDirSvc = new google.maps.DirectionsService();
-      const out = await new Promise((resolve) => {
-        const req = { origin, destination: dest, travelMode: google.maps.TravelMode.DRIVING };
+      const out = await Promise.race([late(8000), new Promise((resolve) => {
+        const req = { origin: { lat: origin.lat, lng: origin.lng }, destination: dest, travelMode: google.maps.TravelMode.DRIVING, provideRouteAlternatives: wantTraffic };
         if (wantTraffic) req.drivingOptions = { departureTime: new Date(), trafficModel: google.maps.TrafficModel.BEST_GUESS };
         _gDirSvc.route(req, (r, status) => resolve({ r, status }));
-      });
+      })]);
       if (out.status === 'OK' && out.r && out.r.routes[0]) {
-        const leg = out.r.routes[0].legs[0];
-        const secs = (leg.duration_in_traffic && leg.duration_in_traffic.value) || leg.duration.value;
+        // Fastest route right now, the one Google Maps and Waze send you on.
+        const secsOf = l => (l.duration_in_traffic && l.duration_in_traffic.value) || l.duration.value;
+        const leg = out.r.routes.map(x => x.legs[0]).reduce((a, b) => secsOf(b) < secsOf(a) ? b : a);
+        const secs = secsOf(leg);
         info = { mins: Math.max(1, Math.round(secs / 60)), traffic: !!leg.duration_in_traffic, distText: (leg.distance && leg.distance.text) || '' };
         // Same answer also gives the no-traffic time → remember this destination's traffic factor.
         if (leg.duration_in_traffic && leg.duration && leg.duration.value > 0)
@@ -10334,15 +10369,13 @@ async function _googleDriveMins(origin, dest) { return (await _googleRouteInfo(o
 // when anyone gets Google's live-traffic time). Google is only asked if the call has no
 // calibration yet (that one answer also saves it), or as a backup if OSRM is down.
 async function _enRouteDriveMins(origin, dest, call) {
-  let r = null;
-  const c = call && call.trafficCal;
-  if (c && c.r && (Date.now() - (c.at || 0)) < 60 * 60000) r = c.r;
+  let r = call ? _ownFactor(call.id, origin) : null;
   if (!r) {
     try {
       const live = await _googleRouteInfo(origin, dest);
-      if (live.traffic) { if (call) _saveCallTraffic(call, origin, dest, live.mins); return live.mins; }
+      if (live.traffic) { if (call) { _callEtaSave(call.id, live.mins, true, origin, dest); _saveCallTraffic(call, origin, dest, live.mins); } return live.mins; }
     } catch(e) {}
-    r = _rushFactor();
+    r = _callCalFactor(call, dest);
   }
   const o = await calcOsrmEtaMin(origin.lat, origin.lng, dest.lat, dest.lng);
   if (o) return Math.max(1, Math.round(o * r));
@@ -10393,14 +10426,14 @@ function startAutoETA() {
   if (!navigator.geolocation) return;
   // Immediate seed so chips can appear right away
   navigator.geolocation.getCurrentPosition(
-    pos => { _myLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, ts: Date.now() }; fillCardETAs(); },
+    pos => { _setLoc(pos); fillCardETAs(); },
     () => {},
     { enableHighAccuracy: false, maximumAge: 60000, timeout: 12000 }
   );
   if (_etaWatchId !== null) return;
   _etaWatchId = navigator.geolocation.watchPosition(
     pos => {
-      _myLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, ts: Date.now() };
+      _setLoc(pos);
       fillCardETAs(); // refresh chips whenever position updates
     },
     () => {}, // permission denied or unavailable — silently skip
@@ -10529,6 +10562,7 @@ const _callEtaBusy = {};
 const _cardEst = {}, _cardEstBusy = {};
 function _rushFactor(){ const d=new Date(), h=d.getHours(), wk=d.getDay()>0&&d.getDay()<6; return (wk&&((h>=7&&h<9)||(h>=16&&h<19)))?1.35:1.15; }
 function _callCalFactor(call, pt){
+  const own=call&&_ownFactor(call.id); if(own) return own;   // measured on my own road
   const c=call&&call.trafficCal; if(c&&c.r&&(Date.now()-(c.at||0))<60*60000) return c.r;
   return _rushFactor();
 }
@@ -10545,18 +10579,18 @@ function _saveCallTraffic(call, origin, dest, liveMins){
   }catch(e){}
 }
 function _cardEstFresh(callId){
-  const e=_cardEst[callId]; if(!e||!_myLoc) return null;
+  const e=_cardEst[callId]; if(!e||!_myLoc||e.addr!==_addrOf(callId)) return null;
   if(Date.now()-e.ts>600000) return null;
-  if(_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng)>1) return null;
+  if(_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng)>.5) return null;
   return e;
 }
 function _cardEstFetch(call, pt){
   if(_cardEstBusy[call.id]||!_myLoc) return;
   _cardEstBusy[call.id]=true;
-  const from={lat:_myLoc.lat,lng:_myLoc.lng};
+  const from={lat:_myLoc.lat,lng:_myLoc.lng}, addr=call.address;
   calcOsrmEtaMin(from.lat, from.lng, pt.lat, pt.lng).then(o=>{
     const mins = o ? Math.max(1, Math.round(o*_callCalFactor(call, pt))) : _etaMin(_haversineMi(from.lat,from.lng,pt.lat,pt.lng));
-    _cardEst[call.id]={ mins, lat:from.lat, lng:from.lng, ts:Date.now() };
+    _cardEst[call.id]={ mins, lat:from.lat, lng:from.lng, ts:Date.now(), addr };
     try{ fillCardETAs(); }catch(e){}
   }).catch(()=>{}).finally(()=>{ setTimeout(()=>{ delete _cardEstBusy[call.id]; }, 30000); });
 }
@@ -10570,21 +10604,58 @@ function _etaWantFor(call){
   const has = arr => (arr||[]).some(r => String((r&&r.unit)||r||'').replace(/^BC-?/i,'') === me);
   return has(call.responders) || has(call.pendingResponders);
 }
-function _callEtaSave(callId, mins, traffic){ if(_myLoc && mins>0) _callEta[callId]={ mins, traffic: traffic!==false, lat:_myLoc.lat, lng:_myLoc.lng, ts:Date.now() }; }
+// Google's answer + my own factor (Google ÷ free road time from the same spot), so the minutes between
+// two Google answers can be worked out free and still agree.
+const _addrOf=id=>{ const c=(STATE.calls||[]).find(x=>String(x.id)===String(id)); return c?c.address:null; };
+const _callEtaOf=id=>{ const e=_callEta[id]; return e&&e.addr===_addrOf(id)?e:null; };   // address edited: the old time no longer counts
+function _callEtaSave(callId, mins, traffic, from, pt, addr){
+  from=from||_myLoc; if(!from || !(mins>0)) return;
+  const e=_callEta[callId]={ mins, traffic: traffic!==false, lat:from.lat, lng:from.lng, ts:Date.now(), r:null, addr:addr===undefined?_addrOf(callId):addr };
+  delete _cardEst[callId]; delete _cardEstBusy[callId];
+  if(pt && e.traffic) calcOsrmEtaMin(from.lat, from.lng, pt.lat, pt.lng).then(o=>{ if(o) e.r=Math.min(6, Math.max(.5, mins/o)); }).catch(()=>{});
+}
+// My own factor only holds near where Google measured it (road types change): 2 miles / 10 minutes.
+function _ownFactor(callId, at){ const e=_callEtaOf(callId); at=at||_myLoc; return e&&e.r&&at&&Date.now()-e.ts<600000&&_haversineMi(e.lat,e.lng,at.lat,at.lng)<=2 ? e.r : null; }
 function _callEtaFresh(callId){
-  const e=_callEta[callId]; if(!e||!_myLoc) return null;
+  const e=_callEtaOf(callId); if(!e||!_myLoc) return null;
   if(Date.now()-e.ts > 600000) return null;                          // every 10 min
-  if(_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng) > 1) return null;   // or every mile
+  if(_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng) > .5) return null;   // or every half mile
   return e;
+}
+// THE drive time (Dec 17 2026). Card, call details, Respond and the map screen all use this one, so they
+// always agree: fresh location, then Google's live traffic. Whatever it finds also goes on the card.
+async function _liveEta(call, pt, exact){
+  const id=call.id, addr=call.address;
+  const from=await _freshLoc(); if(!from) return null;
+  pt=pt||await geocodeCallAddress(call); if(!pt) return null;
+  const e=_callEtaOf(id);
+  if(!exact && e && e.traffic && Date.now()-e.ts<300000){            // Google answered a moment ago: no new paid lookup
+    const mi=_haversineMi(e.lat,e.lng,from.lat,from.lng);
+    if(mi<=.5) return { mins:e.mins, traffic:true, distText:'', old:from.old };
+    if(_ownFactor(call.id,from)){ const o=await calcOsrmEtaMin(from.lat,from.lng,pt.lat,pt.lng); if(o) return { mins:Math.max(1,Math.round(o*e.r)), traffic:true, distText:'', old:from.old, worked:true }; }
+  }
+  const i=await _googleRouteInfo(from, pt);
+  if(_addrOf(id)===addr||_addrOf(id)===null){ _callEtaSave(id, i.mins, i.traffic, from, pt, addr); if(i.traffic) _saveCallTraffic(call, from, pt, i.mins); }
+  try{ fillCardETAs(); }catch(e){}
+  return { mins:i.mins, traffic:i.traffic, distText:i.distText, old:from.old };
+}
+// Cards: Google is asked when the card shows, then again after 10 min or 2 miles. Daily limit for calls you haven't opened.
+const _cardAsked = {};
+function _cardMayAsk(call){
+  const last=_cardAsked[call.id]||0, e=_callEtaOf(call.id), moved=_callEta[call.id]&&!e || e&&_myLoc&&_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng)>2;
+  if(document.visibilityState!=='visible') return false;
+  if(last && !moved && Date.now()-last<600000) return false;
+  if(_etaWantFor(call)) return true;
+  try{ const d=new Date().toDateString(), k=JSON.parse(localStorage.getItem('cobc_cardEta')||'{}'), n=k.d===d?k.n:0; if(n>=25) return false; localStorage.setItem('cobc_cardEta',JSON.stringify({d,n:n+1})); }catch(e){}
+  return true;
 }
 function _callEtaFetch(call, pt){
   if(_callEtaBusy[call.id] || !_myLoc) return;
-  _callEtaBusy[call.id]=true;
-  _googleRouteInfo({ lat:_myLoc.lat, lng:_myLoc.lng }, pt)
-    .then(i=>{ _callEtaSave(call.id, i.mins, i.traffic); if(i.traffic) _saveCallTraffic(call, { lat:_myLoc.lat, lng:_myLoc.lng }, pt, i.mins); try{ fillCardETAs(); }catch(e){} })
-    .catch(()=>{})
-    .finally(()=>{ setTimeout(()=>{ delete _callEtaBusy[call.id]; }, 30000); });
+  _callEtaBusy[call.id]=true; _callEtaDone[call.id]=false; _cardAsked[call.id]=Date.now();
+  let got=false;
+  _liveEta(call, pt).then(i=>{ got=!!i; if(!i) delete _cardAsked[call.id]; }).catch(()=>{}).finally(()=>{ if(got) delete _callEtaBusy[call.id]; else setTimeout(()=>{ delete _callEtaBusy[call.id]; }, 30000); _callEtaDone[call.id]=true; try{ fillCardETAs(); }catch(e){} });
 }
+const _callEtaDone = {};
 async function fillCardETAs() {
   if (!_myLoc) {
     // No location yet — kick a one-shot request so the chip can appear without
@@ -10592,7 +10663,7 @@ async function fillCardETAs() {
     if (!_etaSeeding && navigator.geolocation) {
       _etaSeeding = true;
       navigator.geolocation.getCurrentPosition(
-        pos => { _etaSeeding=false; _myLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, ts: Date.now() }; fillCardETAs(); },
+        pos => { _etaSeeding=false; _setLoc(pos); fillCardETAs(); },
         () => { _etaSeeding=false; },
         { enableHighAccuracy: false, maximumAge: 60000, timeout: 12000 }
       );
@@ -10600,6 +10671,7 @@ async function fillCardETAs() {
     return;
   }
   const activeCalls = (STATE.calls||[]).filter(c=>c.status!=='done'&&c.status!=='cancelled'&&c.address);
+  if(activeCalls.length && Date.now()-_myLoc.ts>90000 && Date.now()-_locFailAt>30000 && !_locAsk && document.visibilityState==='visible') _freshLoc().then(()=>{ try{ fillCardETAs(); }catch(e){} });
   for (const call of activeCalls) {
     const span = document.getElementById('card-eta-'+call.id);
     if (!span) continue;
@@ -10628,19 +10700,20 @@ async function fillCardETAs() {
         // or after you've moved ~1 mile) — same number as inside the call. Until it
         // arrives, the free estimate shows with a "~".
         const _ce = _callEtaFresh(call.id);
-        const _real = !!_ce;
-        if (!_real && _etaWantFor(call)) _callEtaFetch(call, pt);
+        const _real = !!_ce && !_locStale;
+        if (!_real && !_locStale && !_callEtaBusy[call.id] && _cardMayAsk(call)) _callEtaFetch(call, pt);
+        const _wait = _locStale || (_callEtaBusy[call.id] && !_callEtaDone[call.id] && !_ownFactor(call.id));   // the real time is on its way: no guess first
         // No guessed minutes any more: until Google's live-traffic time is in, show the
         // distance (as the crow flies). Then the real drive time, same as inside the call.
         if (!_real) {
           // Free estimate: my road time (OSRM) × this call's traffic calibration.
-          const _est = _cardEstFresh(call.id);
-          if (!_est) _cardEstFetch(call, pt);
+          const _est = _wait ? null : _cardEstFresh(call.id);
+          if (!_est && !_wait) _cardEstFetch(call, pt);
           const em = _est ? _est.mins : null;
           const ec = em==null?'#374151':em<=5?'#15803d':em<=12?'#92400e':'#374151';
           const ebg= em==null?'#f3f4f6':em<=5?'#dcfce7':em<=12?'#fef3c7':'#f3f4f6';
           span.style.cssText += `background:${ebg};color:${ec};text-shadow:none;font-weight:700;`;   // crisp text on the light pill (owner, Dec 10 2026)
-          span.textContent = em==null ? 'Your ETA: …' : `Your ETA: ${em}m`;
+          span.textContent = em==null ? 'Your ETA: …' : _ownFactor(call.id) ? `Your ETA: ${em}m` : `Your ETA: ~${em}m`;
         } else {
           const gm = _ce.mins;
           const gc = gm<=5?'#15803d':gm<=12?'#92400e':'#374151';
@@ -10669,17 +10742,7 @@ async function fillDetailETA(call) {
   const box = document.getElementById('detail-eta-'+call.id);
   if (!box || !call || !call.address) return;
   if (call.status==='done' || call.status==='cancelled') return;
-  if (!_myLoc) {
-    if (!_etaSeeding && navigator.geolocation) {
-      _etaSeeding = true;
-      navigator.geolocation.getCurrentPosition(
-        pos => { _etaSeeding=false; _myLoc={lat:pos.coords.latitude,lng:pos.coords.longitude,ts:Date.now()}; fillDetailETA(call); },
-        () => { _etaSeeding=false; },
-        { enableHighAccuracy:false, maximumAge:60000, timeout:12000 }
-      );
-    }
-    return;
-  }
+  if (!_myLoc && !navigator.geolocation) return;
   try {
     const pt = await geocodeCallAddress(call);
     if (!pt) return;
@@ -10695,8 +10758,8 @@ async function fillDetailETA(call) {
     box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:#f3f4f6;color:#6b7280;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;">📍 Your Est. ETA: …</span>`;
     // Straight-line distance is misleading for river crossings / limited-access parkways —
     // wait for the real traffic-aware Google route rather than showing a bogus number first.
-    _googleRouteInfo({ lat:_myLoc.lat, lng:_myLoc.lng }, pt).then(i => { paint(i.mins, !i.traffic); _callEtaSave(call.id, i.mins, i.traffic); if(i.traffic) _saveCallTraffic(call, { lat:_myLoc.lat, lng:_myLoc.lng }, pt, i.mins); try{ fillCardETAs(); }catch(e){} }).catch(()=>{
-      paint(_etaMin(_haversineMi(_myLoc.lat, _myLoc.lng, pt.lat, pt.lng)), true);
+    _liveEta(call, pt).then(i => { const b=document.getElementById('detail-eta-'+call.id); if(i) paint(i.mins, !i.traffic||i.old); else if(b) b.style.display='none'; }).catch(()=>{
+      if(_myLoc) paint(_etaMin(_haversineMi(_myLoc.lat, _myLoc.lng, pt.lat, pt.lng)), true);
     });
   } catch(e) {}
 }
@@ -10825,7 +10888,7 @@ function clearNewCallForm() {
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
   const _md=document.getElementById('carModel'); if(_md){_md.innerHTML='<option value="">Type model…</option>';_md.disabled=true;}
   const _mdo=document.getElementById('carModelOther'); if(_mdo)_mdo.style.display='none';
-  const zb=document.getElementById('callZoneBadge'); if(zb){zb.style.display='none';zb.textContent='';}
+  const zb=document.getElementById('callZoneBadge'); if(zb){zb.style.display='none';zb.textContent='';zb._ll=null;}
   _lastCallLatLng=null;
   try{ _resetSafeLocAndTrim(); _clearI911Choice(); }catch(e){}
   if(typeof resetCallTypeGrid==='function') resetCallTypeGrid();
@@ -11362,16 +11425,19 @@ let _isWokeAt=0;
 function _isWake(){ if(Date.now()-_isWokeAt<300000||!SESSION||!['admin','dispatch'].includes(SESSION.role)) return; _isWokeAt=Date.now(); try{ fetch(INTERSTATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"wake"}'}).catch(()=>{}); }catch(e){} }
 function _isAreaCheck(badge, ll){
   clearTimeout(_isAreaT);
-  const here=()=>_lastCallLatLng===ll&&badge.style.display!=='none', key=_isAreaKey(ll), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
+  const here=()=>badge._ll===ll&&!!_lastCallLatLng, key=_isAreaKey(ll), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
+  const isLive=_isOn&&_isAreasOk; let liveBack=!isLive, savedIn=false;
+  const show=force=>{ if(!here()||!badge._hold||!(force||((savedIn||badge._live===ll)&&liveBack))) return; badge._hold=false; badge.style.display='inline-block'; };
+  const gotSaved=()=>{ savedIn=true; show(); };
   const saved=a=>{
-    if(!here()) return; if(!a||!a.matched){ _countyNote(badge,ll); return; }
+    if(!here()) return; if(!a||!a.matched){ _countyNote(badge,ll,gotSaved); return; }
     const down=badge._down===ll?' · saved map, may be outdated':'';
     if(a.ours){ badge._label='✕ Out of Bergen area — '+a.name; badge._saved='we can dispatch here'; badge._ours=ll; } else { badge._label='✕ Out of Bergen area'; badge._saved=a.name+(a.phone?' · '+a.phone:''); }
-    if(badge._live===ll) return;                              // Interstate already answered
-    if(a.ours){ badge.style.background='rgba(37,99,235,.14)'; badge.style.color='#2563eb'; } _zoneBadgeSet(badge,badge._label,badge._saved+down);
+    if(badge._live===ll){ gotSaved(); return; }               // Interstate already answered
+    if(a.ours){ badge.style.background='rgba(37,99,235,.14)'; badge.style.color='#2563eb'; } _zoneBadgeSet(badge,badge._label,badge._saved+down); gotSaved();
   };
-  const live=async()=>{
-    const j=await _isAsk({action:'lookup',lat:ll.lat,lng:ll.lng}); if(!here()) return;
+  const live=j=>{
+    if(!here()) return;
     if(!j.ok){ badge._down=ll; if(old()&&!/^No local/.test(old())) _zoneBadgeSet(badge, badge._label||'✕ Out of Bergen area', old()+' · saved map, may be outdated'); return; }
     badge._live=ll; const type=j.type?' ('+j.type+')':'', tel=j.phone?' · '+j.phone:'';
     if(j.matched&&/\bbergen\b/i.test(j.name)&&!/north bergen/i.test(j.name)){ badge.style.background='rgba(212,169,58,.18)'; badge.style.color='#b8902a'; _zoneBadgeSet(badge,'● Interstate lists this as ours',j.name+type); return; }
@@ -11379,10 +11445,12 @@ function _isAreaCheck(badge, ll){
     _zoneBadgeSet(badge,'✕ Out of Bergen area','Interstate lists no group here: use 🌐 Send to Interstate · '+INTERSTATE_PHONE);
   };
   _isAreaT=setTimeout(async()=>{
-    const l=_isOn&&_isAreasOk?live().catch(()=>{}):null; let a=_isAreaKeep[key];
-    if(!a){ const j=await Promise.race([_isAsk({action:'area',lat:ll.lat,lng:ll.lng}),new Promise(r=>setTimeout(()=>r({ok:false}),7000))]); if(j.ok) a=_isAreaKeep[key]=j; } saved(a); await l;
+    const l=isLive?_isAsk({action:'lookup',lat:ll.lat,lng:ll.lng}):null; let a=_isAreaKeep[key];
+    if(!a){ const j=await Promise.race([_isAsk({action:'area',lat:ll.lat,lng:ll.lng}),new Promise(r=>setTimeout(()=>r({ok:false}),7000))]); if(j.ok) a=_isAreaKeep[key]=j; }
+    saved(a); if(l){ live(await l); liveBack=true; show(); }
   },_isAreaKeep[key]?0:100);
-  setTimeout(()=>{ if(here()&&/Checking who to call/.test(badge.textContent)){ badge._saved=''; _zoneBadgeSet(badge,'✕ Out of Bergen area','No answer. Call Chaverim Interstate · '+INTERSTATE_PHONE); } },11000);   // never leave it hanging
+  if(isLive) setTimeout(()=>{ if(savedIn) show(true); },3000);      // Interstate is slow: show what we have
+  setTimeout(()=>{ if(here()&&badge._hold){ if(!savedIn) _zoneBadgeSet(badge,'✕ Out of Bergen area','No answer. Call Chaverim Interstate · '+INTERSTATE_PHONE); show(true); } },8500);   // never leave it empty
 }
 // ── Car color picker (dropdown with real color dots) ──
 const CAR_COLORS=[
@@ -11922,13 +11990,13 @@ function openRespondModal(id) {
   // Suggest an ETA from the member's location via Google (traffic-aware driving route).
   // Shown as the selected Custom value; tapping 5/10/15 or typing overrides it.
   if (call && call.address) {
-    const _suggest = async (loc) => {
+    const _suggest = async () => {
       try {
         const dest = await geocodeCallAddress(call);
         if (!dest) return;
         let mins;
-        try { mins = await _googleDriveMins({ lat:loc.lat, lng:loc.lng }, dest); }
-        catch(e){ mins = _etaMin(_haversineMi(loc.lat, loc.lng, dest.lat, dest.lng)); }
+        try { const i = await _liveEta(call, dest); if (!i) return; mins = i.mins; }
+        catch(e){ if (!_myLoc) return; mins = _etaMin(_haversineMi(_myLoc.lat, _myLoc.lng, dest.lat, dest.lng)); }
         mins = Math.max(1, Math.round(Number(mins)||0));
         if (!mins || window._etaSuggestFor!==id) return;
         // Show the drive time as its own choice: 5 min · 10 min · 📍 4 min · Custom
@@ -11939,10 +12007,7 @@ function openRespondModal(id) {
         if (sg){ sg.textContent='📍 '+mins+' min = drive time from your location'; sg.style.display='block'; }
       } catch(e) { /* keep default 10 min */ }
     };
-    if (_myLoc) _suggest(_myLoc);
-    else if (navigator.geolocation) {
-      try { navigator.geolocation.getCurrentPosition(p=>_suggest({lat:p.coords.latitude,lng:p.coords.longitude}), ()=>{}, {timeout:8000, maximumAge:120000}); } catch(e){}
-    }
+    _suggest();
   }
   // Update title/hint/submit based on urgency
   const isUrgent = call && call.priority==='urgent' && SESSION.role!=='observer';
@@ -14737,9 +14802,9 @@ async function openAddressPreview(call) {
         <button id="__ap_x" style="position:absolute;right:0;width:38px;height:38px;border-radius:50%;border:none;background:#eee;font-size:18px;color:#555;cursor:pointer;">✕</button>
       </div>
       <div style="background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.6);border-radius:14px;overflow:hidden;">
-        <a href="https://maps.apple.com/?daddr=${enc}&dirflg=d" style="display:block;padding:16px;font-size:17px;color:#111;text-decoration:none;border-bottom:1px solid #e6e6e8;">Maps</a>
-        <a href="https://www.google.com/maps/dir/?api=1&destination=${enc}&travelmode=driving" target="_blank" rel="noopener" style="display:block;padding:16px;font-size:17px;color:#111;text-decoration:none;border-bottom:1px solid #e6e6e8;">Google Maps</a>
-        <a id="__ap_waze" href="https://waze.com/ul?${isCoordTarget?'ll='+navTarget.trim():'q='+enc}&navigate=yes" target="_blank" rel="noopener" style="display:block;padding:16px;font-size:17px;color:#111;text-decoration:none;">Waze</a>
+        <a href="https://maps.apple.com/?daddr=${enc}&dirflg=d" style="display:flex;align-items:center;gap:14px;padding:11px 16px;font-size:17px;color:#111;text-decoration:none;border-bottom:1px solid #e6e6e8;">${_mapLogo('apple')}<span>Apple Maps</span></a>
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${enc}&travelmode=driving" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:14px;padding:11px 16px;font-size:17px;color:#111;text-decoration:none;border-bottom:1px solid #e6e6e8;">${_mapLogo('google')}<span>Google Maps</span></a>
+        <a id="__ap_waze" href="https://waze.com/ul?${isCoordTarget?'ll='+navTarget.trim():'q='+enc}&navigate=yes" target="_blank" rel="noopener" style="display:flex;align-items:center;gap:14px;padding:11px 16px;font-size:17px;color:#111;text-decoration:none;">${_mapLogo('waze')}<span>Waze</span></a>
       </div>
     </div>`;
 
@@ -14776,24 +14841,13 @@ async function openAddressPreview(call) {
     if (pt) {
       const wz = ov.querySelector('#__ap_waze');
       if (wz) wz.href = `https://waze.com/ul?ll=${pt.lat},${pt.lng}&navigate=yes`;
-      if (_myLoc) {
-        _googleRouteInfo({ lat:_myLoc.lat, lng:_myLoc.lng }, pt).then(i => {
-          const etaEl = document.getElementById('__ap_eta_txt');
-          const distEl = document.getElementById('__ap_dist');
-          if (etaEl) etaEl.textContent = i.traffic ? `${i.mins} min` : `~${i.mins} min`;
-          if (distEl) distEl.textContent = i.distText ? `${i.distText} away${i.traffic?'':' · no traffic data'}` : `${addr}, ${town}`;
-        }).catch(() => {
-          const etaEl = document.getElementById('__ap_eta_txt');
-          const distEl = document.getElementById('__ap_dist');
-          if (etaEl) etaEl.textContent = '—';
-          if (distEl) distEl.textContent = `${addr}, ${town}`;
-        });
-      } else {
-        const etaEl = document.getElementById('__ap_eta_txt');
-        const distEl = document.getElementById('__ap_dist');
-        if (etaEl) etaEl.textContent = '—';
-        if (distEl) distEl.textContent = `${addr}, ${town}`;
-      }
+      const put = (t, d) => { const a=document.getElementById('__ap_eta_txt'), b=document.getElementById('__ap_dist'); if (a) a.textContent=t; if (b) b.textContent=d; };
+      ov._for = call.id;
+      _liveEta(call, pt, true).then(i => {
+        if (ov._for !== call.id) return;
+        if (!i) { put('—', 'Turn on location to see the drive time'); return; }
+        put((i.traffic&&!i.old?'':'~')+i.mins+' min', i.distText ? `${i.distText} away${i.traffic?'':' · no traffic data'}` : `${addr}, ${town}`);
+      }).catch(() => put('—', `${addr}, ${town}`));
     }
   } catch(e) {}
 }
@@ -14926,7 +14980,7 @@ async function openLiveMap(callId) {
   // permission is blocked, show a clear banner explaining why their dot is missing.
   if (navigator.geolocation) {
     navigator.geolocation.getCurrentPosition(
-      pos => { _myLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude, ts: Date.now() }; _setLiveMapNotice(''); _refreshLiveMap(); },
+      pos => { _setLoc(pos); _setLiveMapNotice(''); _refreshLiveMap(); },
       err => {
         if (err && err.code === 1) _setLiveMapNotice('⚠️ Location is blocked on this device — your “You” dot can’t show. Enable location for this site in your browser/phone settings.');
         else _setLiveMapNotice('Getting your location… if your dot doesn’t appear, check location permission.');
