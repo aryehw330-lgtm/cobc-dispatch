@@ -814,6 +814,16 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
     for (const id of dead) { try { await db.collection('pushTokens').doc(id).delete(); } catch (e) {} }
     console.log('backupPush by ' + who.uid + ' target=' + target + ' phones=' + phones.length + ' sent=' + sent + ' failed=' + failed + ' removedDead=' + dead.length);
     res.json({ ok: true, backup: true, sent, failed });
+    // Alert guard, WATCH ONLY (Dec 16 2026): notes a regular member sending an alert their app would not send. Never blocks.
+    // Same idea as AlertGuard.gs on the push server.
+    try {
+      const me = nu(who.unit), staff = /admin|dispatch|search/.test(String(who.role || '').toLowerCase());
+      const own = target === 'unit' && nu(b.unit) === me;
+      const toStaff = target === 'units' || target === 'dispatchers' || (target === 'topic' && topic === 'admin');
+      const known = /wants (to observe )?Call #|needs backup|is done|wants OFF|join the search|Car Shift Request/i.test(title);
+      const named = new RegExp('BC-?0*' + me.replace(/[^A-Z0-9]/g, '') + '(?![0-9])', 'i').test(title + ' ' + text);
+      if (!staff && !own && !(toStaff && known && named)) console.warn('[guard] backupPush would block BC-' + me + ' target=' + target);
+    } catch (e) { console.warn('[guard] ' + e); }
   } catch (e) {
     console.error('backupPush', e);
     res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
