@@ -666,6 +666,8 @@ exports.waiverLink = onRequest({ region: 'us-east1', maxInstances: 3, memory: '2
 // API Reporting → Today endpoint ON (2,000/day) with fields Phone Number + Call #.
 // Match: Call # → a call from the last 2 days; else the caller's phone → the newest call made
 // within 24 h before signing. Firestore is only read when somebody new has signed.
+// KNOWN (Dec 16 2026): WebWaiver's "today" runs on UTC days labelled with the New York date, so waivers
+// signed 7 PM–midnight (8 PM in summer) only appear in the feed after midnight; they get marked then.
 // Stores ONLY { signedAt, name, matchedBy, source, submissionId }. Never touches a call already marked.
 const WEBWAIVER_KEY = defineSecret('WEBWAIVER_KEY');            // API key (WebWaiver → API Keys)
 const WEBWAIVER_ENDPOINT = defineSecret('WEBWAIVER_ENDPOINT');  // the "Today" endpoint URL
@@ -677,7 +679,7 @@ function _nyToMs(s) {   // "2026-12-16T10:42:00" in New York time → ms
 }
 function _waiverRow(r) {
   const f = (r && r.fields) || {}; let phone = '', call = '';
-  for (const k of Object.keys(f)) { if (/phone/i.test(k)) phone = String(f[k] || ''); else if (/^call/i.test(k)) call = String(f[k] || ''); }
+  for (const k of Object.keys(f)) { if (/phone/i.test(k)) phone = String(f[k] || ''); else if (/^call\s*#/i.test(k)) call = String(f[k] || ''); }
   phone = phone.replace(/\D+/g, '').slice(-10);
   return { id: String((r && r.id) || ''), at: _nyToMs(r && r.submitted), name: String((r && r.signedBy) || '').replace(/\s+/g, ' ').trim().slice(0, 80),
     phone: phone.length === 10 ? phone : '', call: (/^\s*#?\s*(\d{1,6})\s*$/.exec(call) || [])[1] || '' };
@@ -710,6 +712,7 @@ async function _checkWaivers(key, endpoint) {
   }
   _waiverSeen = seen;   // only after everything was saved, so a failure is tried again next minute
   if (none) console.log('waiver: no matching call for ' + none + ' of ' + rows.length + ' today');
+  console.log('waiver: feed', { date: j.date, tz: j.timeZone, total: j.totalRecords, times: rows.map(x => x.submitted).slice(0, 12) });   // times only, no names
   return n;
 }
 exports.checkWaivers = onSchedule({ schedule: 'every 1 minutes', region: 'us-east1', timeZone: 'America/New_York', secrets: [WEBWAIVER_KEY, WEBWAIVER_ENDPOINT], maxInstances: 1, memory: '256MiB', timeoutSeconds: 50 }, async () => {
