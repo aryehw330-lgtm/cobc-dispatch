@@ -660,6 +660,63 @@ exports.waiverLink = onRequest({ region: 'us-east1', maxInstances: 3, memory: '2
   res.redirect(302, to);
 });
 
+// ── WebWaiver → "✅ Waiver signed" on the call (Dec 2026) ─────────────────────────────────────
+// Every minute: ask WebWaiver who signed today (API Reporting, $1/month on the WebWaiver account)
+// and mark the matching call. Setup on WebWaiver: Auto-Fill Links ON, link keys `phone` + `call`,
+// API Reporting → Today endpoint ON (2,000/day) with fields Phone Number + Call #.
+// Match: Call # → a call from the last 2 days; else the caller's phone → the newest call made
+// within 24 h before signing. Firestore is only read when somebody new has signed.
+// Stores ONLY { signedAt, name, matchedBy, source, submissionId }. Never touches a call already marked.
+const WEBWAIVER_KEY = defineSecret('WEBWAIVER_KEY');            // API key (WebWaiver → API Keys)
+const WEBWAIVER_ENDPOINT = defineSecret('WEBWAIVER_ENDPOINT');  // the "Today" endpoint URL
+function _nyToMs(s) {   // "2026-12-16T10:42:00" in New York time → ms
+  const utc = Date.parse(String(s).replace(/(\.\d+)?Z?$/, '') + 'Z'); if (!utc) return 0;
+  const off = t => { const p = {}; new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(new Date(t)).forEach(x => { p[x.type] = +x.value; });
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - t; };
+  return utc - off(utc - off(utc));
+}
+function _waiverRow(r) {
+  const f = (r && r.fields) || {}; let phone = '', call = '';
+  for (const k of Object.keys(f)) { if (/phone/i.test(k)) phone = String(f[k] || ''); else if (/^call/i.test(k)) call = String(f[k] || ''); }
+  phone = phone.replace(/\D+/g, '').slice(-10);
+  return { id: String((r && r.id) || ''), at: _nyToMs(r && r.submitted), name: String((r && r.signedBy) || '').replace(/\s+/g, ' ').trim().slice(0, 80),
+    phone: phone.length === 10 ? phone : '', call: (/^\s*#?\s*(\d{1,6})\s*$/.exec(call) || [])[1] || '' };
+}
+function _waiverMatch(w, calls) {   // calls: [{ id, callNum, phone, createdAt, waiver }]
+  if (!w.at) return null;
+  const before = calls.filter(c => (Number(c.createdAt) || 0) <= w.at + 60000).sort((a, b) => b.createdAt - a.createdAt);
+  if (w.call) { const c = before.find(x => String(x.callNum || '') === w.call && w.at - x.createdAt < 2 * 86400000); if (c) return { call: c, how: 'call #' }; }
+  if (w.phone) { const c = before.find(x => String(x.phone || '').replace(/\D+/g, '').slice(-10) === w.phone && w.at - x.createdAt < 86400000); if (c) return { call: c, how: 'phone' }; }
+  return null;
+}
+let _waiverSeen = '';   // what we saw last time (kept while the server stays warm)
+async function _checkWaivers(key, endpoint) {
+  const r = await fetch(endpoint, { headers: { Authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(20000) });
+  if (!r.ok) { console.error('webwaiver: HTTP ' + r.status); return 0; }
+  const j = await r.json(); const rows = (j && j.rows) || [];
+  const seen = (j.date || '') + '|' + rows.map(x => x.id).join(',');
+  if (!rows.length || seen === _waiverSeen) { _waiverSeen = seen; return 0; }
+  const db = admin.firestore();
+  const snap = await db.collection('calls').where('createdAt', '>=', Date.now() - 3 * 86400000).get();
+  const calls = snap.docs.map(d => Object.assign({}, d.data(), { id: d.id, ref: d.ref }));
+  let n = 0, none = 0;
+  for (const w of rows.map(_waiverRow).sort((a, b) => a.at - b.at)) {
+    const m = _waiverMatch(w, calls);
+    if (!m) { none++; continue; }
+    if (m.call.waiver && m.call.waiver.signedAt) continue;
+    const rec = { signedAt: w.at, name: w.name || null, matchedBy: m.how, source: 'webwaiver', submissionId: w.id };
+    await m.call.ref.update({ waiver: rec, updatedAt: Date.now() });
+    m.call.waiver = rec; n++; console.log('waiver: signed', { call: m.call.id, how: m.how });
+  }
+  _waiverSeen = seen;   // only after everything was saved, so a failure is tried again next minute
+  if (none) console.log('waiver: no matching call for ' + none + ' of ' + rows.length + ' today');
+  return n;
+}
+exports.checkWaivers = onSchedule({ schedule: 'every 1 minutes', region: 'us-east1', timeZone: 'America/New_York', secrets: [WEBWAIVER_KEY, WEBWAIVER_ENDPOINT], maxInstances: 1, memory: '256MiB', timeoutSeconds: 50 }, async () => {
+  try { await _checkWaivers(WEBWAIVER_KEY.value().trim(), WEBWAIVER_ENDPOINT.value().trim()); } catch (e) { console.error('checkWaivers', (e && e.message) || e); }
+});
+if (process.env.WAIVER_SELFTEST) exports.waiverSelfTest = { _nyToMs, _checkWaivers };
+
 exports.fanoutPush = onRequest({ region: 'us-east1', secrets: [PUSH_FANOUT_KEY], maxInstances: 10, timeoutSeconds: 60, memory: '256MiB' }, async (req, res) => {
   try {
     if (req.method !== 'POST') { res.status(405).json({ ok: false, error: 'POST only' }); return; }
