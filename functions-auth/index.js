@@ -782,6 +782,25 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
     const target = String(b.target || 'all');
     const units = new Set((Array.isArray(b.units) ? b.units : (b.unit ? [b.unit] : [])).map(nu).filter(Boolean));
     const topic = String(b.topic || '');
+    // Alert guard (Dec 16 2026, same rules as AlertGuard.gs on the push server): admins, dispatchers and search
+    // supervisors may send anything; other members only to staff (or a test to themselves), stamped if unfamiliar.
+    if (!/admin|dispatch|search/.test(String(who.role || '').toLowerCase())) {
+      const me = nu(who.unit), own = target === 'unit' && !!me && nu(b.unit) === me;
+      let why = '';
+      if (!own) {
+        if (target !== 'units' && target !== 'dispatchers' && !(target === 'topic' && topic === 'admin')) why = 'member alert to ' + target;
+        else if (target === 'units') {
+          const ms = await db.collection('members').get(); const staff = new Set();
+          ms.forEach(d => { const m = d.data() || {}; if (/admin|dispatch|search|equipment/i.test(String(m.status || '') + ' ' + String(m.role || ''))) { staff.add(nu(d.id)); if (m.id) staff.add(nu(m.id)); if (m.unit) staff.add(nu(m.unit)); } });
+          if (ms.size >= 50 && [...units].some(u => !staff.has(u))) why = 'sent to non-staff';
+        }
+      }
+      if (why) { console.warn('[guard] BLOCKED backupPush by BC-' + me + ': ' + why); res.status(403).json({ ok: false, blocked: true, error: 'Not allowed for your role' }); return; }
+      const line = String(b.title || '') + ' ' + String(b.body || '');
+      const named = new RegExp('BC-?0*' + me.replace(/[^A-Z0-9]/g, '') + '(?![0-9])', 'i').test(line);
+      const known = /wants (to observe )?Call #|needs backup|is done|wants OFF|join the search|Car Shift Request/i.test(String(b.title || ''));
+      if (!own && !(named && known)) b.body = String(b.body || '') + ' · Sent by BC-' + me;
+    }
     const snap = await db.collection('pushTokens').get();
     const phones = [];
     snap.forEach(d => {
@@ -793,7 +812,7 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
       else if (target === 'topic') ok = topic === 'all' || (topic === 'admin' ? /admin/.test(role) : topic === 'dispatch' ? /admin|dispatch/.test(role) : false);
       if (ok) phones.push({ id: d.id, unit: u });
     });
-    const title = String(b.title || 'COBC'), text = String(b.body || ''), link = String(b.url || '/cobc-dispatch/');
+    const title = String(b.title || 'COBC'); const text = String(b.body || ''); const link = String(b.url || '/cobc-dispatch/');
     const tok = await admin.app().options.credential.getAccessToken();
     const url = 'https://fcm.googleapis.com/v1/projects/' + (process.env.GCLOUD_PROJECT || 'cobc-dispatch') + '/messages:send';
     let sent = 0, failed = 0; const dead = [];
@@ -814,16 +833,6 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
     for (const id of dead) { try { await db.collection('pushTokens').doc(id).delete(); } catch (e) {} }
     console.log('backupPush by ' + who.uid + ' target=' + target + ' phones=' + phones.length + ' sent=' + sent + ' failed=' + failed + ' removedDead=' + dead.length);
     res.json({ ok: true, backup: true, sent, failed });
-    // Alert guard, WATCH ONLY (Dec 16 2026): notes a regular member sending an alert their app would not send. Never blocks.
-    // Same idea as AlertGuard.gs on the push server.
-    try {
-      const me = nu(who.unit), staff = /admin|dispatch|search/.test(String(who.role || '').toLowerCase());
-      const own = target === 'unit' && nu(b.unit) === me;
-      const toStaff = target === 'units' || target === 'dispatchers' || (target === 'topic' && topic === 'admin');
-      const known = /wants (to observe )?Call #|needs backup|is done|wants OFF|join the search|Car Shift Request/i.test(title);
-      const named = new RegExp('BC-?0*' + me.replace(/[^A-Z0-9]/g, '') + '(?![0-9])', 'i').test(title + ' ' + text);
-      if (!staff && !own && !(toStaff && known && named)) console.warn('[guard] backupPush would block BC-' + me + ' target=' + target);
-    } catch (e) { console.warn('[guard] ' + e); }
   } catch (e) {
     console.error('backupPush', e);
     res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
