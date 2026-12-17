@@ -1914,7 +1914,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="adminMgmtBtnWrap" style="display:none;margin-bottom:12px;"></div>
       <div class="sub-tabs" id="more-sub-tabs" style="overflow-x:auto;flex-wrap:nowrap;">
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('adminstats',this)">📈 Admin Stats</button>
-        <button class="sub-tab member-allowed" onclick="setMoreTab('history',this)">📅 Call History</button>
+        <button class="sub-tab admin-only-sub" onclick="setMoreTab('history',this)">📅 Call History</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('schedule',this)">📅 Dispatch Schedule</button>
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('equipment',this)">📦 Equipment</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('stats',this)">📊 My Stats</button>
@@ -2435,6 +2435,8 @@ textarea.input{min-height:80px;resize:vertical;}
             <div class="chart-title">Top Locations</div>
             <div id="st-cities"></div>
           </div>
+          <div id="telzioOvWrap" style="display:none;"><div class="section-label">☎️ Hotline calls (Telzio)</div>
+          <div class="card" style="margin-bottom:10px;"><div id="telzioStatsOv" style="font-size:13px;color:#fff;">Loading…</div></div></div>
           <div class="chart-card">
             <div class="chart-title">⚡ Response Times</div>
             <div id="st-rt"></div>
@@ -3847,11 +3849,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612170037';
-const APP_BUILD = 'Build 2026-12-17 00:37';
+const APP_BUILD_ID = '202612170054';
+const APP_BUILD = 'Build 2026-12-17 00:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.', 'WhatsApp: the app link is off the new-call message for now.'] },
+  { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.', 'WhatsApp: the app link is off the new-call message for now.', 'Stats: members see their own calls and the group charts. Call History is for dispatchers and admins, and the Leaderboard and dispatcher ranking are for admins.', 'Stats: hotline (Telzio) call totals added for dispatchers and admins, and the group-average comparison is gone.'] },
   { date:'2026-12-16', notes:['One incoming-call banner per phone number: the same call no longer shows twice.', 'Available Equipment on call cards now shows the address under each location.', 'Android app: Google Maps buttons open with the address filled in, instead of a “No connection” screen.', 'Equipment locations (like TVAC Trailer): tap one and pick Google Maps, Waze or Apple Maps (with their real logos).', 'Dispatchers: tapping a member request alert opens Dispatch and stays there (it could jump to Open Calls).', 'Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'Command Center and Missing Person search: cleaner screen, main buttons always at the bottom, and you can see who is free, on a call or has no signal.', 'In a search or command, the red bar tells you when your location is being shared, or if it is off.', 'Missing Person search: tap “Ask to join” on the call, and you are added once you are approved.', 'Admins and Search Supervisors: start a search right from the Missing Person call. The address and notes fill in for you.', 'Search photos: add up to 6 of the missing person. Tap one to see it full screen, pinch to zoom, swipe for the next.', 'Role changes now reach the member’s phone by themselves. No need to sign out and back in.', 'The waiver link in WhatsApp and texts is now short.', 'Fixed: after signing in, a search or command that was already on could be missing until you reopened the app.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
@@ -16162,7 +16164,11 @@ function _androidSetupPrompt(){
 }
 // Ask once per app open, after the member is signed in (not on the login screen).
 (function _andPromptTick(){ setTimeout(function(){ try{ if(typeof SESSION!=='undefined' && SESSION && SESSION.unit){ _androidSetupPrompt(); return; } }catch(e){} _andPromptTick(); }, 5000); })();
+// Members: own stats + group charts with no names. No Leaderboard, dispatcher ranking, hotline totals
+// or Call History (owner, Dec 17 2026).
+function _statsSelfOnly(){ return !['admin','dispatch'].includes((typeof SESSION!=='undefined'&&SESSION&&SESSION.role)||''); }
 function setMoreTab(tab,el) {
+  if(tab==='history' && _statsSelfOnly()){ tab='stats'; el=document.querySelector("#more-sub-tabs [onclick*=\"'stats'\"]"); }
   ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
@@ -17174,8 +17180,8 @@ let _telzioRangeMode = false; // true when a date range is active (loads the who
 // stay complete even if old telzioCalls entries are ever cleaned up. Each open reads only
 // calls newer than the saved totals. A copy is kept on the device for an instant first paint.
 const _TZS_KEY='cobc_telzio_stats_v1';
-async function renderTelzioStats(){
-  const box=document.getElementById('telzioStatsBox'); if(!box) return;
+async function renderTelzioStats(boxId){
+  const box=document.getElementById(boxId||'telzioStatsBox'); if(!box || _statsSelfOnly()) return;   // dispatchers + admins only
   const norm=x=>{ x=x||{}; x.m=x.m||{}; x.h=x.h||{}; x.w=x.w||{}; x.n=x.n||0; x.last=x.last||0; x.first=x.first||0; return x; };
   let local={}; try{ local=JSON.parse(localStorage.getItem(_TZS_KEY)||'{}')||{}; }catch(e){}
   local=norm(local); if(local.n) _drawTelzioStats(box,local,true);
@@ -17197,7 +17203,7 @@ async function renderTelzioStats(){
     if(snap.size){
       // Save only if nobody else saved newer totals meanwhile (avoids double counting).
       try{ await db.runTransaction(async tx=>{ const cur=await tx.get(ref); const curLast=cur.exists?(cur.data().last||0):0; if(curLast!==base) throw new Error('stale'); tx.set(ref,{m:s.m,h:s.h,w:s.w,n:s.n,last:s.last,first:s.first,updatedAt:Date.now()}); }); }
-      catch(e){ if(String(e&&e.message)==='stale'){ return renderTelzioStats(); } console.warn('telzio stats save',e); }
+      catch(e){ if(String(e&&e.message)==='stale'){ return renderTelzioStats(boxId); } console.warn('telzio stats save',e); }
     }
     try{ localStorage.setItem(_TZS_KEY, JSON.stringify(s)); }catch(e){}
     _drawTelzioStats(box,s,false);
@@ -19895,8 +19901,9 @@ function buildStatsSubNav() {
   // Admins: Overview lives in the Admin Stats tab (org-wide). Members/dispatch keep it here.
   let tabs = isAdminRole()
     ? [['mine','⭐ My Stats'],['monthly','📅 Monthly'],['leaderboard','🏆 Leaderboard'],['interesting','🎪 Interesting']]
-    : [['mine','⭐ My Stats'],['overview','📊 Overview'],['monthly','📅 Monthly'],['leaderboard','🏆 Leaderboard'],['interesting','🎪 Interesting']];
+    : [['mine','⭐ My Stats'],['overview','📊 Overview'],['monthly','📅 Monthly'],['interesting','🎪 Interesting']];
   nav.innerHTML=tabs.map(([sub,label],i)=>`<button class="sub-tab${i===0?' active':''}" onclick="setStatsSub('${sub}',this)" style="white-space:nowrap;font-size:12px;">${label}</button>`).join('');
+  nav.style.display = tabs.length>1 ? 'flex' : 'none';
   return tabs[0][0];
 }
 
@@ -19922,7 +19929,7 @@ function initStats() {
       + `<button class="yr-btn" data-yr="all" onclick="setStatsYear('all',this)">All Time</button>`;
   }
   const firstTab = buildStatsSubNav();
-  document.getElementById('stYearStrip').style.display = 'flex';
+  document.getElementById('stYearStrip').style.display = _statsSelfOnly() ? 'none' : 'flex';
   setStatsYear(curYr, document.querySelector('.yr-btn:not([data-yr="all"])'));
   setStatsSub(firstTab, document.querySelector('#statsSubNav .sub-tab'));
   // Pull the full call archive so All-Time / past-year stats are complete
@@ -20011,6 +20018,9 @@ function _renderStatsYear(yr){
 }
 
 function setStatsSub(sub,el) {
+  if(!isAdminRole() && !['mine','overview','monthly','interesting'].includes(sub)) sub='mine';
+  // Members: the group totals and year picker belong to the group charts, not to My Stats.
+  if(_statsSelfOnly()){ const g=(sub==='overview'||sub==='monthly'); const k=document.getElementById('st-kpis'), y=document.getElementById('stYearStrip'); if(k) k.style.display=g?'':'none'; if(y) y.style.display=g?'flex':'none'; }
   stSub=sub;
   ['mine','overview','dispatch','monthly','members','search','compare','leaderboard','interesting'].forEach(s=>{
     const e=document.getElementById(`st-${s}`); if(e) e.style.display=s===sub?'':'none';
@@ -20091,18 +20101,16 @@ function renderWildGrid(){
     let ds=''; try{ const d=new Date(o.dt); ds=MN[d.getMonth()]+' '+d.getDate()+', '+d.getFullYear(); }catch(e){}
     const dur=o.durMin!=null?(o.durMin>=60?(Math.floor(o.durMin/60)+'h '+(o.durMin%60)+'m'):(o.durMin+' min')):'';
     const resp=o.responders||[];
-    const chips=resp.slice(0,24).map(u=>`<span style="font-size:11px;font-weight:700;padding:2px 8px;border-radius:8px;background:#e0e7ff;color:#3730a3;white-space:nowrap;">BC-${u}</span>`).join('')+(resp.length>24?`<span style="font-size:11px;color:var(--text3);">+${resp.length-24}</span>`:'');
     return `<div style="background:#eef2ff;border:1.5px solid #c7d2fe;border-radius:12px;padding:13px;margin-bottom:10px;">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
         <div><div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#4338ca;">${o.isMissing?'🔍 Missing Person Search':'🎖️ Command Operation'}</div>
-        <div style="font-size:11px;color:var(--text3);">${o.leadUnit?('Lead BC-'+o.leadUnit+' · '):''}${dur?(dur+' · '):''}${o.yr}</div></div>
+        <div style="font-size:11px;color:var(--text3);">${dur?(dur+' · '):''}${o.yr}</div></div>
         <div style="font-size:11px;color:var(--text3);white-space:nowrap;">${ds}</div>
       </div>
       <div style="display:flex;gap:16px;margin-bottom:9px;">
         <div><div style="font-size:22px;font-weight:800;color:#4338ca;line-height:1;">${o.callCount}</div><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;">Calls handled</div></div>
         <div><div style="font-size:22px;font-weight:800;color:#4338ca;line-height:1;">${resp.length}</div><div style="font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.4px;">Members responding</div></div>
       </div>
-      ${chips?`<div style="display:flex;gap:5px;flex-wrap:wrap;">${chips}</div>`:''}
     </div>`;
   }).join('');
   if(!list.length && !cmHtml){ grid.innerHTML='<div style="text-align:center;padding:28px;color:var(--text3);font-size:13px;">No interesting calls match.</div>'; return; }
@@ -20214,25 +20222,6 @@ function renderMyStats(bcArg, opts) {
       <div class="kpi-card kpi-green"><div class="kpi-num">${bestYr?bestYr.tot:liveCount}</div><div class="kpi-lbl">Best Year${bestYr?` (${bestYr.yr})`:''}</div></div>
       <div class="kpi-card kpi-amber"><div class="kpi-num">${totalP+totalB}</div><div class="kpi-lbl">Went On</div><div class="kpi-sub">calls responded</div></div>
       <div class="kpi-card kpi-teal"><div class="kpi-num">${totalO||0}</div><div class="kpi-lbl">Observed</div><div class="kpi-sub">counted in total</div></div>
-    </div>`;
-
-    // Vs org average
-    html+=`<div class="chart-card" style="margin-bottom:12px;">
-      <div class="chart-title">📈 vs Org Average</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
-        <div style="text-align:center;padding:12px;background:var(--border2);border-radius:10px;">
-          <div style="font-size:24px;font-weight:700;color:var(--blue);">${grandTotal}</div>
-          <div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-top:3px;">Your Total</div>
-        </div>
-        <div style="text-align:center;padding:12px;background:var(--border2);border-radius:10px;">
-          <div style="font-size:24px;font-weight:700;color:var(--text2);">${orgAvg}</div>
-          <div style="font-size:10px;color:var(--text3);font-weight:700;text-transform:uppercase;margin-top:3px;">Org Avg</div>
-        </div>
-      </div>
-      <div style="background:${pctAbove>=0?'#f0fdf4':'#fef2f2'};border-radius:8px;padding:10px;text-align:center;">
-        <span style="font-size:13px;font-weight:700;color:${pctAbove>=0?'var(--green)':'var(--red)'};">${pctAbove>=0?'📈':'📉'} ${Math.abs(pctAbove)}% ${pctAbove>=0?'above':'below'} org average</span>
-      </div>
-      ${rank&&rank>0&&rank<=25?`<div style="margin-top:8px;background:${rank<=3?'#fef3c7':rank<=10?'#dbeafe':'#f1f5f9'};border-radius:8px;padding:8px;text-align:center;"><span style="font-size:12px;font-weight:700;">${rank===1?'🥇 #1 All-Time — Top of the leaderboard!':rank===2?'🥈 #2 All-Time — Just behind the leader':rank===3?'🥉 #3 All-Time — Top 3!':rank<=10?`Top 10 All-Time — Rank #${rank}`:`Top 25 All-Time — Rank #${rank}`}</span></div>`:''}
     </div>`;
 
     // Year-by-year chart
@@ -20379,7 +20368,7 @@ function renderMyStats(bcArg, opts) {
     html+=buildMyDispatchBlock();
   }
 
-  html+=`<a href="https://aryehw330-lgtm.github.io/Chaverim-Statistics/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,var(--navy),var(--navy3));border-radius:var(--radius);padding:13px 15px;margin-top:6px;text-decoration:none;color:#fff;">
+  if(isAdminRole()) html+=`<a href="https://aryehw330-lgtm.github.io/Chaverim-Statistics/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,var(--navy),var(--navy3));border-radius:var(--radius);padding:13px 15px;margin-top:6px;text-decoration:none;color:#fff;">
     <div style="min-width:0;">
       <div style="font-size:11px;font-weight:700;color:var(--gold-light,#d4a93a);letter-spacing:1.2px;text-transform:uppercase;">Archived History</div>
       <div style="font-size:13px;font-weight:700;margin-top:2px;">View all-time stats on the website →</div>
@@ -20464,6 +20453,8 @@ const OPTS_HBAR={responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins
 
 // ══ OVERVIEW ══
 function renderStatsOverview() {
+  { const w=document.getElementById('telzioOvWrap'); if(w) w.style.display=_statsSelfOnly()?'none':''; }
+  try{ renderTelzioStats('telzioStatsOv'); }catch(e){}
   const d=getYearData(stYear);
   const isAll=stYear==='all';
   const _mtEl=document.getElementById('ch-monthly-total');
@@ -20591,6 +20582,9 @@ function renderMonthDetail(mo) {
       <div class="chart-title">🏷️ Call Types — ${MONTHS_SHORT[mo]}</div>
       ${typesThisMonth.map(([t,v])=>`<div class="bar-row"><div class="bar-label" style="font-size:11px;color:${TYPE_COLORS[t]||'#64748b'};">${t}</div><div class="bar-track"><div class="bar-fill" style="width:${(v/maxType)*100}%;background:${TYPE_COLORS[t]||'#2563eb'}"></div></div><div class="bar-val">${v}</div></div>`).join('')}
     </div>
+  `;
+  // Who sent how many: admins only (owner, Dec 17 2026)
+  if(isAdminRole()) html+=`
     <div class="chart-card">
       <div class="chart-title">📡 Dispatchers — ${MONTHS_SHORT[mo]}</div>
       ${dispThisMonth.length?dispThisMonth.map(([name,cnt],i)=>`
