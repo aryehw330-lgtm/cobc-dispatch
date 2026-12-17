@@ -81,7 +81,22 @@ async function _membersUrl() {
   const t = await _svcIdentity();
   return APPS_SCRIPT_URL + '?action=getMembers' + (t ? '&svc=' + encodeURIComponent(t) : '');
 }
+// Dec 17 2026: who may sign in, roles and PINs come from our own locked records (memberAuth.js), not the sheet.
+const PIN_PEPPER = require('firebase-functions/params').defineSecret('PIN_PEPPER');
+async function svcPost(body) {
+  const r = await fetch(APPS_SCRIPT_URL, { method: 'POST', redirect: 'follow', body: JSON.stringify(Object.assign({ svc: await _svcIdentity() }, body)) });
+  return r.json();
+}
+const members = require('./memberAuth')(admin, normUnit, {
+  pepper: () => PIN_PEPPER.value(),
+  readSheet: async () => { const j = await svcPost({ action: 'svcMemberList' }); if (!j || !j.ok) throw new Error('member list: ' + ((j && j.error) || 'no answer')); return j.rows; },
+  markSheet: (marks) => svcPost({ action: 'svcPinMarks', marks }),
+  sendRoles: (roles) => svcPost({ action: 'svcRoles', roles }),
+  notify: (t, b) => nameCheck.notifyAdmins(t, b),
+});
+const myStats = require('./myStats')(admin, normUnit);
 async function memberByUnit(unit) {
+  if (await members.on()) return members.byUnit(unit);
   const r = await fetch(await _membersUrl(), { redirect: 'follow' });
   const j = await r.json();
   const m = (j.members || []).find(x => normUnit(x.id || x.unit) === unit);
@@ -250,11 +265,20 @@ async function throttleState(key, windowMs) {
   const snap = await ref.get();
   const d = snap.exists ? snap.data() : {};
   const now = Date.now();
-  if (!d.start || now - d.start > windowMs) return { ref, fails: 0, start: now };
-  return { ref, fails: d.fails || 0, start: d.start };
+  if (!d.start || now - d.start > windowMs) return { ref, fails: 0, start: now, windowMs };
+  return { ref, fails: d.fails || 0, start: d.start, windowMs };
 }
-async function addFail(st) {
-  await st.ref.set({ fails: st.fails + 1, start: st.start, last: Date.now() }, { merge: true });
+async function addFail(st) { await countFail([st]); }
+// The app checks a PIN twice at the same moment (here and through the equipment server). The same wrong
+// PIN for the same unit within a minute counts once, so people really get 5 tries.
+async function countFail(sts, what) {
+  const tag = what ? require('crypto').createHmac('sha256', PIN_PEPPER.value()).update('try|' + what).digest('hex').slice(0, 24) : '';
+  await admin.firestore().runTransaction(async t => {
+    const ss = []; for (const st of sts) ss.push(await t.get(st.ref));
+    const now = Date.now(), d0 = ss[0].exists ? ss[0].data() : {};
+    if (tag && d0.tag === tag && now - (d0.last || 0) < 60000) return;
+    sts.forEach((st, i) => { const d = ss[i].exists ? ss[i].data() : {}, old = !d.start || now - d.start > st.windowMs; t.set(st.ref, Object.assign({ fails: (old ? 0 : d.fails || 0) + 1, start: old ? now : d.start, last: now }, i === 0 && tag ? { tag } : {}), { merge: true }); });
+  });
 }
 
 // ── Google verification (no extra libraries: Google's tokeninfo endpoint) ────
@@ -273,7 +297,7 @@ async function emailFromGoogle(idToken, accessToken) {
 }
 
 exports.getAuthToken = onRequest(
-  { region: 'us-east1', timeoutSeconds: 30, memory: '256MiB', cors: true },
+  { region: 'us-east1', timeoutSeconds: 60, memory: '512MiB', cors: true, secrets: [PIN_PEPPER] },
   async (req, res) => {
     if (req.method === 'OPTIONS') { res.status(204).send(''); return; }
     if (req.method !== 'POST')    { res.status(405).json({ ok: false, error: 'POST only' }); return; }
@@ -288,6 +312,18 @@ exports.getAuthToken = onRequest(
       try { await handleRefreshRole(req, res); }
       catch (e) { console.error('refreshRole error:', e); res.status(500).json({ ok: false, error: 'Could not check the role' }); }
       return;
+    }
+    if (['roleAnswer', 'adminPin', 'adminSaved'].includes(body.action)) {
+      try { if (!(await members.on())) { res.json({ ok: false, off: true, error: 'Not switched on yet' }); return; } await members.adminAction(body, res); }
+      catch (e) { console.error(body.action + ' error:', e); res.status(500).json({ ok: false, error: 'Could not save. Nothing was changed' }); }
+      return;
+    }
+    if (body.action === 'myStats') {
+      try {
+        const who = await admin.auth().verifyIdToken(String(body.authToken || '')).catch(() => null);
+        if (!who || who.authorized !== true || !who.unit) { res.status(401).json({ ok: false, error: 'Sign in again' }); return; }
+        res.json(await myStats.get(who.unit, String(who.role || '').toLowerCase(), body.name)); return;
+      } catch (e) { console.error('myStats error:', e); res.status(500).json({ ok: false, error: 'Stats are not available right now' }); return; }
     }
     const pin = body.pin ? String(body.pin).trim() : '';
     const unit = normUnit(body.unit);
@@ -307,6 +343,12 @@ exports.getAuthToken = onRequest(
         }
         // Nov 2026: send our signed identity so the equipment server doesn't count this repeat
         // check as a second wrong PIN (we count our own above) — 5 tries everywhere.
+        if (await members.on()) {
+          memberData = await members.byPin(unit, pin);
+          // Maybe the office just added them: read the sheet once and try again.
+          if (!memberData && await members.syncSoon()) memberData = await members.byPin(unit, pin);
+          if (!memberData) await countFail([u, g], unit + '|' + pin);
+        } else {
         const _pst = await _svcIdentity();
         const r = await fetch(APPS_SCRIPT_URL + '?action=getMemberByPin&pin=' + encodeURIComponent(pin) +
                               '&unit=' + encodeURIComponent('BC-' + unit) + (_pst ? '&svc=' + encodeURIComponent(_pst) : ''), { redirect: 'follow' });
@@ -316,17 +358,23 @@ exports.getAuthToken = onRequest(
         } else {
           await addFail(u); await addFail(g);
         }
+        }
 
       } else if (body.googleIdToken || body.googleAccessToken) {
         // ── Google sign-in (verified with Google) ─────────────────────────
         const email = await emailFromGoogle(body.googleIdToken, body.googleAccessToken);
         if (!email) { res.status(401).json({ ok: false, error: 'Google sign-in could not be verified' }); return; }
         // Nov 2026: the equipment server only answers this for us (signed service identity).
+        if (await members.on()) {
+          memberData = await members.byEmail(email);
+          if (!memberData && await members.syncSoon()) memberData = await members.byEmail(email);
+        } else {
         const _st = await _svcIdentity();
         const r = await fetch(APPS_SCRIPT_URL + '?action=checkMemberEmail&email=' + encodeURIComponent(email)
                               + (_st ? '&svc=' + encodeURIComponent(_st) : ''), { redirect: 'follow' });
         const j = await r.json();
         if (j && j.authorized && j.id) memberData = Object.assign({ email: email }, j);
+        }
 
       } else {
         res.status(400).json({ ok: false, error: 'unit + PIN, or Google sign-in, required' }); return;
@@ -339,11 +387,25 @@ exports.getAuthToken = onRequest(
 
     if (!memberData) { res.status(401).json({ ok: false, error: 'Not authorized' }); return; }
 
+    // Choose a new PIN: the right current PIN was just proven above.
+    if (body.action === 'pinChange') {
+      if (!(await members.on())) { res.json({ ok: false, off: true, error: 'Not switched on yet' }); return; }
+      if (!pin) { res.json({ ok: false, error: 'Current PIN required' }); return; }
+      const np = String(body.newPin || '').trim(), bad = np === pin ? 'New PIN must be different from your current PIN' : members.pinProblem(np);
+      if (bad) { res.json({ ok: false, error: bad }); return; }
+      const done = await members.setPin(normUnit(memberData.id), np, {});
+      res.json(done ? { ok: true } : { ok: false, error: 'Could not save the new PIN' }); return;
+    }
+    // The equipment server only asks "is this PIN right?": no sign-in is made for it.
+    if (body.checkOnly === true && await members.on()) { res.json({ ok: true, member: memberData }); return; }
+
     // Don't send secrets back to the browser (session pass / PIN fields from the backend).
     const safeMember = {
       id: memberData.id, unit: memberData.unit || memberData.id, name: memberData.name,
-      first: memberData.first, last: memberData.last, status: memberData.status,
-      email: memberData.email, sess: memberData.sess
+      first: memberData.first || memberData.firstName, last: memberData.last || memberData.lastName, status: memberData.status,
+      firstName: memberData.firstName || memberData.first, lastName: memberData.lastName || memberData.last,
+      phone: memberData.phone || '', carAccess: memberData.carAccess === true,
+      email: memberData.email, sess: memberData.sess, tempPin: memberData.tempPin === true
     };
 
     const uid = 'member-' + normUnit(memberData.id);
@@ -368,8 +430,8 @@ exports.getAuthToken = onRequest(
 
 
 // ── Member sheet changes → ask an admin (Dec 17 2026), see nameCheck.js ──────────
-const nameCheck = require('./nameCheck')(admin, normUnit);
-exports.answerNameCheck = onRequest({ region: 'us-east1', cors: true, maxInstances: 3, timeoutSeconds: 60, memory: '256MiB' }, nameCheck.http);
+const nameCheck = require('./nameCheck')(admin, normUnit, { newPerson: (u, at) => members.resetPerson(u, at) });
+exports.answerNameCheck = onRequest({ region: 'us-east1', cors: true, maxInstances: 3, timeoutSeconds: 60, memory: '512MiB', secrets: [PIN_PEPPER] }, nameCheck.http);
 
 // ── Cut off removed members (runs every hour) ─────────────────────────────────
 // Anyone whose BC# is no longer on the member sheet has their app login turned off
@@ -377,7 +439,15 @@ exports.answerNameCheck = onRequest({ region: 'us-east1', cors: true, maxInstanc
 // added back, their next sign-in turns it on again.
 // Safety: if the member list can't be read or looks wrong (fewer than 50 people),
 // it does nothing — a glitch must never sign everyone out.
-exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region: 'us-east1', timeZone: 'America/New_York' }, async () => {
+// The office's sheet → our sign-in records, every 10 minutes (and right away when someone new can't get in).
+exports.syncMembers = onSchedule({ schedule: 'every 10 minutes', region: 'us-east1', timeZone: 'America/New_York', secrets: [PIN_PEPPER], memory: '512MiB', timeoutSeconds: 300, maxInstances: 1 }, async () => {
+  const ref = admin.firestore().collection('serverState').doc('authSetup'), d = await ref.get(), step = d.exists && d.data().step;
+  if (step) { await ref.set({ step: '', last: step, startedAt: Date.now() }); let r; try { r = await authSetup(step); } catch (e) { console.error('authSetup', e); r = { ok: false, error: String(e.message || e) }; } await ref.set({ result: JSON.stringify(r), doneAt: Date.now() }, { merge: true }); return; }
+  if (!(await members.on())) return;
+  try { await members.sync(); } catch (e) { console.error('syncMembers', e); }
+});
+
+exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region: 'us-east1', timeZone: 'America/New_York', secrets: [PIN_PEPPER], memory: '512MiB', timeoutSeconds: 300 }, async () => {
   let roster; const names = {}, rosterRoles = {}, fullNames = {};
   try {
     const r = await fetch(await _membersUrl(), { redirect: 'follow' });
@@ -386,6 +456,8 @@ exports.cutOffRemovedMembers = onSchedule({ schedule: 'every 60 minutes', region
     (j.members || []).forEach(m => { const u = normUnit(m.id || m.unit); if (u) rosterRoles[u] = m.status || m.role || ''; if (u) fullNames[u] = String(((m.firstName || m.first || '') + ' ' + (m.lastName || m.last || '')).trim() || m.name || ''); if (u) names[u] = String(m.name || ((m.firstName || '') + ' ' + (m.lastName || ''))).toLowerCase().replace(/[^a-z]/g, ''); });
   } catch (e) { console.error('cutOff: roster fetch failed, skipping', e); return; }
   if (roster.size < 50) { console.error('cutOff: roster looks wrong (' + roster.size + '), skipping'); return; }
+  // Roles that count are the approved ones, not what the sheet says.
+  if (await members.on()) for (const u of Object.keys(rosterRoles)) { const m = await members.byUnit(u); rosterRoles[u] = m ? m.role : ''; }
 
   // A name changed, a number was given out again, or a member was removed → ask an admin (Dec 17 2026).
   try { await nameCheck.run(fullNames); } catch (e) { console.error('cutOff: name check failed', e); }
@@ -850,3 +922,15 @@ exports.backupPush = onRequest({ region: 'us-east1', cors: true, maxInstances: 5
     res.status(500).json({ ok: false, error: String(e && e.message || e).slice(0, 200) });
   }
 });
+
+
+// First switch-on, done by hand: step 'look' = counts only; 'seed' = copy today's roles/emails/PINs and scramble; 'on' / 'off'.
+// No web address: the owner's Firebase login writes serverState/authSetup {step} and syncMembers picks it up.
+async function authSetup(step) {
+  if (step === 'look') { const l = await svcPost({ action: 'svcMemberList' }), c = {}; (l.rows || []).forEach(r => { const t = String(r.typed || ''); const k = !t ? 'noPin' : members.pinProblem(t) === '' ? 'ok6' : require('./memberAuth').weak(t) ? 'easy' : 'otherLength'; (c[k] = c[k] || []).push(normUnit(r.unit)); }); return { ok: l.ok, rows: (l.rows || []).length, easy: c.easy || [], noPin: c.noPin || [], ok6: (c.ok6 || []).length, otherLength: (c.otherLength || []).length }; }
+  if (step === 'seed') return (await members.on()) ? { ok: false, error: 'already on' } : members.sync({ seed: true });
+  if (step === 'on' || step === 'off') { const q = await svcPost({ action: 'svcAuthMode', mode: step }); if (!q.ok) return q; await members.cfg().set({ mode: step, at: Date.now() }, { merge: true }); members.forget(); const w = step === 'on' ? await members.sync({ first: true }) : null; return { ok: true, mode: step, wiped: w && w.marks, skipped: w && w.skipped }; }
+  if (step === 'sync') return members.sync();
+  return { ok: false };
+}
+if (process.env.MEMBERAUTH_SELFTEST) exports.memberAuthSetup = async (req, res) => { res.json(await authSetup(req.body.step)); };

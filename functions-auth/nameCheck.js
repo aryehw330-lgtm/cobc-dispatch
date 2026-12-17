@@ -125,7 +125,7 @@ function applyAnswer(check, answer, s, calls, norm) {
   return { members, perf, hof, meta, archive };
 }
 
-module.exports = function nameCheck(admin, norm) {
+module.exports = function nameCheck(admin, norm, hooks) {
   const db = () => admin.firestore();
   const J = (snap, dflt) => { try { return snap.exists && snap.data().json ? JSON.parse(snap.data().json) : dflt; } catch (e) { return null; } };
 
@@ -206,7 +206,7 @@ module.exports = function nameCheck(admin, norm) {
       t.delete(cRef);
       const what = check.kind === 'removed' ? (ans === 'same' ? 'kept in stats' : 'moved to Hall of Fame') : (ans === 'same' ? 'same person' : 'new person');
       t.set(db().collection('auditLog').doc(), { ts: now, by: 'BC-' + by, action: 'member name check', detail: 'BC-' + unit + ': ' + (check.oldName || 'Former member') + (check.newName ? ' → ' + check.newName : ' (removed)') + ': ' + what });
-      return { ok: true, what };
+      return { ok: true, what, at: check.at };
     });
   }
 
@@ -217,10 +217,10 @@ module.exports = function nameCheck(admin, norm) {
     let who; try { who = await admin.auth().verifyIdToken(String(b.authToken || ''), true); } catch (e) { res.status(401).json({ ok: false, error: 'Sign in again' }); return; }
     if (who.authorized !== true || !/admin/.test(String(who.role || '').toLowerCase())) { res.status(403).json({ ok: false, error: 'Admins only' }); return; }
     const unit = norm(b.unit); if (!/^[A-Z0-9]{1,8}$/.test(unit) || !['same', 'new'].includes(b.answer)) { res.status(400).json({ ok: false, error: 'bad request' }); return; }
-    try { const r = await answer(unit, b.answer, b.seen, norm(who.unit)); res.status(r.ok ? 200 : 409).json(r); }
+    try { const r = await answer(unit, b.answer, b.seen, norm(who.unit)); if (r.ok && b.answer === 'new' && hooks && hooks.newPerson) { try { await hooks.newPerson(unit, r.at); } catch (e) { console.error('newPerson', e); } } res.status(r.ok ? 200 : 409).json(r); }
     catch (e) { console.error('answerNameCheck', e); res.status(500).json({ ok: false, error: 'Could not save. Nothing was changed' }); }
   }
-  return { run, answer, http };
+  return { run, answer, http, notifyAdmins };
 };
 module.exports.planChecks = planChecks;
 module.exports.applyAnswer = applyAnswer;
