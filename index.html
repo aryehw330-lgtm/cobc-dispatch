@@ -3847,11 +3847,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612170029';
-const APP_BUILD = 'Build 2026-12-17 00:29';
+const APP_BUILD_ID = '202612170037';
+const APP_BUILD = 'Build 2026-12-17 00:37';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.'] },
+  { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.', 'WhatsApp: the app link is off the new-call message for now.'] },
   { date:'2026-12-16', notes:['One incoming-call banner per phone number: the same call no longer shows twice.', 'Available Equipment on call cards now shows the address under each location.', 'Android app: Google Maps buttons open with the address filled in, instead of a “No connection” screen.', 'Equipment locations (like TVAC Trailer): tap one and pick Google Maps, Waze or Apple Maps (with their real logos).', 'Dispatchers: tapping a member request alert opens Dispatch and stays there (it could jump to Open Calls).', 'Alerts are shorter and easier to read: what happened and the call number first, then the type and address.', 'Changing a call to Urgent in Edit Call now alerts everyone with 🚨 “Call # is now URGENT”.', 'The member you approve or assign now always gets “✅ Approved to respond”, on every phone.', 'Command Center and Missing Person search: cleaner screen, main buttons always at the bottom, and you can see who is free, on a call or has no signal.', 'In a search or command, the red bar tells you when your location is being shared, or if it is off.', 'Missing Person search: tap “Ask to join” on the call, and you are added once you are approved.', 'Admins and Search Supervisors: start a search right from the Missing Person call. The address and notes fill in for you.', 'Search photos: add up to 6 of the missing person. Tap one to see it full screen, pinch to zoom, swipe for the next.', 'Role changes now reach the member’s phone by themselves. No need to sign out and back in.', 'The waiver link in WhatsApp and texts is now short.', 'Fixed: after signing in, a search or command that was already on could be missing until you reopened the app.', 'New Call: the “Other” button is now “Type / Search”. Tap it to type or search any kind of call.'] },
   { date:'2026-12-15', notes:['Admin: daily backups now hold every call from the last 12 months, and Restore lets you pick which deleted calls to bring back.', 'Bottom tabs are a little smaller again: in between the old size and last week\'s bigger one.'] },
   { date:'2026-12-14', notes:['Call cards: the “CC sent” button no longer runs into Details, and the Dispatch card spacing matches Open Calls.', 'New EZ Spare Protocol button: what to collect when lending out a tire. It is on the call card and in Details when EZ-Spare is on the call, and always on the Info page.'] },
@@ -11437,6 +11437,9 @@ setTimeout(() => {
 
 // ── New-call WhatsApp message (Nov 24 2026, owner's order) ─────────────────────────
 // Call # → location → caller name & phone → Nature (type) + details → waiver → app → SAFETY FIRST footer.
+// App link at the end of new-call WhatsApp messages. OFF for now (owner, Dec 17 2026): members
+// don't have the app yet. To bring it back: 'tinyurl.com/cobc-dispatch'.
+const WA_APP_LINK = '';
 function _waNewCallText(call, typeLabel, urgent){
   const tp = call.isTest ? '🧪 TEST — ' : '';
   let m = urgent ? `${tp}🚨 *URGENT — COBC Call #${call.callNum||''}*\n\n` : `${tp}*COBC Call #${call.callNum||''}*\n\n`;
@@ -11458,8 +11461,8 @@ function _waNewCallText(call, typeLabel, urgent){
   if (det) m += det + `\n`;
   // Waiver + app
   m += `Waiver: ${_waiverUrl(call)}\n\n`;
-  m += `*SAFETY FIRST!* Please remember to wear your Chaverim vest.\nPlease remember to have the caller sign the waiver.\n\n`;
-  m += `tinyurl.com/cobc-dispatch`;
+  m += `*SAFETY FIRST!* Please remember to wear your Chaverim vest.\nPlease remember to have the caller sign the waiver.`;
+  if (WA_APP_LINK) m += `\n\n${WA_APP_LINK}`;
   return m;
 }
 function cleanLabel(s) {
@@ -11525,7 +11528,6 @@ function buildDispatchWhatsApp(call) {
   const mapLink=_isCoords
     ? `https://maps.google.com/?q=${_navTarget.trim()}`
     : `https://maps.google.com/?q=${encodeURIComponent(call.address+' '+call.town+' NJ')}`;
-  const appLink='tinyurl.com/cobc-dispatch';
   const time=new Date(call.createdAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 
   let msg = call.priority==='urgent' ? `🚨 *URGENT*\n\n` : '';
@@ -11563,7 +11565,7 @@ function buildDispatchWhatsApp(call) {
     msg+=`Bring: ${EZ_SPARE_KIT.join(', ')}\n\n`;
   }
   if(call.notes) msg+=`📝 ${call.notes}\n\n`;
-  msg+=`📱 ${appLink}\n\n`;
+  if(WA_APP_LINK) msg+=`📱 ${WA_APP_LINK}\n\n`;
   msg+=`SAFETY FIRST! Please remember to wear your Chaverim vest.\n\nPlease remember to have the caller sign the waiver.`;
   return msg;
 }
