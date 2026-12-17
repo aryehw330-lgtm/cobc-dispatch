@@ -3865,10 +3865,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612171411';
-const APP_BUILD = 'Build 2026-12-17 14:11';
+const APP_BUILD_ID = '202612171445';
+const APP_BUILD = 'Build 2026-12-17 14:45';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-17', notes:['Dispatchers: an address outside our area now says “Checking who to call…” until the right Chaverim and phone number appear, and the answer comes faster.'] },
   { date:'2026-12-17', notes:['A fast double tap can no longer press a different button that just appeared under your finger.', 'Dispatchers: for an address outside our area, whose area it is now comes from our server, so it may take a second to show.'] },
   { date:'2026-12-17', notes:['Dispatchers and admins: the app is ready for a direct connection to Chaverim Interstate. It is switched off for now, so the Interstate button still opens WhatsApp, same as before.'] },
   { date:'2026-12-17', notes:['Stronger sign-in: PINs are scrambled so nobody can look one up, and new PINs are 6 digits. If you get a temporary PIN, the app asks you to choose your own.', 'Members see open and active calls and their own stats. Finished calls are for dispatchers and admins.', 'Admins: a new member, a new sign-in email, a temporary PIN or a bigger role on the member sheet now shows a card on the Admin page to approve.'] },
@@ -5713,7 +5714,9 @@ function updateCallZoneBadge(){
   badge.style.display='inline-block';
   badge.style.background=z.bg; badge.style.color=z.fg;
   badge._live=null; badge._down=null; badge._saved=z.note; badge._label=z.label;
-  _zoneBadgeSet(badge, z.label, z.note);
+  // Outside: say right away that the answer (whose area, who to call) is on its way.
+  const _wait=z.level==='outside'&&!_isAreaKeep[_isAreaKey(_lastCallLatLng)];
+  _zoneBadgeSet(badge, _wait?'✕ Out of Bergen area':z.label, _wait?'Checking who to call…':z.note); badge._wait=_wait?_lastCallLatLng:null;
   if(z.level==='outside') _isAreaCheck(badge, _lastCallLatLng); else clearTimeout(_isAreaT);
 }
 // County backup list (Google), when our saved map has no group for this spot.
@@ -8827,7 +8830,7 @@ function showTab(tab) {
 // ──────────────────────────────────────────────
 //  MODALS
 // ──────────────────────────────────────────────
-function showModal(id){document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
+function showModal(id){if(id==='newCallModal'){ try{ _isWake(); }catch(e){} }document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
 // Cancel / ✕ on New Call: if anything was typed, ask first so a slip doesn't lose the call (owner, Dec 11 2026)
 function _cancelNewCall(){
   const m=document.getElementById('newCallModal'); if(!m) return;
@@ -11353,10 +11356,13 @@ function _isWatch(staff){
 }
 // New Call address outside our area: whose is it? First our own saved map (it stays on our server; the phone only gets
 // the answer for this one spot), then Interstate's live answer when the switch is on. Nothing about the caller is sent.
-let _isAreaT=null; const _isAreaKeep={};
+let _isAreaT=null; const _isAreaKeep={}, _isAreaKey=ll=>Number(ll.lat).toFixed(5)+','+Number(ll.lng).toFixed(5);
+// Opening New Call wakes the server, so the first address doesn't wait for it.
+let _isWokeAt=0;
+function _isWake(){ if(Date.now()-_isWokeAt<300000||!SESSION||!['admin','dispatch'].includes(SESSION.role)) return; _isWokeAt=Date.now(); try{ fetch(INTERSTATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"wake"}'}).catch(()=>{}); }catch(e){} }
 function _isAreaCheck(badge, ll){
   clearTimeout(_isAreaT);
-  const here=()=>_lastCallLatLng===ll&&badge.style.display!=='none', key=Number(ll.lat).toFixed(5)+','+Number(ll.lng).toFixed(5), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
+  const here=()=>_lastCallLatLng===ll&&badge.style.display!=='none', key=_isAreaKey(ll), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
   const saved=a=>{
     if(!here()) return; if(!a||!a.matched){ _countyNote(badge,ll); return; }
     const down=badge._down===ll?' · saved map, may be outdated':'';
@@ -11374,8 +11380,9 @@ function _isAreaCheck(badge, ll){
   };
   _isAreaT=setTimeout(async()=>{
     const l=_isOn&&_isAreasOk?live().catch(()=>{}):null; let a=_isAreaKeep[key];
-    if(!a){ const j=await _isAsk({action:'area',lat:ll.lat,lng:ll.lng}); if(j.ok) a=_isAreaKeep[key]=j; } saved(a); await l;
-  },400);
+    if(!a){ const j=await Promise.race([_isAsk({action:'area',lat:ll.lat,lng:ll.lng}),new Promise(r=>setTimeout(()=>r({ok:false}),7000))]); if(j.ok) a=_isAreaKeep[key]=j; } saved(a); await l;
+  },_isAreaKeep[key]?0:100);
+  setTimeout(()=>{ if(here()&&/Checking who to call/.test(badge.textContent)){ badge._saved=''; _zoneBadgeSet(badge,'✕ Out of Bergen area','No answer. Call Chaverim Interstate · '+INTERSTATE_PHONE); } },11000);   // never leave it hanging
 }
 // ── Car color picker (dropdown with real color dots) ──
 const CAR_COLORS=[
