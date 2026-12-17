@@ -3865,10 +3865,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612171246';
-const APP_BUILD = 'Build 2026-12-17 12:46';
+const APP_BUILD_ID = '202612171411';
+const APP_BUILD = 'Build 2026-12-17 14:11';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-17', notes:['A fast double tap can no longer press a different button that just appeared under your finger.', 'Dispatchers: for an address outside our area, whose area it is now comes from our server, so it may take a second to show.'] },
   { date:'2026-12-17', notes:['Dispatchers and admins: the app is ready for a direct connection to Chaverim Interstate. It is switched off for now, so the Interstate button still opens WhatsApp, same as before.'] },
   { date:'2026-12-17', notes:['Stronger sign-in: PINs are scrambled so nobody can look one up, and new PINs are 6 digits. If you get a temporary PIN, the app asks you to choose your own.', 'Members see open and active calls and their own stats. Finished calls are for dispatchers and admins.', 'Admins: a new member, a new sign-in email, a temporary PIN or a bigger role on the member sheet now shows a card on the Admin page to approve.'] },
   { date:'2026-12-17', notes:['Admins: when a name changes on the member sheet, a number is given out again, or a member is removed, a card on the Admin page asks if it is the same person or a new one, so calls always stay with the right person.', 'WhatsApp: the app link is off the new-call message for now.', 'Stats: members see their own calls and the group charts. Call History is for dispatchers and admins, and the Leaderboard and dispatcher ranking are for admins.', 'Stats: hotline (Telzio) call totals added for dispatchers and admins, and the group-average comparison is gone.', 'Everyone’s real stats are in through December 16. Practice calls before that no longer count.'] },
@@ -5608,8 +5609,6 @@ let _addrTimer=null, _addrCache={}, _sessionToken=null;
 // interstate zone dispatched only if requested. Coordinates are [lng,lat].
 const ZONE_PRIMARY=[[-74.0344763,40.9038942],[-74.0373013,40.9030386],[-74.0387022,40.9011974],[-74.0372547,40.8973529],[-74.0417404,40.8938154],[-74.0436928,40.8909594],[-74.0423515,40.8887529],[-74.0399214,40.8881364],[-74.0418889,40.884543],[-74.0442855,40.8817932],[-74.0111374,40.8698672],[-73.9871874,40.9005629],[-73.9835002,40.9304979],[-74.0361936,40.9305771],[-74.0390168,40.9236826],[-74.0399411,40.9196857],[-74.0363158,40.9144894],[-74.034632,40.9139019],[-74.033635,40.9140278],[-74.0313704,40.9082575],[-74.0335359,40.9070627],[-74.0344763,40.9038942]];
 const ZONE_SECONDARY=[[-74.0291089,41.0376667],[-74.1219972,41.0423333],[-74.1727379,41.1160838],[-74.234309,41.1428502],[-74.3015898,40.9851222],[-74.2703464,40.9119992],[-74.174704,40.9536278],[-74.147373,40.9493056],[-74.1477267,40.9426809],[-74.1429933,40.9414829],[-74.1380456,40.9341255],[-74.1410543,40.9295969],[-74.1405229,40.9255398],[-74.13846,40.9239759],[-74.1357105,40.9242926],[-74.1297317,40.9226961],[-74.1289322,40.9199123],[-74.1293344,40.9172582],[-74.1322669,40.9135901],[-74.1325427,40.9121643],[-74.1301353,40.9062249],[-74.1293344,40.9028581],[-74.11583,40.9055696],[-74.0935995,40.904989],[-74.0721446,40.8974147],[-74.0484876,40.8714289],[-74.0425641,40.870096],[-74.0322484,40.8582694],[-74.023837,40.8463236],[-74.0210049,40.8413818],[-74.0272965,40.8175847],[-73.9883497,40.8011421],[-73.969129,40.8301545],[-73.968569,40.8399332],[-73.9586825,40.8523749],[-73.9630543,40.8532758],[-73.9627322,40.854339],[-73.9584188,40.85341],[-73.930558,40.9052],[-73.8997328,40.9961672],[-74.0291089,41.0376667]];
-// Other Chaverim groups' areas: loaded for dispatchers and admins only, from config/coverageMap (Dec 17 2026).
-let INTERSTATE_AREAS=[];
 function _pointInRing(lng,lat,ring){
   let inside=false;
   for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -5621,22 +5620,11 @@ function _pointInRing(lng,lat,ring){
 // Core in-territory towns — always treated as In Territory even if the drawn polygon
 // clips them (e.g. Bergenfield). Lowercase; matched against town field or address text.
 const CORE_TOWNS=['bergenfield','teaneck','new milford','dumont','tenafly','englewood','bogota','river edge','oradell','haworth','cresskill','demarest','closter','leonia','palisades park','ridgefield park','maywood','hackensack','fair lawn','paramus','elmwood park','fort lee','englewood cliffs','emerson','harrington park','northvale','norwood','old tappan','rockleigh','alpine'];
-// Find which Interstate Chaverim chapter covers a point (for out-of-area calls).
-function _chaverimAreaFor(lat,lng){
-  if(typeof INTERSTATE_AREAS==='undefined') return null;
-  for(const a of INTERSTATE_AREAS){ if(_pointInRing(lng,lat,a.r)) return a; }
-  return null;
-}
 // Classify by geocoded coords. Returns {level,label,note,bg,fg}.
 function classifyZoneByLatLng(lat,lng){
   if(_pointInRing(lng,lat,ZONE_PRIMARY)) return {level:'primary',label:'✓ In Territory',note:'',bg:'rgba(22,163,74,.15)',fg:'#16a34a'};
   if(_pointInRing(lng,lat,ZONE_SECONDARY)) return {level:'secondary',label:'● Secondary — request only',note:'',bg:'rgba(212,169,58,.18)',fg:'#b8902a'};
-  // Outside COBC coverage — is it another Chaverim's area?
-  const ch=_chaverimAreaFor(lat,lng);
-  if(ch){
-    if(ch.app) return {level:'outside',label:"✕ Out of Bergen area — "+ch.n,note:'we can dispatch here',bg:'rgba(37,99,235,.14)',fg:'#2563eb'};
-    return {level:'outside',label:"✕ Out of Bergen area",note:ch.n+(ch.p?' · '+ch.p:''),bg:'rgba(220,38,38,.14)',fg:'#dc2626'};
-  }
+  // Outside: the server says whose area it is (_isAreaCheck).
   return {level:'outside',label:'✕ Out of Bergen Coverage area',note:'',bg:'rgba(220,38,38,.14)',fg:'#dc2626'};
 }
 let _lastCallLatLng=null;
@@ -5726,20 +5714,19 @@ function updateCallZoneBadge(){
   badge.style.background=z.bg; badge.style.color=z.fg;
   badge._live=null; badge._down=null; badge._saved=z.note; badge._label=z.label;
   _zoneBadgeSet(badge, z.label, z.note);
-  if(z.level==='outside') _isAreaCheck(badge, _lastCallLatLng, z.note); else clearTimeout(_isAreaT);
-  // No chapter shape matched → try the county backup list
-  if(z.level==='outside' && !z.note && _lastCallLatLng){
-    const ll=_lastCallLatLng;
-    _countyChaverimLookup(ll.lat, ll.lng, hit=>{
-      if(_lastCallLatLng!==ll) return;
-      // No local chapter known → refer to Chaverim Interstate (same number as the app's contact list)
-      if(!hit) hit={n:'No local Chaverim: use 🌐 Send to Interstate',p:'845-425-4357'};
-      const note=hit.n+(hit.p?' · '+hit.p:'');
-      badge._saved=note; badge._label='✕ Out of Bergen area';
-      if(badge._live===ll) return;   // Interstate already answered
-      _zoneBadgeSet(badge, '✕ Out of Bergen area', note+(badge._down===ll&&hit.n.indexOf('No local')!==0?' · saved list, may be outdated':''));
-    });
-  }
+  if(z.level==='outside') _isAreaCheck(badge, _lastCallLatLng); else clearTimeout(_isAreaT);
+}
+// County backup list (Google), when our saved map has no group for this spot.
+function _countyNote(badge, ll){
+  _countyChaverimLookup(ll.lat, ll.lng, hit=>{
+    if(_lastCallLatLng!==ll) return;
+    // No local chapter known → refer to Chaverim Interstate (same number as the app's contact list)
+    if(!hit) hit={n:'No local Chaverim: use 🌐 Send to Interstate',p:'845-425-4357'};
+    const note=hit.n+(hit.p?' · '+hit.p:'');
+    badge._saved=note; badge._label='✕ Out of Bergen area';
+    if(badge._live===ll) return;   // Interstate already answered
+    _zoneBadgeSet(badge, '✕ Out of Bergen area', note+(badge._down===ll&&hit.n.indexOf('No local')!==0?' · saved list, may be outdated':''));
+  });
 }
 // Town for the card chip: use call.town, else parse a town out of the address.
 function cardTown(call){
@@ -11206,7 +11193,8 @@ function _isSheet(d){
 function _isCloseSheet(){ const x=_isDraft, o=document.getElementById('isSheet'); if(x&&x.view==='busy') return; if(o) o.remove(); _isDraft=null; if(x&&x.d.form&&(x.view==='sent'||x.wa)){ clearNewCallForm(); hideModal('newCallModal'); try{ showTab('dispatch'); }catch(e){} showToast(x.wa?'🌐 Opened in WhatsApp':'🌐 Sent to Interstate'); } }
 function _isDrawSheet(){
   const x=_isDraft; if(!x) return; let o=document.getElementById('isSheet');
-  if(!o){ o=document.createElement('div'); o.id='isSheet'; o.style.cssText='position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;'; o.addEventListener('click',e=>{ if(e.target===o) _isCloseSheet(); }); document.body.appendChild(o); }
+  if(!o){ o=document.createElement('div'); o.id='isSheet'; o.style.cssText='position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center;padding:16px;'; o.addEventListener('click',e=>{ if(e.target===o&&Date.now()-(o._at||0)>900) _isCloseSheet(); }); document.body.appendChild(o); }
+  o._at=Date.now();
   const e=_ncEsc, d=x.d, row=(k,v)=>v?`<div style="display:flex;gap:10px;padding:5px 0;font-size:14px;line-height:1.35;"><span style="flex:0 0 66px;color:rgba(255,255,255,.55);">${k}</span><span style="flex:1;min-width:0;color:#fff;font-weight:600;overflow-wrap:anywhere;white-space:pre-line;">${e(v)}</span></div>`:'';
   const btn=(t,fn,bg)=>`<button type="button" onclick="${fn}" style="width:100%;margin-top:9px;padding:13px;border:none;border-radius:12px;background:${bg};color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">${t}</button>`;
   const GREEN='linear-gradient(180deg,#059669,#047857)', GREY='rgba(255,255,255,.13)', call=`<a href="tel:+18454254357" style="display:block;text-align:center;text-decoration:none;margin-top:9px;padding:13px;border-radius:12px;background:#1d4ed8;color:#fff;font-size:15px;font-weight:800;">📞 Call Interstate</a>`;
@@ -11221,6 +11209,7 @@ function _isDrawSheet(){
     : v==='unsure' ? say('⚠️ No clear answer. They may or may not have it.','#fde68a')+btn('Try again (safe, won’t send twice)','_isSend()',GREEN)+call+wa+close('Close')
     : say('❌ Not sent. '+e(x.error||'Interstate can’t be reached')+'.','#fca5a5')+btn('💬 Send by WhatsApp','_isSheetWA()',GREEN)+btn('Try again','_isSend()',GREY)+call+close('Close');
   o.innerHTML=`<div role="dialog" aria-label="Send to Interstate" style="background:#1c1c1e;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;width:100%;max-width:400px;max-height:92vh;overflow-y:auto;padding:16px 16px 18px;"><div style="font-size:17px;font-weight:800;margin-bottom:4px;">🌐 Chaverim Interstate</div>${body}</div>`;
+  const bs=[...o.querySelectorAll('button')]; bs.forEach(b=>{ b.disabled=true; b.style.opacity='.6'; }); setTimeout(()=>bs.forEach(b=>{ b.disabled=false; b.style.opacity=''; }),900);   // no double sending: buttons wait a moment each time they change
 }
 async function _isSend(again){
   const x=_isDraft; if(!x||x.view==='busy') return; if(again) x.again=true; x.view='busy'; _isDrawSheet();
@@ -11231,7 +11220,13 @@ async function _isSend(again){
   else x.view=(r.lost||r.state==='unsure')?'unsure':'failed';
   _isDrawSheet();
 }
-function _isSheetWA(){ const x=_isDraft; if(!x) return; const tried=x.view!=='ask'; _isOpenWA(x.d); x.wa=true; if(tried&&!x.rec) _isAsk({action:'dismiss',ref:x.ref,via:'whatsapp'}); x.view='wa'; _isCloseSheet(); }
+let _tapWas=null;
+document.addEventListener('click',e=>{
+  if(!e.isTrusted||!e.detail) return; const b=e.target.closest&&e.target.closest('button,a,[onclick]'), id=b&&((b.id||'')+'|'+(b.getAttribute('onclick')||'')+'|'+(b.textContent||'').trim().slice(0,40)), w=_tapWas, t=Date.now();
+  if(w&&b&&w.b!==b&&w.id!==id&&!w.b.contains(b)&&!b.contains(w.b)&&t-w.t<350&&Math.abs(e.clientX-w.x)<24&&Math.abs(e.clientY-w.y)<24){ e.preventDefault(); e.stopImmediatePropagation(); return; }
+  _tapWas=b?{b,id,t,x:e.clientX,y:e.clientY}:null;
+},true);
+function _isSheetWA(){ const x=_isDraft; if(!x||x.view==='busy') return; const tried=x.view!=='ask'; _isOpenWA(x.d); x.wa=true; if(tried&&!x.rec) _isAsk({action:'dismiss',ref:x.ref,via:'whatsapp'}); x.view='wa'; _isCloseSheet(); }
 // One line that says where a sent call stands.
 function _isLine(r){
   const e=_ncEsc, m=Math.max(0,Math.round((Date.now()-(r.receivedAt||r.at||0))/60000)), tel=p=>{ const n=String(p||'').replace(/\D/g,''); return n.length>=10?` · <a href="tel:${n}" onclick="event.stopPropagation()" style="color:#93c5fd;font-weight:800;">${e(p)}</a>`:''; };
@@ -11321,7 +11316,7 @@ function _isHistRender(list, summary, from, to, label){
     return `<div class="is-hrow" onclick="const m=this.querySelector('.is-more');m.style.display=m.style.display==='none'?'block':'none'" style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);cursor:pointer;border-left:3px solid ${col};overflow-wrap:anywhere;"><div style="font-size:13px;font-weight:700;color:var(--text);">${r.callNum?'#'+e(r.callNum)+' · ':''}${e(c.nature)||'Call'}</div><div style="font-size:11px;color:var(--text2);margin-top:2px;">${e(c.address)||'—'}</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">${at(r.at)} · Sent by BC-${e(r.by)}</div><div style="font-size:12.5px;font-weight:700;color:var(--text);margin-top:5px;">${_isEnd(r).replace('color:#93c5fd','color:var(--blue)')}</div><div class="is-more" style="display:none;font-size:12px;color:var(--text2);margin-top:6px;border-top:1px solid var(--border2);padding-top:5px;">${more}${open}</div></div>`;
   }).join('');
 }
-async function _isRetry(ref){ const r=_isRecs.find(x=>x.ref===ref); if(!r) return; _isDraft={d:{...r.call,callId:r.callId,callNum:r.callNum},ref,view:'unsure',again:true,rec:r}; await _isSend(true); }
+async function _isRetry(ref){ const r=_isRecs.find(x=>x.ref===ref); if(!r||(_isDraft&&_isDraft.view==='busy')) return; _isDraft={d:{...r.call,callId:r.callId,callNum:r.callNum},ref,view:'unsure',again:true,rec:r}; await _isSend(true); }
 function _isRecWA(ref){ const r=_isRecs.find(x=>x.ref===ref); if(!r) return; _isOpenWA(r.call); _isAsk({action:'dismiss',ref,via:'whatsapp'}); }
 async function _isHide(ref){
   const r=_isRecs.find(x=>x.ref===ref); if(!r||_isHideBusy[ref]) return; const waiting=_isLive(r)&&r.state!=='covered';
@@ -11334,37 +11329,52 @@ async function _isTellCovered(ref,unit){
   const j=await _isAsk({action:'covered',ref,unit}); const n=_isRecs.find(x=>x.ref===ref); if(n) delete n._telling; _renderInterstate();
   showToast(j.ok?'🌐 Interstate was told BC-'+unit+' took it':(j.error||'Could not tell Interstate. Please call them'));
 }
+let _isSwitching=false;
 async function _isSwitch(){
+  if(_isSwitching) return; _isSwitching=true; try{ await _isSwitchGo(); } finally{ _isSwitching=false; }
+}
+async function _isSwitchGo(){
   const want=_isOn?'off':'on'; if(!confirm(_isOn?'Turn the Interstate connection OFF?\n\nCalls go back to WhatsApp for everyone.':'Turn the Interstate connection ON?\n\nDispatchers will send calls straight into Interstate’s system.')) return;
   const b=document.getElementById('isSwitchBtn'); if(b){ b.disabled=true; b.textContent='Checking…'; }
   const j=await _isAsk({action:'mode',mode:want}); if(b) b.disabled=false; if(j.ok){ _isOn=want==='on'; if(typeof j.areas==='boolean') _isAreasOk=j.areas; } _isDrawSwitch();
   showToast(j.ok?(want==='on'?'🌐 Interstate connection is ON'+(j.areas===false?'. Coverage areas are not allowed on this key':''):'Interstate connection is OFF'):(j.error||'Could not save. Check your connection and try again'));
 }
 function _isDrawSwitch(){ const s=document.getElementById('isSwitchState'), b=document.getElementById('isSwitchBtn'); if(s) s.textContent=_isOn?'ON':'OFF'; if(b) b.textContent=_isOn?'Turn off':'Turn on'; }
-// Dispatchers and admins only: the switch, the calls we sent in the last day, and our saved coverage map.
+// Dispatchers and admins only: the switch and the calls we sent in the last day.
 function _isWatch(staff){
-  if(!staff){ _isUnsub.forEach(f=>{ try{ f(); }catch(e){} }); _isUnsub=[]; clearInterval(_isTick); _isTick=null; _isOn=false; _isAreasOk=false; _isRecs=[]; INTERSTATE_AREAS=[]; if(SESSION&&SESSION.role){ try{ localStorage.removeItem('cobc_areas'); }catch(e){} } _renderInterstate(); return; }
+  try{ localStorage.removeItem('cobc_areas'); }catch(e){}   // earlier builds kept the saved map on the phone
+  if(!staff){ _isUnsub.forEach(f=>{ try{ f(); }catch(e){} }); _isUnsub=[]; clearInterval(_isTick); _isTick=null; _isOn=false; _isAreasOk=false; _isRecs=[]; _renderInterstate(); return; }
   if(_isUnsub.length) return;
-  if(!INTERSTATE_AREAS.length){ try{ INTERSTATE_AREAS=JSON.parse(localStorage.getItem('cobc_areas')||'[]')||[]; }catch(e){} }
   if(!(window.firebase&&_firebaseReady&&firebase.auth&&firebase.auth().currentUser)){ clearTimeout(window._isT); window._isT=setTimeout(()=>{ if(SESSION&&['admin','dispatch'].includes(SESSION.role)) _isWatch(true); },3000); return; }
   const db=firebase.firestore(), fail=w=>e=>{ console.warn('interstate '+w,e); if(w==='switch'){ _isOn=false; _isDrawSwitch(); } };
   _isUnsub.push(db.collection('config').doc('interstate').onSnapshot(s=>{ const d=s.data()||{}; _isOn=d.mode==='on'; _isAreasOk=d.areas!==false; _isDrawSwitch(); },fail('switch')));
   _isUnsub.push(db.collection('interstateCalls').where('at','>=',Date.now()-86400000).onSnapshot(q=>{ _isRecs=q.docs.map(x=>x.data()); _renderInterstate(); const id=window._openDetailId, dm=document.getElementById('callDetailModal'); if(id&&dm&&!dm.classList.contains('hidden')&&q.docChanges().some(c=>c.doc.data().callId===id)){ try{ renderCalls(); }catch(e){} } },fail('calls')));
-  db.collection('config').doc('coverageMap').get().then(s=>{ const t=s.exists&&s.data().json; if(!t) return; const a=JSON.parse(t); if(Array.isArray(a)&&a.length){ INTERSTATE_AREAS=a; try{ localStorage.setItem('cobc_areas',t); }catch(e){} try{ updateCallZoneBadge(); }catch(e){} } }).catch(fail('map'));
   _isTick=setInterval(()=>{ if(_isRecs.length&&!document.hidden) _renderInterstate(); },30000);
 }
-// New Call address outside our area: ask Interstate whose it is. Nothing about the caller is sent, only the spot.
-let _isAreaT=null;
-function _isAreaCheck(badge, ll, saved){
-  clearTimeout(_isAreaT); if(!_isOn||!_isAreasOk) return;
-  _isAreaT=setTimeout(async()=>{
-    const j=await _isAsk({action:'lookup',lat:ll.lat,lng:ll.lng}); if(_lastCallLatLng!==ll||badge.style.display==='none') return;
-    const old=()=>badge._saved||saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
-    if(!j.ok){ if(old()) _zoneBadgeSet(badge, badge._label||'✕ Out of Bergen area', old()+' · saved map, may be outdated'); badge._down=ll; return; }
+// New Call address outside our area: whose is it? First our own saved map (it stays on our server; the phone only gets
+// the answer for this one spot), then Interstate's live answer when the switch is on. Nothing about the caller is sent.
+let _isAreaT=null; const _isAreaKeep={};
+function _isAreaCheck(badge, ll){
+  clearTimeout(_isAreaT);
+  const here=()=>_lastCallLatLng===ll&&badge.style.display!=='none', key=Number(ll.lat).toFixed(5)+','+Number(ll.lng).toFixed(5), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
+  const saved=a=>{
+    if(!here()) return; if(!a||!a.matched){ _countyNote(badge,ll); return; }
+    const down=badge._down===ll?' · saved map, may be outdated':'';
+    if(a.ours){ badge._label='✕ Out of Bergen area — '+a.name; badge._saved='we can dispatch here'; badge._ours=ll; } else { badge._label='✕ Out of Bergen area'; badge._saved=a.name+(a.phone?' · '+a.phone:''); }
+    if(badge._live===ll) return;                              // Interstate already answered
+    if(a.ours){ badge.style.background='rgba(37,99,235,.14)'; badge.style.color='#2563eb'; } _zoneBadgeSet(badge,badge._label,badge._saved+down);
+  };
+  const live=async()=>{
+    const j=await _isAsk({action:'lookup',lat:ll.lat,lng:ll.lng}); if(!here()) return;
+    if(!j.ok){ badge._down=ll; if(old()&&!/^No local/.test(old())) _zoneBadgeSet(badge, badge._label||'✕ Out of Bergen area', old()+' · saved map, may be outdated'); return; }
     badge._live=ll; const type=j.type?' ('+j.type+')':'', tel=j.phone?' · '+j.phone:'';
     if(j.matched&&/\bbergen\b/i.test(j.name)&&!/north bergen/i.test(j.name)){ badge.style.background='rgba(212,169,58,.18)'; badge.style.color='#b8902a'; _zoneBadgeSet(badge,'● Interstate lists this as ours',j.name+type); return; }
-    if(j.matched){ const ours=/we can dispatch here/.test(old()); if(!ours){ badge.style.background=RED[0]; badge.style.color=RED[1]; } _zoneBadgeSet(badge,'✕ Out of Bergen area',j.name+type+tel+(ours?' · we can dispatch here':'')); return; }
+    if(j.matched){ const ours=badge._ours===ll; if(!ours){ badge.style.background=RED[0]; badge.style.color=RED[1]; } _zoneBadgeSet(badge,'✕ Out of Bergen area',j.name+type+tel+(ours?' · we can dispatch here':'')); return; }
     _zoneBadgeSet(badge,'✕ Out of Bergen area','Interstate lists no group here: use 🌐 Send to Interstate · '+INTERSTATE_PHONE);
+  };
+  _isAreaT=setTimeout(async()=>{
+    const l=_isOn&&_isAreasOk?live().catch(()=>{}):null; let a=_isAreaKeep[key];
+    if(!a){ const j=await _isAsk({action:'area',lat:ll.lat,lng:ll.lng}); if(j.ok) a=_isAreaKeep[key]=j; } saved(a); await l;
   },400);
 }
 // ── Car color picker (dropdown with real color dots) ──

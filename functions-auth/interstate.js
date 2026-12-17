@@ -7,6 +7,7 @@
 //   nag()               (every minute)         nobody accepted within 5 minutes; a shift changed while a call still needs us
 //
 // Firestore: config/interstate {mode:'on'|'off'}  staff read, only this server writes. Off = the app uses WhatsApp, as before.
+//            serverState/interstateUse (limits) and serverState/coverageMap (our saved map): no app user can read them.
 //            interstateCalls/{ref}                staff read, only this server writes. ref = our Idempotency-Key.
 //
 // Every record is saved BEFORE anything is sent, and a retry repeats the same key and the same body, so one
@@ -16,7 +17,11 @@ const crypto = require('crypto');
 
 const ORG_NAME = 'Chaverim of Bergen County';   // must match the name registered in their Developer Portal
 const PHONE = '845-425-4357', NAG_MS = 5 * 60 * 1000, LOOKUP_KEEP_MS = 10 * 60 * 1000, SAME_CALL_MS = 10 * 60 * 1000, STUCK_MS = 60 * 1000;
-const MAX_PER_PERSON_HOUR = 20, MAX_PER_HOUR = 60, MAX_LOOKUPS = 60;
+const MAX_PER_PERSON_HOUR = 20, MAX_PER_HOUR = 60;
+// Every request, counted in the database so it holds on every server copy: [one person in 10 minutes, one person a day, everybody a day].
+// send = anything that writes to Interstate, retries included. area = our own saved map, one spot at a time.
+const LIMITS = { send: [25, 120, 400], lookup: [20, 100, 300], area: [30, 150, 500] };
+const RETRY_WAIT_MS = 2000, MAX_TRIES = 10, REPLAY_MS = 7 * 86400000;
 const RANK = { failed: 0, unsure: 0, sending: 0, received: 1, accepted: 2, rejected: 3, covered: 4, closed: 5 };
 const LIVE = ['sending', 'unsure', 'received', 'accepted', 'covered'];
 
@@ -66,6 +71,10 @@ function onDuty(schedule, overrides, at) {
 // Does somebody on our side still have to look at this one?
 const stuck = (d, t) => d.state === 'sending' && t - (d.tryAt || 0) > STUCK_MS;
 const needsUs = (d, t) => d.open !== false && t - d.at < 86400000 && !(d.ours && d.ours.state === 'sent') && (['received', 'rejected', 'unsure', 'failed'].includes(d.state) || stuck(d, t));
+function inRing(lng, lat, g) {
+  let hit = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if ((g[i][1] > lat) !== (g[j][1] > lat) && lng < (g[j][0] - g[i][0]) * (lat - g[i][1]) / (g[j][1] - g[i][1]) + g[i][0]) hit = !hit;
+  return hit;
+}
 function goodSignature(secret, raw, header) {
   const got = String(header || '').trim().replace(/^sha256=/i, '').toLowerCase();
   if (!secret || !raw || !/^[0-9a-f]{64}$/.test(got)) return false;
@@ -113,16 +122,34 @@ module.exports = function interstate(admin, opt) {
     return { ok: false, sure: !maybe, error: maybe ? 'No clear answer from Interstate' : 'Interstate can’t be reached', last };
   }
 
+  // ── Limits. Over the limit = refused, and admins are told (at most once an hour per person). ──
+  async function spend(who, kind) {
+    const doc = db().doc('serverState/interstateUse'), t0 = now(), [short, day, all] = LIMITS[kind];
+    const r = await db().runTransaction(async t => {
+      const d = (await t.get(doc)).data() || {}, list = (d[kind] || []).filter(x => t0 - x.t < 86400000), mine = list.filter(x => x.u === who.unit);
+      if (mine.filter(x => t0 - x.t < 600000).length < short && mine.length < day && list.length < all) { t.set(doc, { [kind]: [...list, { u: who.unit, t: t0 }] }, { merge: true }); return { ok: true }; }
+      const told = d.told || {}, first = !(t0 - (told[who.unit] || 0) < 3600000); if (first) t.set(doc, { told: { [who.unit]: t0 } }, { merge: true });
+      return { first };
+    });
+    if (r.ok) return null;
+    console.warn('interstate: limit ' + kind + ' BC-' + who.unit);
+    if (r.first) { await log(who.unit, 'limit reached', 'Too many requests (' + kind + ')'); try { await tell((u, role) => /admin/.test(role), '⚠️ Too many Interstate requests', 'BC-' + who.unit + ' reached the limit. If that isn’t expected, check with them.', 'cobc-is-limit-' + who.unit); } catch (e) { console.error('interstate alert', e); } }
+    return { code: 429, error: 'Too many requests. Wait a few minutes' };
+  }
+
   // ── Send a call ──
   async function send(who, b) {
     const ref = String(b.ref || ''); if (!/^cobc-[a-z0-9-]{8,60}$/.test(ref)) return { code: 400, error: 'bad request' };
     if (!(await isOn())) return { code: 409, off: true, error: 'The Interstate connection is off' };
+    const over = await spend(who, 'send'); if (over) return over;
     const c = readCall(b.call), doc = col().doc(ref), t0 = now(), duty = await dutyNow();
     const step = await db().runTransaction(async t => {
       const s = await t.get(doc);
       if (s.exists) {                                         // the same tap again, or Try again
         const d = s.data();
         if (!['failed', 'unsure'].includes(d.state) && !stuck(d, t0)) return { done: d };
+        if (t0 - (d.answeredAt || 0) < RETRY_WAIT_MS) return { wait: d };          // a second tap right after the answer
+        if ((d.tries || 0) >= MAX_TRIES) return { code: 429, error: 'Tried ' + MAX_TRIES + ' times. Please call Interstate' };
         t.update(doc, { state: 'sending', tryAt: t0, open: true, watch: true, tries: (d.tries || 0) + 1 }); return { body: d.body, c: d.call };
       }
       if (!c.nature) return { code: 400, error: 'Choose a call type first' };
@@ -146,10 +173,11 @@ module.exports = function interstate(admin, opt) {
     });
     if (step.code) return step;
     if (step.already) return { code: 409, already: true, askAgain: !!step.askAgain, ref: step.already.ref, state: step.already.state, by: step.already.by, at: step.already.at, error: 'This call was already sent to Interstate' };
+    if (step.wait) return { code: 502, ok: false, ref, state: step.wait.state, error: step.wait.error || 'Wait a moment and try again' };
     if (step.done) return { ok: true, ref, state: step.done.state, apiId: step.done.apiId || '' };
     const r = await post(ref, step.body);
     const out = await db().runTransaction(async t => {
-      const d = (await t.get(doc)).data(), up = { lastAnswer: r.ok ? 'HTTP ' + r.status : r.last || '' };
+      const d = (await t.get(doc)).data(), up = { answeredAt: now(), lastAnswer: r.ok ? 'HTTP ' + r.status : r.last || '' };
       if (r.ok) {
         const x = r.j.data || {}; Object.assign(up, { submissionId: line(x.submission_id, 80), apiId: line(x.api_id, 40), requestId: line(r.j.meta && r.j.meta.request_id, 80), error: '', receivedAt: now() });
         if ((RANK[d.state] || 0) < RANK.received) up.state = 'received';   // a fast dispatcher may already have answered
@@ -167,15 +195,23 @@ module.exports = function interstate(admin, opt) {
   async function covered(who, b) {
     const ref = String(b.ref || ''), unit = opt.norm(b.unit); if (!/^cobc-[a-z0-9-]{8,60}$/.test(ref) || !/^[A-Z0-9]{1,8}$/.test(unit)) return { code: 400, error: 'bad request' };
     if (!(await isOn())) return { code: 409, off: true, error: 'The Interstate connection is off' };
-    const doc = col().doc(ref), s = await doc.get(); if (!s.exists) return { code: 404, error: 'Call not found' };
-    const d = s.data(); if (!['received', 'accepted', 'covered', 'unsure'].includes(d.state)) return { code: 409, error: 'This call is not open at Interstate' };
-    const key = ref + '-cov-' + unit.toLowerCase(), old = d.ours && d.ours.key === key ? d.ours : null;
-    if (old && old.state === 'sent') return { ok: true, state: 'sent', winner: old.winner || '' };
-    const at = old ? old.at : now();                          // the same key must always carry the same body
-    await doc.update({ ours: { key, unit, at, by: who.unit, state: 'sending' } });
+    const over = await spend(who, 'send'); if (over) return over;
+    const doc = col().doc(ref), key = ref + '-cov-' + unit.toLowerCase(), t0 = now();
+    const step = await db().runTransaction(async t => {      // only one of two taps (or two phones) gets through
+      const s = await t.get(doc); if (!s.exists) return { code: 404, error: 'Call not found' };
+      const d = s.data(), o = d.ours || null, old = o && o.key === key ? o : null;
+      if (old && old.state === 'sent') return { ok: true, state: 'sent', winner: old.winner || '' };
+      if (o && o.state === 'sending' && t0 - (o.tryAt || 0) < STUCK_MS) return { code: 409, busy: true, error: 'Already telling Interstate. One moment' };
+      if (!['received', 'accepted', 'covered', 'unsure'].includes(d.state)) return { code: 409, error: 'This call is not open at Interstate' };
+      if (old && t0 - (old.answeredAt || 0) < RETRY_WAIT_MS) return { code: 429, error: 'Wait a moment and try again' };
+      const at = old ? old.at : t0;                           // the same key must always carry the same body
+      t.update(doc, { ours: { key, unit, at, tryAt: t0, by: who.unit, state: 'sending' } }); return { d, at, go: true };
+    });
+    if (!step.go) return step;
+    const { d, at } = step;
     const r = await post(key, { event_type: 'covered', external_reference_id: ref, covered_by: 'Chaverim of Bergen BC-' + unit, covered_at: new Date(at).toISOString() });
     const x = r.ok ? r.j.data || {} : {}, state = !r.ok ? (r.sure ? 'failed' : 'unsure') : x.matched === false ? 'unmatched' : 'sent';
-    const up = { ours: { key, unit, at, by: who.unit, state, winner: line(x.coverage_winner, 40), error: r.ok ? '' : r.error } }
+    const up = { ours: { key, unit, at, answeredAt: now(), by: who.unit, state, winner: line(x.coverage_winner, 40), error: r.ok ? '' : r.error } }
     await doc.update(up); console.log('interstate: covered ' + ref + ' BC-' + unit + ' → ' + state);
     await log(who.unit, 'we took it', (d.callNum ? 'Call #' + d.callNum : 'Call') + ': told Interstate BC-' + unit + ' took it' + (state === 'sent' ? '' : ' (' + state + ')'), d.callId);
     if (state === 'sent') return { ok: true, state, winner: up.ours.winner };
@@ -191,19 +227,27 @@ module.exports = function interstate(admin, opt) {
   }
 
   // ── Whose area is this? Kept for 10 minutes in memory only; their answers are never saved. ──
-  const seen = new Map(), used = new Map();
+  const seen = new Map();
   async function lookup(who, b) {
     const lat = num(b.lat, 90), lng = num(b.lng, 180); if (lat == null || lng == null) return { code: 400, error: 'bad location' };
     const k = lat.toFixed(5) + ',' + lng.toFixed(5), t = now(), hit = seen.get(k);
     if (hit && t - hit.at < LOOKUP_KEEP_MS) return hit.v;
     if (!(await isOn())) return { code: 409, off: true, error: 'The Interstate connection is off' };
-    const mine = (used.get(who.unit) || []).filter(x => t - x < 600000); if (mine.length >= MAX_LOOKUPS) return { code: 429, error: 'Too many lookups' };
-    mine.push(t); used.set(who.unit, mine);
+    const over = await spend(who, 'lookup'); if (over) return over;
     let r; try { r = await ask('/api/v1/external/territories/lookup?latitude=' + lat.toFixed(5) + '&longitude=' + lng.toFixed(5), { method: 'GET' }, 6000); }
     catch (e) { console.warn('interstate: lookup failed', String((e.cause && e.cause.code) || e.name)); return { code: 502, down: true, error: 'Interstate can’t be reached' }; }
     const d = r.j && r.j.data; if (r.status !== 200 || !d || typeof d.matched !== 'boolean') { console.warn('interstate: lookup HTTP ' + r.status); return { code: 502, down: true, status: r.status, error: 'No answer from Interstate' }; }
     const a = d.territory || {}, v = d.matched && a.name ? { ok: true, matched: true, name: line(a.name, 120), type: line(a.type, 40).toLowerCase(), phone: line(a.phone, 30) } : { ok: true, matched: false };
     if (seen.size > 500) seen.clear(); seen.set(k, { at: t, v }); return v;
+  }
+
+  // ── Our own saved map, the backup. It stays here: the app gets the answer for one spot, never the map. Works with the switch off too. ──
+  let map = null, mapAt = 0;
+  async function area(who, b) {
+    const lat = num(b.lat, 90), lng = num(b.lng, 180); if (lat == null || lng == null) return { code: 400, error: 'bad location' };
+    const over = await spend(who, 'area'); if (over) return over;
+    if (!map || now() - mapAt > 3600000) { const d = (await db().doc('serverState/coverageMap').get()).data(); map = d && d.json ? JSON.parse(d.json) : []; mapAt = now(); }
+    const a = map.find(x => inRing(lng, lat, x.r)); return a ? { ok: true, matched: true, name: line(a.n, 120), phone: line(a.p, 30), ours: !!a.app } : { ok: true, matched: false };
   }
 
   // ── Admin switch. Turning on first asks Interstate one harmless question (a map lookup) to prove the key works. ──
@@ -231,7 +275,7 @@ module.exports = function interstate(admin, opt) {
       const { code, ...r } = await f(who, b); res.status(code || 200).json({ ok: !code || code === 200, ...r }); }
     catch (e) { console.error('interstate', b.action, e); res.status(500).json({ ok: false, error: 'Something went wrong on our server' }); }
   }
-  const ACTIONS = { send, covered, dismiss, lookup, mode };
+  const ACTIONS = { send, covered, dismiss, lookup, area, mode };
 
   // ── Alerts ──
   async function tell(pick, title, body, tag) {
@@ -266,12 +310,13 @@ module.exports = function interstate(admin, opt) {
     const raw = req.rawBody; if (!raw || raw.length > 100000 || !goodSignature(secret, raw, req.get('X-Callback-Signature'))) { console.warn('interstate: callback refused (signature)'); res.status(401).json({ ok: false, error: 'bad signature' }); return; }
     try {
       let ev; try { ev = JSON.parse(raw.toString('utf8')); } catch (e) { res.status(400).json({ ok: false }); return; }
-      const ref = String((ev && ev.data && ev.data.external_reference_id) || ''), id = line((ev.meta && ev.meta.event_id) || req.get('Idempotency-Key'), 200);
+      const ref = String((ev && ev.data && ev.data.external_reference_id) || ''), id = line((ev && ev.meta && ev.meta.event_id) || 'sig:' + String(req.get('X-Callback-Signature')).slice(-64), 200);   // both are covered by the signature
       if (!/^cobc-[a-z0-9-]{8,60}$/.test(ref)) { console.warn('interstate: callback for an unknown call'); res.json({ ok: true, matched: false }); return; }
       const doc = col().doc(ref);
       const r = await db().runTransaction(async t => {
         const s = await t.get(doc); if (!s.exists) return { matched: false };
         const d = s.data(); if (id && (d.events || []).includes(id)) return { matched: true, duplicate: true };
+        if (now() - d.at > REPLAY_MS) return { matched: true, ignored: true };   // an old message played again
         const up = applyEvent(d, ev); if (!up) return { matched: true, ignored: true };
         const moved = !!up.state; up.events = [...(d.events || []), id].filter(Boolean).slice(-30); up.lastEventAt = now(); if (up.state === 'rejected') up.watch = true;
         if (moved && up.state !== 'closed') up.open = true;   // news about a call somebody already hid
