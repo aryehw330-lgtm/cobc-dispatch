@@ -917,6 +917,18 @@ textarea.input{min-height:80px;resize:vertical;}
 #callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
 .cbtn-ico{font-size:1.55em;line-height:1;vertical-align:-0.18em;}
 .call-hotline-btn{display:block;text-align:center;background:linear-gradient(180deg,rgba(230,196,99,.5) 0%,rgba(212,169,58,.42) 50%,rgba(176,134,30,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(230,196,99,.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;}
+/* Dispatch tab, only while a Secondary is showing (owner, Dec 18 2026): no phone lines, the 3 buttons small and stacked
+   on the card's right edge (green on-duty call, gold hotline, blue secondary call). Open Calls (#onDutyBanner) and
+   Dispatch with no Secondary are untouched. .hl-on = Hotline "Calling" swap, which shows the hotline number line again. */
+#dispatchOnDutyRow.has-sec{align-items:stretch!important;}
+#dispatchOnDutyRow.has-sec > div:first-child{display:flex;flex-direction:column;}
+#dispatchOnDutyRow.has-sec:not(.hl-on) #dispOnDutyPhone,#dispatchOnDutyRow.has-sec #dispOnDutyPhone2{display:none!important;}
+#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap{margin-top:auto!important;padding-top:4px!important;}
+#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#dispatchOnDutyRow.has-sec > div:last-child{flex-direction:column!important;flex-wrap:nowrap!important;justify-content:space-between!important;align-items:center!important;gap:3px!important;}
+#dispatchOnDutyRow.has-sec > div:last-child > .call-dispatch-btn,#dispatchOnDutyRow.has-sec > div:last-child > .call-hotline-btn{width:32px;height:28px;padding:0!important;border-radius:7px!important;font-size:9px!important;display:flex;align-items:center;justify-content:center;}
+#dispatchOnDutyRow.has-sec > div:last-child > #callDispatch2Btn[style*="display: none"]{display:none!important;}
+#dispatchOnDutyRow.has-sec .btn-label-full{display:none!important;}
 
 /* ── VEHICLE TAG ── */
 .vehicle-tag{display:inline-flex;align-items:center;gap:4px;background:#eff6ff;color:#1e40af;border-radius:6px;padding:3px 8px;font-size:11px;font-weight:700;margin:2px;}
@@ -1334,6 +1346,17 @@ textarea.input{min-height:80px;resize:vertical;}
     <div class="login-error" id="loginError"></div>
     <div class="lv2-help">Trouble signing in? Contact a dispatcher or admin.</div>
   </div>
+  <script>
+  /* Android Play app (Dec 18 2026): Google blocks its sign-in page inside apps, which left a blank
+     black/white screen. Older app versions hide the Google button and use BC number + PIN instead. */
+  /* App version 1.3.0+ has its own Google sign-in (GoogleSignIn), so the button stays there. */
+  function _nativeNoGoogle(){ try{ if(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()
+       && !(Capacitor.isPluginAvailable && Capacitor.isPluginAvailable('GoogleSignIn'))){
+    var _g=document.querySelector('#login-screen .login-google'), _o=document.querySelector('#login-screen .login-or');
+    if(_g) _g.style.display='none'; if(_o) _o.style.display='none';
+  } }catch(e){} }
+  _nativeNoGoogle(); document.addEventListener('DOMContentLoaded',_nativeNoGoogle); window.addEventListener('load',_nativeNoGoogle);
+  </script>
   <div class="login-logging">
     <div class="spin"></div>
     <div class="txt">Logging you in…</div>
@@ -3866,10 +3889,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612180102';
-const APP_BUILD = 'Build 2026-12-18 01:02';
+const APP_BUILD_ID = '202612180949';
+const APP_BUILD = 'Build 2026-12-18 09:49';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-18', notes:['Dispatch: when a Secondary is on duty, the On Duty card is shorter. Names fit on one line and the call buttons are stacked on the right.', 'Android app: Sign in with Google no longer opens a blank screen. Update the app in the Play Store to use it; until then, sign in with your PIN.'] },
   { date:'2026-12-18', notes:['Location: a short explanation before iPhone asks, and the app no longer asks when there are no calls. If location is off, Open Calls shows how to turn it on.'] },
   { date:'2026-12-17', notes:['Dispatchers: an address outside our area now shows everything at once: that it is out of our area, which Chaverim to call and the phone number. It also comes faster.', 'The map screen now shows the Apple Maps, Google Maps and Waze logos next to their names.', 'Drive times: the call card, call details, Respond and the map screen now all show the same time, from where you are right now with live traffic.', 'Members within a mile of each other share one live traffic answer, so the app asks Google less (stays free).'] },
   { date:'2026-12-17', notes:['A fast double tap can no longer press a different button that just appeared under your finger.', 'Dispatchers: for an address outside our area, whose area it is now comes from our server, so it may take a second to show.'] },
@@ -7846,6 +7870,20 @@ function handleGoogleLogin() {
   const errorEl = document.getElementById('loginError');
   if(errorEl) errorEl.innerText = '';
 
+  // Play Store app: Google blocks its web sign-in page inside apps, so use Android's own account chooser.
+  if (_isNativeApp()) {
+    const GS = window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable('GoogleSignIn') && Capacitor.Plugins.GoogleSignIn;
+    if (!GS) { if(errorEl) errorEl.innerText = 'Update COBC Dispatch in the Play Store to use Google, or sign in with your PIN.'; return; }
+    GS.signIn({ clientId: GOOGLE_CLIENT_ID }).then(r => {
+      if (!r || !r.idToken) { if(errorEl) errorEl.innerText = 'Google sign-in failed — try your PIN instead.'; return; }
+      return _finishGISSignIn(r.email || '', errorEl, { googleIdToken: r.idToken });
+    }).catch(e => {
+      const c = (e && (e.code || e.message)) || '';
+      if(errorEl) errorEl.innerText = /cancel/i.test(c) ? 'Google sign-in cancelled.' : 'Google sign-in failed — try your PIN instead.';
+      try{ console.warn('native google sign-in:', e); }catch(_){}
+    });
+    return;
+  }
   if (!window.google || !google.accounts) {
     if(errorEl) errorEl.innerText = 'Google sign-in is still loading — try again in a moment.';
     return;
@@ -8959,6 +8997,8 @@ function updateOnDutyBanner() {
   if (name2El) name2El.textContent = name2 || '—';
   if (phone2El) phone2El.textContent = phone2 || (name2 ? 'No phone on file' : '');
   if (btn2) btn2.style.display = phone2 ? '' : 'none';
+  const odRow = document.getElementById('dispatchOnDutyRow');
+  if (odRow) odRow.classList.toggle('has-sec', !!name2);   // compact stacked layout only while a Secondary shows (owner, Dec 18 2026)
 }
 
 // Call Dispatcher offers Call / Text / WhatsApp on every phone (owner, Dec 3 2026).
@@ -8974,11 +9014,12 @@ function _hotlineTap(a){
     const els=[...col.children].slice(0,3); if(els.length<3) return;
     if(col._hlSaved) return;
     col._hlSaved=els.map(e=>e.textContent);
+    col.parentElement.classList.add('hl-on');   // show the number line even where it is normally hidden (Dispatch + Secondary)
     const want=['Calling','COBC Hotline','(201) 800-4357'];
     els.forEach((e,i)=>e.textContent=want[i]);
     els[1].style.color='var(--gold-light,#e6c463)';
     let done=false;
-    const restore=()=>{ if(done) return; done=true; els.forEach((e,i)=>{ if(e.textContent===want[i]) e.textContent=col._hlSaved[i]; }); els[1].style.color=''; col._hlSaved=null;
+    const restore=()=>{ if(done) return; done=true; els.forEach((e,i)=>{ if(e.textContent===want[i]) e.textContent=col._hlSaved[i]; }); els[1].style.color=''; col._hlSaved=null; col.parentElement.classList.remove('hl-on');
       document.removeEventListener('visibilitychange',onVis); window.removeEventListener('focus',onFoc); document.removeEventListener('pointerdown',onTouch,true); };
     const onVis=()=>{ if(!document.hidden) restore(); };
     const onFoc=()=>restore();
