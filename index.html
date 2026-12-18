@@ -3900,8 +3900,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612181029';
-const APP_BUILD = 'Build 2026-12-18 10:29';
+const APP_BUILD_ID = '202612181030';
+const APP_BUILD = 'Build 2026-12-18 10:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-18', notes:['"Any units" alerts now read "Call #416 | Second Request", then Third, Fourth… with the call type and address underneath. The Any Units button and the automatic reminders count together, in order.'] },
@@ -11368,7 +11368,7 @@ function _isFromForm(){
   const eqTypes=['needs_ac','needs_fan','needs_heat'];
   if(eqTypes.includes(type)){ const qty=(document.getElementById('eqQtySelect')?.value||'1'); type=type+':qty'+qty; }
   const val=id=>String((document.getElementById(id)||{}).value||'').trim();
-  const address=val('callAddress');
+  const address=_noCountry(val('callAddress'));
   if(!address){ showToast('⚠️ Enter an address first'); return null; }
   const townSel=document.getElementById('callTown').value, town=townSel==='Other'?val('callTownText'):townSel;
   const pick=(a,b)=>val(a)==='Other'?val(b):val(a), ll=_lastCallLatLng&&_lastCallLatLng.lat&&(_lastCallLatLng.addr===address||_lastCallLatLng.addr===undefined)?_lastCallLatLng:null;
@@ -11812,7 +11812,7 @@ async function _createCallInner() {
     const qty=(document.getElementById('eqQtySelect')?.value||'1');
     type=type+':qty'+qty; // e.g. needs_ac:qty2
   }
-  const address=document.getElementById('callAddress').value.trim();
+  const address=_noCountry(document.getElementById('callAddress').value.trim());   // never save ", USA" (owner, Dec 18 2026)
   const townSel=document.getElementById('callTown').value;
   const town=townSel==='Other'?(document.getElementById('callTownText')?.value?.trim()||'Other'):townSel;
   const caller=document.getElementById('callCaller').value.trim();
@@ -14234,7 +14234,7 @@ function saveCallEdit() {
     const qty=document.getElementById('editEqQtySelect')?.value||'1';
     call.type=call.type+':qty'+qty;
   }
-  call.address=document.getElementById('editCallAddress').value.trim();
+  call.address=_noCountry(document.getElementById('editCallAddress').value.trim());
   const editTownSel=document.getElementById('editCallTown').value;
   call.town=editTownSel==='Other'?(document.getElementById('editCallTownText')?.value?.trim()||'Other'):editTownSel;
   call.caller=document.getElementById('editCallCaller').value.trim();
