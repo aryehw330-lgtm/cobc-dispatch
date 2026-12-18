@@ -917,16 +917,27 @@ textarea.input{min-height:80px;resize:vertical;}
 #callSubmitBtn.draft-mode{background:linear-gradient(180deg,#a78bfa 0%,#7c3aed 50%,#6d28d9 100%)!important;color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.35)!important;border-color:#6d28d9!important;}
 .cbtn-ico{font-size:1.55em;line-height:1;vertical-align:-0.18em;}
 .call-hotline-btn{display:block;text-align:center;background:linear-gradient(180deg,rgba(230,196,99,.5) 0%,rgba(212,169,58,.42) 50%,rgba(176,134,30,.5) 100%);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(230,196,99,.6);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);border-radius:8px;padding:7px 12px;font-size:11px;font-weight:700;cursor:pointer;font-family:'DM Sans',sans-serif;text-decoration:none;white-space:nowrap;}
-/* Dispatch tab, only while a Secondary is showing (owner, Dec 18 2026): no phone lines, the 3 buttons small and stacked
-   on the card's right edge (green on-duty call, gold hotline, blue secondary call). Open Calls (#onDutyBanner) and
-   Dispatch with no Secondary are untouched. .hl-on = Hotline "Calling" swap, which shows the hotline number line again. */
-#dispatchOnDutyRow.has-sec{align-items:stretch!important;}
-#dispatchOnDutyRow.has-sec > div:first-child{display:flex;flex-direction:column;}
-#dispatchOnDutyRow.has-sec:not(.hl-on) #dispOnDutyPhone,#dispatchOnDutyRow.has-sec #dispOnDutyPhone2{display:none!important;}
-#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap{margin-top:auto!important;padding-top:4px!important;}
-#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap > div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
-#dispatchOnDutyRow.has-sec > div:last-child{flex-direction:column!important;flex-wrap:nowrap!important;justify-content:space-between!important;align-items:center!important;gap:3px!important;}
-#dispatchOnDutyRow.has-sec > div:last-child > .call-dispatch-btn,#dispatchOnDutyRow.has-sec > div:last-child > .call-hotline-btn{width:32px;height:28px;padding:0!important;border-radius:7px!important;font-size:9px!important;display:flex;align-items:center;justify-content:center;}
+/* Dispatch tab, only while a Secondary is showing (owner picked "I", Dec 18 2026): Open/Responding as 2 slim stacked pills;
+   card = 2 one-line rows (ON DUTY name [green] / SECONDARY name [blue]); Hotline hidden here; no phone lines.
+   Open Calls (#onDutyBanner) and Dispatch with no Secondary are untouched. */
+#dsTopRow.has-sec{align-items:center!important;}
+#dsTopRow.has-sec #dsStatBoxes{flex-direction:column!important;gap:5px!important;}
+#dsTopRow.has-sec #dsStatBoxes > .mini-stat{width:58px!important;min-width:0!important;flex-direction:row!important;justify-content:flex-start!important;gap:4px;padding:3px 6px!important;border-radius:20px!important;}
+#dsTopRow.has-sec #dsStatBoxes .mini-stat-num{font-size:15px!important;}
+#dsTopRow.has-sec #dsStatBoxes .mini-stat-label{font-size:8px!important;margin-top:0!important;letter-spacing:.2px!important;}
+#dsTopRow.has-sec #ds-active + .mini-stat-label{font-size:0!important;}
+#dsTopRow.has-sec #ds-active + .mini-stat-label::after{content:'Resp';font-size:8px;}
+#dispatchOnDutyRow.has-sec{align-items:stretch!important;padding:5px 8px 5px 10px!important;gap:6px!important;}
+#dispatchOnDutyRow.has-sec > div:first-child{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:8px;grid-auto-rows:26px;row-gap:4px;align-items:center;}
+#dispatchOnDutyRow.has-sec #dispOnDutyPhone,#dispatchOnDutyRow.has-sec #dispOnDutyPhone2{display:none!important;}
+#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap{display:contents!important;}
+#dispatchOnDutyRow.has-sec #dispOnDuty2Wrap > div:first-child{font-size:9.5px!important;font-weight:600!important;color:rgba(255,255,255,.6)!important;letter-spacing:.4px!important;line-height:1.2;white-space:nowrap;}
+#dispatchOnDutyRow.has-sec #dispOnDutyName,#dispatchOnDutyRow.has-sec #dispOnDutyName2{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25;}
+#dispatchOnDutyRow.has-sec > div:last-child{display:grid!important;grid-template-columns:auto;grid-template-rows:26px 26px;gap:4px 6px!important;align-items:stretch!important;}
+#dispatchOnDutyRow.has-sec > div:last-child > .call-dispatch-btn,#dispatchOnDutyRow.has-sec > div:last-child > .call-hotline-btn{width:30px;padding:0!important;border-radius:7px!important;font-size:9px!important;display:flex;align-items:center;justify-content:center;}
+#dispatchOnDutyRow.has-sec > div:last-child > .call-dispatch-btn{grid-column:1;grid-row:1;}
+#dispatchOnDutyRow.has-sec > div:last-child > #callDispatch2Btn{grid-column:1;grid-row:2;}
+#dispatchOnDutyRow.has-sec > div:last-child > .call-hotline-btn{display:none!important;}   /* the dispatcher IS the hotline (owner) */
 #dispatchOnDutyRow.has-sec > div:last-child > #callDispatch2Btn[style*="display: none"]{display:none!important;}
 #dispatchOnDutyRow.has-sec .btn-label-full{display:none!important;}
 
@@ -1509,7 +1520,7 @@ textarea.input{min-height:80px;resize:vertical;}
 
       <!-- Stats stacked left + On Duty card right — same height row -->
       <div id="ds-pending-card" style="display:none;"></div>
-      <div style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px;">
+      <div id="dsTopRow" style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px;">
         <!-- Open / Active / Pending stacked vertically -->
         <div id="dsStatBoxes" style="display:flex;flex-direction:row;gap:6px;flex-shrink:0;">   <!-- side by side, short (Dec 2026) -->
           <div class="mini-stat stat-amber" style="width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 3px;min-width:0;">
@@ -3889,10 +3900,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612180949';
-const APP_BUILD = 'Build 2026-12-18 09:49';
+const APP_BUILD_ID = '202612181004';
+const APP_BUILD = 'Build 2026-12-18 10:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-18', notes:['New call alerts are shorter: "New Call: Flat W/O Spare" with the address underneath.', 'Dispatch: when a Secondary is on duty, the top is compact. Open and Resp are small pills, and each dispatcher is on one line with a call button.'] },
   { date:'2026-12-18', notes:['Dispatch: when a Secondary is on duty, the On Duty card is shorter. Names fit on one line and the call buttons are stacked on the right.', 'Android app: Sign in with Google no longer opens a blank screen. Update the app in the Play Store to use it; until then, sign in with your PIN.'] },
   { date:'2026-12-18', notes:['Location: a short explanation before iPhone asks, and the app no longer asks when there are no calls. If location is off, Open Calls shows how to turn it on.'] },
   { date:'2026-12-17', notes:['Dispatchers: an address outside our area now shows everything at once: that it is out of our area, which Chaverim to call and the phone number. It also comes faster.', 'The map screen now shows the Apple Maps, Google Maps and Waze logos next to their names.', 'Drive times: the call card, call details, Respond and the map screen now all show the same time, from where you are right now with live traffic.', 'Members within a mile of each other share one live traffic answer, so the app asks Google less (stays free).'] },
@@ -5030,7 +5042,9 @@ function _nApproved(call, units, others){ const n=u=>String(u||'').replace(/^BC-
   const tail=me.length>1 ? ' · On call: '+[...new Set(me.concat(o))].map(u=>'BC-'+u).join(', ') : (o.length?' · With '+o.map(u=>'BC-'+u).join(', '):'');
   return { units:me.map(u=>u.replace(/^0+(?=\d)/,'')), title:'✅ Approved to respond · Call #'+(call.callNum||''), body:[_nType(call), call.town].filter(Boolean).join(', ')+tail }; }
 function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
-function _nNewTitle(call){ const urg=_nUrgent(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT #':'New Call #')+(call.callNum||'')+' · '+_nType(call); }
+// New-call alert (owner, Dec 18 2026): "New Call: Flat W/O Spare", message = the address. No call number in the title.
+const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
+function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
 function _thanksBody(call){
   try{
@@ -8998,7 +9012,9 @@ function updateOnDutyBanner() {
   if (phone2El) phone2El.textContent = phone2 || (name2 ? 'No phone on file' : '');
   if (btn2) btn2.style.display = phone2 ? '' : 'none';
   const odRow = document.getElementById('dispatchOnDutyRow');
-  if (odRow) odRow.classList.toggle('has-sec', !!name2);   // compact stacked layout only while a Secondary shows (owner, Dec 18 2026)
+  if (odRow) odRow.classList.toggle('has-sec', !!name2);   // compact one-line rows only while a Secondary shows (owner, Dec 18 2026)
+  const topRow = document.getElementById('dsTopRow');
+  if (topRow) topRow.classList.toggle('has-sec', !!name2);
 }
 
 // Call Dispatcher offers Call / Text / WhatsApp on every phone (owner, Dec 3 2026).
@@ -9014,12 +9030,11 @@ function _hotlineTap(a){
     const els=[...col.children].slice(0,3); if(els.length<3) return;
     if(col._hlSaved) return;
     col._hlSaved=els.map(e=>e.textContent);
-    col.parentElement.classList.add('hl-on');   // show the number line even where it is normally hidden (Dispatch + Secondary)
     const want=['Calling','COBC Hotline','(201) 800-4357'];
     els.forEach((e,i)=>e.textContent=want[i]);
     els[1].style.color='var(--gold-light,#e6c463)';
     let done=false;
-    const restore=()=>{ if(done) return; done=true; els.forEach((e,i)=>{ if(e.textContent===want[i]) e.textContent=col._hlSaved[i]; }); els[1].style.color=''; col._hlSaved=null; col.parentElement.classList.remove('hl-on');
+    const restore=()=>{ if(done) return; done=true; els.forEach((e,i)=>{ if(e.textContent===want[i]) e.textContent=col._hlSaved[i]; }); els[1].style.color=''; col._hlSaved=null;
       document.removeEventListener('visibilitychange',onVis); window.removeEventListener('focus',onFoc); document.removeEventListener('pointerdown',onTouch,true); };
     const onVis=()=>{ if(!document.hidden) restore(); };
     const onFoc=()=>restore();
