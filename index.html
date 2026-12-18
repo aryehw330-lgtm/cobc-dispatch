@@ -3900,10 +3900,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612181004';
-const APP_BUILD = 'Build 2026-12-18 10:04';
+const APP_BUILD_ID = '202612181029';
+const APP_BUILD = 'Build 2026-12-18 10:29';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-18', notes:['"Any units" alerts now read "Call #416 | Second Request", then Third, Fourth… with the call type and address underneath. The Any Units button and the automatic reminders count together, in order.'] },
   { date:'2026-12-18', notes:['New call alerts are shorter: "New Call: Flat W/O Spare" with the address underneath.', 'Dispatch: when a Secondary is on duty, the top is compact. Open and Resp are small pills, and each dispatcher is on one line with a call button.'] },
   { date:'2026-12-18', notes:['Dispatch: when a Secondary is on duty, the On Duty card is shorter. Names fit on one line and the call buttons are stacked on the right.', 'Android app: Sign in with Google no longer opens a blank screen. Update the app in the Play Store to use it; until then, sign in with your PIN.'] },
   { date:'2026-12-18', notes:['Location: a short explanation before iPhone asks, and the app no longer asks when there are no calls. If location is off, Open Calls shows how to turn it on.'] },
@@ -5044,6 +5045,7 @@ function _nApproved(call, units, others){ const n=u=>String(u||'').replace(/^BC-
 function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
 // New-call alert (owner, Dec 18 2026): "New Call: Flat W/O Spare", message = the address. No call number in the title.
 const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
+function _reqWord(n){ const W=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']; n=Number(n)||2; if(n<=10) return W[n-1]; const t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
 function _thanksBody(call){
@@ -15480,14 +15482,20 @@ function resendCallAlert(id, btn) {
   const _waitTag = _waitStr ? ` · waiting ${_waitStr}` : '';
   const _waMsg = `Any units available for call #${call.callNum||''}${_waitMin?` - been open ${_waitMin>=60?_waitStr:_waitMin+(_waitMin===1?' minute':' minutes')}`:''}`;
   if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='📢 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
-  setTimeout(()=>sendPush({
+  // Owner (Dec 18 2026): "Call #416 | Second Request" / type / address. ONE counter per call (reqCount), shared with the
+  // server's automatic reminders, so the button and the reminders always count up in order.
+  const _urgT=_nUrgent(call)?'🚨 ':'';
+  const _send=n=>sendPush({
     target:'all',
-    title:`Any units for Call #${call.callNum||''}?`,
-    body:`${_nWhat(call)}${_waitTag}`,
+    title:`${_urgT}Call #${call.callNum||''} | ${_reqWord(n)} Request`,
+    body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })()].filter(Boolean).join('\n'),
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
-  }), 50);
+  });
+  const _ref=firebase.firestore().collection('calls').doc(String(call.id));
+  firebase.firestore().runTransaction(async tx=>{ const d=await tx.get(_ref); const v=(Number(d.exists&&d.data().reqCount)||0)+1; tx.update(_ref,{reqCount:v}); return v; })
+    .then(v=>_send(v+1)).catch(e=>{ console.warn('reqCount',e); _send((Number(call.reqCount)||0)+2); });
   showToast(_waitStr ? `📢 Alert sent — waiting ${_waitStr}` : '📢 Any-units alert sent');
 }
 
@@ -16881,7 +16889,7 @@ function renderNotifTypes(){
     + (()=>{ const off=Array.isArray(p.waitOff)?p.waitOff:[]; const mins=['3 min','5 min','10 min','20 min','30 min','40+ min'];
         return `<div style="padding:10px 0 4px;border-top:1px solid rgba(255,255,255,.08);">
           <div style="font-size:14px;font-weight:700;">⏳ Caller waiting reminders</div>
-          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">"Any units for Call #330?" — sent again while nobody has taken the call. Tick the ones you want.</div>
+          <div style="font-size:12px;color:var(--text3);margin-bottom:8px;">"Call #330 | Second Request" — sent again while nobody has taken the call. Tick the ones you want.</div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;">${mins.map((m,i)=>`<label style="display:flex;align-items:center;gap:7px;padding:8px 9px;border:1px solid rgba(255,255,255,.14);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;">
             <input type="checkbox" ${off.includes(i+1)?'':'checked'} onchange="setWaitReminder(${i+1},this.checked)" style="width:18px;height:18px;accent-color:#e6c463;"/>${i+1}<span style="font-weight:500;color:var(--text3);font-size:11.5px;">${m}</span></label>`).join('')}</div>
         </div>`; })();
