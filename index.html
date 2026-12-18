@@ -1435,6 +1435,7 @@ textarea.input{min-height:80px;resize:vertical;}
         </div>
         <button class="btn-sm metal-gold home-newcall" id="homeNewCallBtn" onclick="showTab('dispatch');showModal('newCallModal')" style="display:none;">+ New Call</button>
       </div>
+      <div id="locOffBanner" style="display:none;"></div>
       <!-- On-Duty banner + stats on one row -->
       <div class="home-top-row">
         <!-- Stats strip -->
@@ -3865,10 +3866,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612171854';
-const APP_BUILD = 'Build 2026-12-17 18:54';
+const APP_BUILD_ID = '202612180102';
+const APP_BUILD = 'Build 2026-12-18 01:02';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-18', notes:['Location: a short explanation before iPhone asks, and the app no longer asks when there are no calls. If location is off, Open Calls shows how to turn it on.'] },
   { date:'2026-12-17', notes:['Dispatchers: an address outside our area now shows everything at once: that it is out of our area, which Chaverim to call and the phone number. It also comes faster.', 'The map screen now shows the Apple Maps, Google Maps and Waze logos next to their names.', 'Drive times: the call card, call details, Respond and the map screen now all show the same time, from where you are right now with live traffic.', 'Members within a mile of each other share one live traffic answer, so the app asks Google less (stays free).'] },
   { date:'2026-12-17', notes:['A fast double tap can no longer press a different button that just appeared under your finger.', 'Dispatchers: for an address outside our area, whose area it is now comes from our server, so it may take a second to show.'] },
   { date:'2026-12-17', notes:['Dispatchers and admins: the app is ready for a direct connection to Chaverim Interstate. It is switched off for now, so the Interstate button still opens WhatsApp, same as before.'] },
@@ -8464,6 +8466,7 @@ setTimeout(()=>{
   // Firestore verify, so the home isn't in its "No dispatcher set" half-state).
   requestAnimationFrame(function(){ requestAnimationFrame(function(){ try{ window._hideBootCover&&window._hideBootCover(); }catch(e){} }); });
   startAutoETA(); // silently start GPS watcher for card ETAs
+  setTimeout(()=>{ try{ _locBanner(); _locIntro(); }catch(e){} }, 2500);   // our own location explanation (Dec 18 2026)
   startShiftBannerTimer&&startShiftBannerTimer(); // start shift banner after login
   // Show admin-only UI elements that depend on SESSION being set
   setTimeout(function(){ renderNumbers&&renderNumbers(); }, 200);
@@ -10278,9 +10281,9 @@ function _freshLoc(maxAge){
   if(_myLoc && !_locStale && Date.now()-_myLoc.ts<maxAge) return Promise.resolve(_myLoc);
   if(_locAsk) return _locAsk;
   const usable=()=>_myLoc && Date.now()-_myLoc.ts<600000 ? Object.assign({old:Date.now()-_myLoc.ts>120000},_myLoc) : null;
-  if(!navigator.geolocation) return Promise.resolve(usable());
+  if(!navigator.geolocation || _locPref().s!=='yes') return Promise.resolve(usable());
   _locAsk=new Promise(res=>{
-    navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locStale=false; _locFailAt=0; res(_myLoc); }, ()=>{ _locFailAt=Date.now(); res(usable()); }, { enableHighAccuracy:true, maximumAge:10000, timeout:8000 });
+    navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locStale=false; _locFailAt=0; res(_myLoc); }, err=>{ _locFailAt=Date.now(); _locDenied(err); res(usable()); }, { enableHighAccuracy:true, maximumAge:10000, timeout:8000 });
     setTimeout(()=>res(usable()),9500);
   }).then(l=>{ _locAsk=null; return l; });
   return _locAsk;
@@ -10422,12 +10425,68 @@ async function _geocode(address, town) {
 // Start watching GPS after login. We seed an IMMEDIATE one-shot fix (watchPosition
 // on a stationary phone — esp. iOS PWA — can take a long time to fire its first
 // callback, which is why the ETA chip used to not show), then keep watching.
+// Ask for location only when there is a call to show a drive time for (Dec 18 2026): iPhone Home Screen
+// apps can ask "Allow location?" on every launch, so an empty board shouldn't ask at all.
+let _autoEtaWait = false;
+const _etaCallsNow = () => (STATE.calls||[]).some(c=>c.status!=='done'&&c.status!=='cancelled'&&c.address);
+// Our own short explanation before iPhone's question (Dec 18 2026). cobc_loc = {s:'yes'|'later'|'off', until}
+// 'later' = they tapped Not now (no location asked until then); 'off' = iPhone said Don't Allow (banner on Open Calls).
+function _locPref(){ try{ return JSON.parse(localStorage.getItem('cobc_loc')||'null')||{}; }catch(e){ return {}; } }
+function _locSet(s, days){ try{ localStorage.setItem('cobc_loc', JSON.stringify({ s, until: days ? Date.now()+days*86400000 : 0 })); }catch(e){} try{ _locBanner(); }catch(e){} }
+function _locWaiting(){ const p=_locPref(); return p.s==='later' && p.until>Date.now(); }
+function _locDenied(err){ if(err && err.code===1){ _locSet('off'); } }
+function _locSheetOpen(){ return !!document.getElementById('locIntro'); }
+function _locIntro(){
+  if(!navigator.geolocation || _locSheetOpen() || !SESSION) return;
+  const p=_locPref(); if(p.s==='yes' || p.s==='off' || (p.s==='later' && p.until>Date.now())) return;
+  // Already allowed on this phone (e.g. Android, or iPhone remembered): no need to explain.
+  const go=()=>{
+    if(document.querySelector('.a2hs-sheet')){ setTimeout(_locIntro, 4000); return; }   // one sheet at a time
+    const el=document.createElement('div'); el.id='locIntro';
+    el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99990;display:flex;align-items:flex-end;justify-content:center;';
+    el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 22px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
+      <div style="width:40px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:0 auto 16px;"></div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><div style="font-size:28px;">📍</div><div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">Show your drive time to calls?</div></div>
+      <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;">COBC uses your location only while the app is open, to show how far you are from a call and to suggest your ETA.</div>
+      <button class="metal-gold" id="locIntroYes" style="width:100%;margin-top:18px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Turn on</button>
+      <button id="locIntroNo" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:none;color:rgba(255,255,255,.55);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Not now</button></div>`;
+    const close=()=>{ if(el.parentNode) el.parentNode.removeChild(el); };
+    el.querySelector('#locIntroYes').onclick=()=>{ close(); _locSet('yes');
+      navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, err=>_locDenied(err), { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
+    el.querySelector('#locIntroNo').onclick=()=>{ close(); _locSet('later', 3); };
+    document.body.appendChild(el);
+  };
+  try{ if(navigator.permissions && navigator.permissions.query){ navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted'){ _locSet('yes'); startAutoETA(); } else if(r.state==='denied'){ _locSet('off'); } else go(); }).catch(go); return; } }catch(e){}
+  go();
+}
+// "Location is off" banner on Open Calls (only after iPhone said Don't Allow). Later = 3 days, ✕ = 30 days.
+function _locBanner(){
+  const b=document.getElementById('locOffBanner'); if(!b) return;
+  const p=_locPref(), show=p.s==='off' && !(p.until>Date.now());
+  if(!show){ b.style.display='none'; b.innerHTML=''; return; }
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  b.style.cssText='display:block;margin:0 0 10px;background:linear-gradient(135deg,rgba(220,38,38,.22),rgba(20,10,8,.7));border:1px solid rgba(248,113,113,.45);border-radius:12px;padding:9px 11px;color:#fff;font-size:12.5px;';
+  b.innerHTML=`<div style="display:flex;align-items:center;gap:8px;"><span style="font-size:16px;">📍</span><div style="flex:1;line-height:1.35;"><b>Location is off.</b> Drive times won't show.</div>
+    <button id="locHow" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">How to turn on</button>
+    <button id="locX" aria-label="Dismiss" style="background:none;border:none;color:rgba(255,255,255,.6);font-size:16px;cursor:pointer;padding:2px 4px;">✕</button></div>
+    <div id="locSteps" style="display:none;margin-top:8px;line-height:1.6;color:rgba(255,255,255,.85);">${ios
+      ? '1. iPhone <b>Settings → Privacy &amp; Security → Location Services</b>: On<br>2. Scroll down to <b>Safari Websites</b>: <b>While Using the App</b><br>3. Close COBC fully and open it again, then tap <b>Allow</b>'
+      : '1. Long-press the <b>COBC</b> icon → <b>App info</b> (or ⓘ)<br>2. <b>Permissions → Location → Allow</b><br>3. Open COBC again'}
+      <div style="display:flex;gap:8px;margin-top:8px;"><button id="locTry" style="flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;">I turned it on</button><button id="locLater" style="flex:1;background:none;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.75);border-radius:8px;padding:7px;font-size:12.5px;cursor:pointer;font-family:inherit;">Remind me later</button></div></div>`;
+  b.querySelector('#locHow').onclick=()=>{ const st=b.querySelector('#locSteps'); st.style.display=st.style.display==='none'?'block':'none'; };
+  b.querySelector('#locX').onclick=()=>_locSet('off', 30);
+  b.querySelector('#locLater').onclick=()=>_locSet('off', 3);
+  b.querySelector('#locTry').onclick=()=>{ navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, ()=>{ try{ showToast('Location is still off. Follow the steps, then open COBC again.'); }catch(e){} }, { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
+}
 function startAutoETA() {
   if (!navigator.geolocation) return;
+  if (_locPref().s!=='yes') { _autoEtaWait = true; return; }   // they haven't said yes on our explanation yet
+  if (!_etaCallsNow()) { _autoEtaWait = true; return; }
+  _autoEtaWait = false;
   // Immediate seed so chips can appear right away
   navigator.geolocation.getCurrentPosition(
     pos => { _setLoc(pos); fillCardETAs(); },
-    () => {},
+    err => _locDenied(err),
     { enableHighAccuracy: false, maximumAge: 60000, timeout: 12000 }
   );
   if (_etaWatchId !== null) return;
@@ -10684,7 +10743,9 @@ function _callEtaFetch(call, pt){
 }
 const _callEtaDone = {};
 async function fillCardETAs() {
+  if (_autoEtaWait) { if (_etaCallsNow() && _locPref().s==='yes') startAutoETA(); return; }
   if (!_myLoc) {
+    if (!_etaCallsNow() || _locPref().s!=='yes') return;
     // No location yet — kick a one-shot request so the chip can appear without
     // waiting on the (possibly slow) watcher. Silent if permission already granted.
     if (!_etaSeeding && navigator.geolocation) {
