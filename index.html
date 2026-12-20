@@ -3900,10 +3900,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612192006';
-const APP_BUILD = 'Build 2026-12-19 20:06';
+const APP_BUILD_ID = '202612200016';
+const APP_BUILD = 'Build 2026-12-20 00:16';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-20', notes:['Backup alerts now read "Call #420 | Backup Needed", with the call type and address underneath, so "Backup" no longer gets cut off.'] },
   { date:'2026-12-19', notes:['The app now checks that your phone is still signed up for alerts each time you come back to it.', 'If your phone missed an alert, the red bar tells you when alerts are working again.'] },
   { date:'2026-12-18', notes:['"Any units" alerts now read "Call #416 | Second Request", then Third, Fourth… with the call type and address underneath. The Any Units button and the automatic reminders count together, in order.'] },
   { date:'2026-12-18', notes:['New call alerts are shorter: "New Call: Flat W/O Spare" with the address underneath.', 'Dispatch: when a Secondary is on duty, the top is compact. Open and Resp are small pills, and each dispatcher is on one line with a call button.'] },
@@ -12830,7 +12831,7 @@ function submitBackup() {
     renderCalls(); renderHome();
     showToast('🆘 Backup alert sent');
     const _bL=CALL_TYPE_LABELS[call.type]||call.type;
-    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} Needs Backup`,body:_nWhat(call),personal:_bMe?{units:[_bMe],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
+    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'),personal:_bMe?{units:[_bMe],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
     setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
     return;
   }
@@ -12894,7 +12895,7 @@ function approveBackup(callId, time) {
   showToast('🆘 Backup approved — alert sent');
   // NOW the gated broadcast goes out to everyone
   const _bLabel=CALL_TYPE_LABELS[call.type]||call.type;
-  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} Needs Backup`,body:_nWhat(call),personal:_bReq?{units:[_bReq],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
+  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'),personal:_bReq?{units:[_bReq],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
   setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
 }
 
@@ -16892,7 +16893,7 @@ const NOTIF_TYPES=[
   ['covered','✅ Covered calls','"BC-38 on Call #330"'],
   ['completed','🏁 Completed calls','"Call #330 completed"'],
   ['cancelled','🚫 Cancelled calls','"Call #330 cancelled"'],
-  ['backup','🆘 Backup requests','"Call #330 Needs Backup"'],
+  ['backup','🆘 Backup requests','"Call #330 | Backup Needed"'],
   ['updates','✏️ Call updates','"Call #330 updated"']
 ];
 function _notifPrefs(){ try{ return JSON.parse(localStorage.getItem('cobc_notif_prefs')||'{}')||{}; }catch(e){ return {}; } }
