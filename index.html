@@ -3900,10 +3900,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612181030';
-const APP_BUILD = 'Build 2026-12-18 10:30';
+const APP_BUILD_ID = '202612192006';
+const APP_BUILD = 'Build 2026-12-19 20:06';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-19', notes:['The app now checks that your phone is still signed up for alerts each time you come back to it.', 'If your phone missed an alert, the red bar tells you when alerts are working again.'] },
   { date:'2026-12-18', notes:['"Any units" alerts now read "Call #416 | Second Request", then Third, Fourth… with the call type and address underneath. The Any Units button and the automatic reminders count together, in order.'] },
   { date:'2026-12-18', notes:['New call alerts are shorter: "New Call: Flat W/O Spare" with the address underneath.', 'Dispatch: when a Secondary is on duty, the top is compact. Open and Resp are small pills, and each dispatcher is on one line with a call button.'] },
   { date:'2026-12-18', notes:['Dispatch: when a Secondary is on duty, the On Duty card is shorter. Names fit on one line and the call buttons are stacked on the right.', 'Android app: Sign in with Google no longer opens a blank screen. Update the app in the Play Store to use it; until then, sign in with your PIN.'] },
@@ -4386,7 +4387,11 @@ async function _registerPushToken(token){
     const j=await r.json().catch(()=>({}));
     // This member already uses the Play Store app → the server didn't sign up this old Chrome app (no double alerts).
     if(j && j.ok && j.skipped==='android-app'){ _mirrorBackupToken(token, true); try{ localStorage.removeItem('cobc_fcm_token_'+SESSION.unit); localStorage.setItem('cobc_has_android_app','1'); }catch(e){} _showOldPwaBanner(); return true; }
-    if(j && j.ok){ _mirrorBackupToken(token); try{ localStorage.setItem('cobc_fcm_token_'+SESSION.unit, token); localStorage.setItem('cobc_push_registered_at', String(Date.now())); localStorage.removeItem('cobc_has_android_app'); }catch(e){} return true; }
+    if(j && j.ok){ _mirrorBackupToken(token);
+      // New alert address = the old one had died. Note when, so the missed-alert bar can say alerts work again.
+      try{ if(localStorage.getItem('cobc_fcm_token_'+SESSION.unit)!==token) localStorage.setItem('cobc_push_renewed_at', String(Date.now())); }catch(e){}
+      setTimeout(()=>{ try{ _missedCheckAt=0; _checkMissedAlerts(); }catch(e){} }, 500);
+      try{ localStorage.setItem('cobc_fcm_token_'+SESSION.unit, token); localStorage.setItem('cobc_push_registered_at', String(Date.now())); localStorage.removeItem('cobc_has_android_app'); }catch(e){} return true; }
     console.warn('push register refused:', j && j.error); return false;
   }catch(e){ console.warn('push register failed:', e); _mirrorBackupToken(token); return false; }
 }
@@ -4483,13 +4488,23 @@ async function _nativePushSetup(askPermission){
     return true;
   }catch(e){ console.warn('native push setup', e); return false; }
 }
+const PUSH_RECHECK_MS = 30*60*1000;
+// Coming back to the app (not a fresh start): make sure this phone is still signed up for alerts.
+document.addEventListener('visibilitychange', ()=>{
+  if(document.visibilityState==='visible' && !_isNativeApp()) setTimeout(()=>{ try{ _autoRefreshPush(); }catch(e){} }, 1500);
+});
 async function _autoRefreshPush(){
   try{
     if(_isNativeApp()){ _nativePushSetup(true); return; }   // Android app: native alerts
     if(!('Notification' in window) || Notification.permission!=='granted') return;
     if(!('serviceWorker' in navigator)) return;
     if(typeof SESSION==='undefined' || !SESSION || !SESSION.unit) return;
-    try{ if(sessionStorage.getItem('cobc_push_refreshed')) return; sessionStorage.setItem('cobc_push_refreshed','1'); }catch(e){}
+    // At most every 30 min (Dec 19 2026: was once per app start, so an app left open for days never re-checked).
+    try{
+      const _last=+sessionStorage.getItem('cobc_push_refreshed')||0;
+      if(_last && (Date.now()-_last<PUSH_RECHECK_MS || document.visibilityState!=='visible')) return;
+      sessionStorage.setItem('cobc_push_refreshed', String(Date.now()));
+    }catch(e){}
     if(!_fcmMessaging){ try{ await initPushModule(); }catch(e){} }
     if(!_fcmMessaging) return;
     const reg=await navigator.serviceWorker.register('/cobc-dispatch/firebase-messaging-sw.js',{scope:'/cobc-dispatch/'});
@@ -16549,7 +16564,7 @@ function _idbRecvCalls(){
         const db=e.target.result; if(!db.objectStoreNames.contains('kv')){ resolve(null); return; }
         const st=db.transaction('kv','readwrite').objectStore('kv'); const g=st.getAll();
         g.onsuccess=()=>{ const out=new Set(), old=Date.now()-3*86400000;
-          (g.result||[]).forEach(r=>{ if(r && typeof r.k==='string' && r.k.indexOf('recv_')===0){ if(r.v<old){ try{ st.delete(r.k); }catch(x){} } else out.add(r.k.slice(5)); } });
+          (g.result||[]).forEach(r=>{ if(r && typeof r.k==='string' && r.k.indexOf('recv_')===0){ if(r.v<old){ try{ st.delete(r.k); }catch(x){} } else { out.add(r.k.slice(5)); out.latest=Math.max(out.latest||0, +r.v||0); } } });
           resolve(out); };
         g.onerror=()=>resolve(null);
       }catch(err){ resolve(null); } };
@@ -16572,10 +16587,13 @@ async function _checkMissedAlerts(){
     const got=await _idbRecvCalls(); if(!got) return;   // can't read — say nothing rather than guess
     let dismissed=[]; try{ dismissed=JSON.parse(localStorage.getItem('cobc_missed_dismissed')||'[]'); }catch(e){}
     const missed=sent.filter(c=>!got.has(c.id) && !dismissed.includes(c.id));
-    _showMissedBanner(missed);
+    // Working again = this phone got a new alert address, or received another alert, after the last missed call.
+    const lastMiss=Math.max(0,...missed.map(c=>+c.publishedAt||0));
+    let renewed=0; try{ renewed=+localStorage.getItem('cobc_push_renewed_at')||0; }catch(e){}
+    _showMissedBanner(missed, Math.max(renewed, got.latest||0)>lastMiss);
   }catch(e){ console.warn('missed-alert check', e); }
 }
-function _showMissedBanner(missed){
+function _showMissedBanner(missed, fixed){
   let bar=document.getElementById('missedAlertsBar');
   if(!missed || !missed.length){ if(bar) bar.remove(); return; }
   if(!bar){ bar=document.createElement('div'); bar.id='missedAlertsBar';
@@ -16583,7 +16601,9 @@ function _showMissedBanner(missed){
     document.body.appendChild(bar); }
   const nums=missed.map(c=>c.callNum?('#'+c.callNum):'a call').slice(0,3).join(', ')+(missed.length>3?' and more':'');
   window._missedIds=missed.map(c=>c.id);
-  bar.innerHTML='<span style="font-size:20px;">⚠️</span><span style="flex:1;min-width:0;cursor:pointer;" onclick="_openMissedFix()">Your phone didn\'t ring for '+nums+'. <u>Tap to fix your alerts</u></span>'
+  bar.innerHTML='<span style="font-size:20px;">⚠️</span>'
+    +(fixed ? '<span style="flex:1;min-width:0;">You missed the alert for '+nums+'. Alerts are working again.</span>'
+            : '<span style="flex:1;min-width:0;cursor:pointer;" onclick="_openMissedFix()">Your phone didn\'t ring for '+nums+'. <u>Tap to fix your alerts</u></span>')
     +'<button onclick="_dismissMissed()" aria-label="Dismiss" style="background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:9px;padding:6px 10px;font-weight:900;font-size:14px;cursor:pointer;">✕</button>';
 }
 function _dismissMissed(){
