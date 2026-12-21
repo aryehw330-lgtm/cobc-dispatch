@@ -3909,10 +3909,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612210940';
-const APP_BUILD = 'Build 2026-12-21 09:40';
+const APP_BUILD_ID = '202612211001';
+const APP_BUILD = 'Build 2026-12-21 10:01';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-21', notes:['Dispatchers: the last tab at the bottom is now called Settings. Only admins see Admin.'] },
   { date:'2026-12-21', notes:['Behind-the-scenes prep for the upcoming iPhone App Store version. Nothing changes in this app.'] },
   { date:'2026-12-20', notes:['Backup alerts now read "Call #420 | Backup Needed", with the call type and address underneath, so "Backup" no longer gets cut off.'] },
   { date:'2026-12-19', notes:['The app now checks that your phone is still signed up for alerts each time you come back to it.', 'If your phone missed an alert, the red bar tells you when alerts are working again.'] },
@@ -7869,7 +7870,7 @@ function _applyRoleUI(role) {
   const tabMoreLabel = document.getElementById('tab-more-label');
   const tabMoreIcon  = document.getElementById('tab-more-icon');
   const pageTitle    = document.getElementById('page-more-title');
-  if(isMember) {
+  if(role!=='admin') {   // members AND dispatchers see "Settings"; only admins see "Admin" (owner, Dec 21 2026)
     if(tabMoreLabel) tabMoreLabel.textContent = 'Settings';
     if(tabMoreIcon)  tabMoreIcon.textContent  = '⚙️';
     if(pageTitle)    pageTitle.textContent    = 'Settings';
