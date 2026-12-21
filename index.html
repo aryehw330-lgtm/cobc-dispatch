@@ -235,7 +235,7 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
        FULL height for a moment, then the short one, so the tabs drew cut off and jumped up. Remember this phone's gap from the last
        launch and use it during the first 1.5 s; after that trust the real size (forgets it by itself if iOS gets fixed). (owner, Dec 11 2026) */
     var shortVp=false;
-    try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight, sa=window.navigator.standalone===true;
+    try{ var full=Math.max(screen.width,screen.height), land=window.innerWidth>window.innerHeight, sa=window.navigator.standalone===true&&!window.Capacitor;
       var gap=full-Math.max(ih,ch), early=(Date.now()-T0)<1500, saved=parseFloat(localStorage.getItem('cobc_vpgap')||'0');
       if(sa && !land){
         if(gap>=30 && gap<120){ shortVp=true; if(Math.abs(gap-saved)>1) localStorage.setItem('cobc_vpgap',String(Math.round(gap))); }
@@ -1995,6 +1995,15 @@ textarea.input{min-height:80px;resize:vertical;}
               <button id="settings-notif-btn" class="btn-sm btn-primary" onclick="togglePushNotifications()">Enable</button>
             </div>
           </div>
+        </div>
+
+        <!-- Alert sound (App Store iPhone app only, Dec 20 2026) -->
+        <div class="card" id="settings-ios-sound" style="margin-bottom:10px;display:none;">
+          <div class="card-title">🔊 Alert sound</div>
+          <div class="card-desc" style="margin-bottom:8px;">Tap a sound to hear it and use it on this phone.</div>
+          <div id="iosSoundCall"></div>
+          <div class="card-desc" style="margin:10px 0 6px;font-weight:700;">🚨 Urgent calls</div>
+          <div id="iosSoundUrgent"></div>
         </div>
 
         <!-- iPhone: make sure alerts buzz (owner, Nov 30 2026). iPhone ignores web vibration, so the buzz
@@ -3900,10 +3909,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612200016';
-const APP_BUILD = 'Build 2026-12-20 00:16';
+const APP_BUILD_ID = '202612210940';
+const APP_BUILD = 'Build 2026-12-21 09:40';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-21', notes:['Behind-the-scenes prep for the upcoming iPhone App Store version. Nothing changes in this app.'] },
   { date:'2026-12-20', notes:['Backup alerts now read "Call #420 | Backup Needed", with the call type and address underneath, so "Backup" no longer gets cut off.'] },
   { date:'2026-12-19', notes:['The app now checks that your phone is still signed up for alerts each time you come back to it.', 'If your phone missed an alert, the red bar tells you when alerts are working again.'] },
   { date:'2026-12-18', notes:['"Any units" alerts now read "Call #416 | Second Request", then Third, Fourth… with the call type and address underneath. The Any Units button and the automatic reminders count together, in order.'] },
@@ -4326,7 +4336,7 @@ async function _waitAuthToken(ms){
 // Android Chrome app from also getting alerts once the member installs the Play Store app.
 function _pushPlatform(){
   try{
-    if(_isNativeApp()) return 'android-app';
+    if(_isNativeApp()) return _isIosApp()?'ios-app':'android-app';
     const ua=navigator.userAgent||'';
     if(/android/i.test(ua)) return 'android-web';
     if(/iPhone|iPad|iPod/i.test(ua)) return 'ios-web';
@@ -4433,6 +4443,26 @@ function _androidBatteryStep(force){
 // messaging, not Chrome's web push: high priority, own channel, not put to sleep by battery saving.
 // The same push server sends to these phones; Android shows the notification itself.
 function _isNativeApp(){ try{ return !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()); }catch(e){ return false; } }
+// App Store iPhone app (Dec 20 2026): same shell idea as the Play app, but iPhone rules apply.
+function _isIosApp(){ try{ return _isNativeApp() && window.Capacitor.getPlatform()==='ios'; }catch(e){ return false; } }
+// iPhone app: web pages inside an app ask for location with a second pop-up every launch. Use the phone's own location
+// service instead (Capacitor Geolocation), behind the normal navigator.geolocation functions.
+(function(){
+  if(!_isIosApp()) return;
+  const G=()=>window.Capacitor.isPluginAvailable('Geolocation') && window.Capacitor.Plugins.Geolocation;
+  if(!G()) return;
+  const err=e=>{ const m=String((e&&(e.message||e.code))||''); return { code:/denied|disabled|PLUG-0003|PLUG-0007|PLUG-0008/i.test(m)?1:(/time|PLUG-0010/i.test(m)?3:2), message:m, PERMISSION_DENIED:1, POSITION_UNAVAILABLE:2, TIMEOUT:3 }; };
+  const ids={}; let n=0;
+  const geo={
+    getCurrentPosition(ok,bad,o){ G().getCurrentPosition(o||{}).then(x=>ok&&ok(x)).catch(e=>bad&&bad(err(e))); },
+    watchPosition(ok,bad,o){ const id=++n; ids[id]={};
+      G().watchPosition(o||{},(x,e)=>{ if(!ids[id]) return; if(x) ok&&ok(x); else if(e) bad&&bad(err(e)); })
+        .then(w=>{ if(ids[id]) ids[id].w=w; else G().clearWatch({id:w}).catch(()=>{}); }).catch(e=>bad&&bad(err(e)));
+      return id; },
+    clearWatch(id){ const x=ids[id]; delete ids[id]; if(x&&x.w) G().clearWatch({id:x.w}).catch(()=>{}); }
+  };
+  try{ Object.defineProperty(navigator,'geolocation',{configurable:true,value:geo}); }catch(e){}
+})();
 function _notifPerm(){
   if(_isNativeApp()){ try{ return localStorage.getItem('cobc_native_perm')||'default'; }catch(e){ return 'default'; } }
   return ('Notification' in window) ? Notification.permission : 'unsupported';
@@ -4449,7 +4479,7 @@ function _extMapUrl(u){
   }catch(e){}
   return u;
 }
-if(_isNativeApp()){
+if(_isNativeApp() && !_isIosApp()){
   document.addEventListener('click', e=>{ try{ const a=e.target && e.target.closest && e.target.closest('a[href]'); if(a){ const n=_extMapUrl(a.href); if(n!==a.href) a.href=n; } }catch(x){} }, true);
   const _winOpen=window.open.bind(window);
   window.open=function(u){ const r=Array.prototype.slice.call(arguments); if(u) r[0]=_extMapUrl(u); return _winOpen.apply(null,r); };
@@ -4568,7 +4598,7 @@ async function initPushModule() {
 }
 
 async function enablePushForThisDevice() {
-  if(_isNativeApp()){ const ok=await _nativePushSetup(true); showToast(ok?'✅ Notifications enabled!':'⚠️ Allow notifications for COBC Dispatch in Android Settings → Apps'); try{ renderSettingsTab(); }catch(e){} return; }
+  if(_isNativeApp()){ const ok=await _nativePushSetup(true); showToast(ok?'✅ Notifications enabled!':(_isIosApp()?'⚠️ Turn on iPhone Settings → Notifications → COBC Dispatch → Allow Notifications':'⚠️ Allow notifications for COBC Dispatch in Android Settings → Apps')); try{ renderSettingsTab(); }catch(e){} return; }
   if (!SESSION.unit) { showToast('Log in first'); return; }
 
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -8757,7 +8787,7 @@ function initApp() {
 // Each phone keeps ONE small record about itself: presence/{unit} = { lastSeen, signedInAt,
 // signedOutAt, platform }. Written when the app opens / comes back (at most every 10 min),
 // on a real sign-in, and on Sign out. Only admins can read the list (database rules).
-function _presencePlatform(){ try{ if(_isNativeApp()) return 'Android app'; const ua=navigator.userAgent||''; if(/iPhone|iPad|iPod/.test(ua)) return 'iPhone'; if(/Android/.test(ua)) return 'Android (Chrome)'; return 'Computer'; }catch(e){ return ''; } }
+function _presencePlatform(){ try{ if(_isNativeApp()) return _isIosApp()?'iPhone app':'Android app'; const ua=navigator.userAgent||''; if(/iPhone|iPad|iPod/.test(ua)) return 'iPhone'; if(/Android/.test(ua)) return 'Android (Chrome)'; return 'Computer'; }catch(e){ return ''; } }
 function _presenceMarkSignIn(){ try{ localStorage.setItem('cobc_presence_signin', String(Date.now())); localStorage.removeItem('cobc_presence_at'); }catch(e){} setTimeout(()=>_presencePing(true), 4000); }
 function _presenceRef(){ const u=_normUnit((SESSION&&SESSION.unit)||''); if(!u||typeof firebase==='undefined') return null; return firebase.firestore().collection('presence').doc(u); }
 function _presencePing(force){
@@ -9434,7 +9464,7 @@ function renderHome() {
   const notifBanner = document.getElementById('homeNotifBanner');
   if (notifBanner && SESSION?.unit) {
     const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    const isStandalone = (window.navigator.standalone === true) ||
+    const isStandalone = (window.navigator.standalone === true) || _isNativeApp() ||
                          window.matchMedia('(display-mode: standalone)').matches;
     const has = !!localStorage.getItem('cobc_fcm_token_' + SESSION.unit);
     const perm = _notifPerm();
@@ -10543,7 +10573,9 @@ function _locBanner(){
   b.innerHTML=`<div style="display:flex;align-items:center;gap:8px;"><span style="font-size:16px;">📍</span><div style="flex:1;line-height:1.35;"><b>Location is off.</b> Drive times won't show.</div>
     <button id="locHow" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">How to turn on</button>
     <button id="locX" aria-label="Dismiss" style="background:none;border:none;color:rgba(255,255,255,.6);font-size:16px;cursor:pointer;padding:2px 4px;">✕</button></div>
-    <div id="locSteps" style="display:none;margin-top:8px;line-height:1.6;color:rgba(255,255,255,.85);">${ios
+    <div id="locSteps" style="display:none;margin-top:8px;line-height:1.6;color:rgba(255,255,255,.85);">${_isIosApp()
+      ? '1. iPhone <b>Settings → Apps → COBC Dispatch → Location</b><br>2. Choose <b>While Using the App</b>, with <b>Precise Location</b> on<br>3. Open COBC again'
+      : ios
       ? '1. iPhone <b>Settings → Privacy &amp; Security → Location Services</b>: On<br>2. Scroll down to <b>Safari Websites</b>: <b>While Using the App</b><br>3. Close COBC fully and open it again, then tap <b>Allow</b>'
       : '1. Long-press the <b>COBC</b> icon → <b>App info</b> (or ⓘ)<br>2. <b>Permissions → Location → Allow</b><br>3. Open COBC again'}
       <div style="display:flex;gap:8px;margin-top:8px;"><button id="locTry" style="flex:1;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:7px;font-size:12.5px;font-weight:700;cursor:pointer;font-family:inherit;">I turned it on</button><button id="locLater" style="flex:1;background:none;border:1px solid rgba(255,255,255,.2);color:rgba(255,255,255,.75);border-radius:8px;padding:7px;font-size:12.5px;cursor:pointer;font-family:inherit;">Remind me later</button></div></div>`;
@@ -16966,7 +16998,22 @@ async function _renderCalCard(){
     body.innerHTML=h;
   }catch(e){ body.textContent='⚠️ Could not load your link — check your connection and open this again.'; }
 }
+// App Store iPhone app: pick the alert sound. The phone keeps the choice (the app copies the picked file to the name
+// the server always sends: cobc_alert.caf / cobc_urgent.caf), so the server needs no per-member setting.
+async function _renderIosSounds(){
+  const card=document.getElementById('settings-ios-sound'); if(!card) return;
+  const N=_isIosApp() && window.Capacitor.isPluginAvailable('CobcNative') && window.Capacitor.Plugins.CobcNative;
+  card.style.display=N?'':'none'; if(!N) return;
+  try{
+    const r=await N.getSounds();
+    const paint=(id,kind,cur)=>{ const el=document.getElementById(id); if(!el) return;
+      el.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px;">'+r.sounds.map(x=>'<button class="btn-sm '+(x.id===cur?'btn-primary':'btn-ghost')+'" data-s="'+escapeHTML(x.id)+'">'+(x.id===cur?'✓ ':'')+escapeHTML(x.name)+'</button>').join('')+'</div>';
+      el.querySelectorAll('button').forEach(b=>b.onclick=async()=>{ try{ await N.setSound({kind,id:b.dataset.s}); _renderIosSounds(); }catch(e){ showToast('Could not change the sound. Try again.'); } }); };
+    paint('iosSoundCall','alert',r.alert); paint('iosSoundUrgent','urgent',r.urgent);
+  }catch(e){ card.style.display='none'; }
+}
 function renderSettingsTab() {
+  try{ _renderIosSounds(); }catch(e){}
   try{ _paintCdThemeSeg(); }catch(e){}
   try{ renderSecurityCard(); }catch(e){}
   try{ renderNotifTypes(); _loadNotifPrefs(); }catch(e){}
@@ -17050,7 +17097,7 @@ function renderSettingsTab() {
   const installCard = document.getElementById('settings-install-card');
   if(installCard) {
     const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-    const isStandalone = window.navigator.standalone===true || window.matchMedia('(display-mode: standalone)').matches;
+    const isStandalone = window.navigator.standalone===true || _isNativeApp() || window.matchMedia('(display-mode: standalone)').matches;
     installCard.style.display = (isIOS && !isStandalone) ? 'block' : 'none';
   }
 }
