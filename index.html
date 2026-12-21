@@ -3909,11 +3909,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612211203';
-const APP_BUILD = 'Build 2026-12-21 12:03';
+const APP_BUILD_ID = '202612211204';
+const APP_BUILD = 'Build 2026-12-21 12:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-21', notes:['Equip → At a Glance (admins and dispatchers): tap any item to open its sign in / out card, already set to Check IN or Check OUT.'] },
+  { date:'2026-12-21', notes:['Equip: tap any item in the list (At a Glance) to open its sign in / out card, already set to Check IN or Check OUT.'] },
   { date:'2026-12-21', notes:['The header sits a little lower under the clock, so the COBC title is clearer on iPhone.'] },
   { date:'2026-12-21', notes:['Dispatchers: the last tab at the bottom is now called Settings. Only admins see Admin.'] },
   { date:'2026-12-21', notes:['Behind-the-scenes prep for the upcoming iPhone App Store version. Nothing changes in this app.'] },
@@ -21805,10 +21805,11 @@ function renderEqGlance(){
         const s=state(e);
         const tag=s==='out'?'<span class="badge badge-amber" style="font-size:10px;">OUT</span>':s==='broken'?`<span class="badge badge-red" style="font-size:10px;">${String(e.equipStatus).toUpperCase()}</span>`:'<span class="badge badge-green" style="font-size:10px;">IN</span>';
         const meta=[e.location, !_mv&&s==='out'&&e.checkedOutBy?fmtEqHolder(e):'', s==='out'&&e.callNum?'Call #'+e.callNum:''].filter(Boolean).join(' · ');   // members never see who has it
-        const act=_mv&&s!=='broken'?`<button type="button" onclick="openCheckout(${e.row||0},'${s==='out'?'IN':'OUT'}')" style="flex-shrink:0;padding:7px 11px;border:none;border-radius:8px;font-size:12px;font-weight:800;color:#fff;cursor:pointer;font-family:inherit;background:${s==='out'?'var(--navy)':'var(--red)'};">${s==='out'?'Check IN':'Check OUT'}</button>`:tag;
+        const act=_mv&&s!=='broken'?`<button type="button" onclick="event.stopPropagation();openCheckout(${e.row||0},'${s==='out'?'IN':'OUT'}')" style="flex-shrink:0;padding:7px 11px;border:none;border-radius:8px;font-size:12px;font-weight:800;color:#fff;cursor:pointer;font-family:inherit;background:${s==='out'?'var(--navy)':'var(--red)'};">${s==='out'?'Check IN':'Check OUT'}</button>`:tag;
         // Staff (Dec 21 2026, owner): tap a row to open the same sign in/out card as Inventory, set to the right action.
-        const tap=_mv?'':` onclick="openCheckout(${e.row||0}${s==='out'?",'IN'":s==='avail'?",'OUT'":''})" role="button" tabindex="0"`;
-        return `<div${tap} style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);${_mv?'':'cursor:pointer;'}"><div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:#fff;line-height:1.25;">${e.name}</div><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:1px;line-height:1.3;">${meta}</div></div>${act}${_mv?'':'<span style="flex-shrink:0;font-size:18px;line-height:1;color:rgba(255,255,255,.4);margin-left:2px;">›</span>'}</div>`;
+        // Members too (owner, Dec 21): the whole row works like their Check IN / OUT button.
+        const tap=` onclick="openCheckout(${e.row||0}${s==='out'?",'IN'":s==='avail'?",'OUT'":''})" role="button" tabindex="0"`;
+        return `<div${tap} style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer;"><div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:#fff;line-height:1.25;">${e.name}</div><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:1px;line-height:1.3;">${meta}</div></div>${act}${_mv?'':'<span style="flex-shrink:0;font-size:18px;line-height:1;color:rgba(255,255,255,.4);margin-left:2px;">›</span>'}</div>`;
       }).join('')+`</div>`;
     }
     return h+`</div>`;
