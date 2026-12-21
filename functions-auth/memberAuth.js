@@ -80,12 +80,12 @@ module.exports = function memberAuth(admin, norm, opt) {
     const lose = Object.keys(rows).filter(u => had[u] && had[u].active !== false && (had[u].approved || []).some(r => !power(rows[u].role).includes(r)));
     if (gone.length > 15 || lose.length > 5) { console.error('memberSync: ' + gone.length + ' gone / ' + lose.length + ' lost roles at once, sheet looks wrong, skipping'); return { skipped: true, gone, lose }; }
     const checks = {}; (await db().collection('roleChecks').get()).forEach(d => { checks[d.id] = d.data(); });
-    const marks = {}, fresh = [], rep = { members: 0, noPin: [], weakPin: [], twice, staff: [] };
+    const marks = {}, fresh = [], rep = { members: 0, noPin: [], weakPin: [], twice, staff: [] }, cutNow = {};
     for (const [u, r] of Object.entries(rows)) {
       rep.members++;
       let old = had[u], pin = (old && old.pin) || null, wait = (old && old.waitPin) || null;
       // Number came back with another person's name: nothing of the old person carries over.
-      if (old && old.active === false && keyOf(old.name) !== keyOf(r.name)) { old = null; pin = null; wait = null; await dropPasskeys(u); }
+      if (old && old.active === false && keyOf(old.name) !== keyOf(r.name)) { old = null; pin = null; wait = null; await dropPasskeys(u); cutNow[u] = Date.now(); }
       if (o.seed) old = Object.assign({}, old, { active: true, joined: true, approved: power(r.role), okEmails: (r.emails || []).map(e => e.toLowerCase().trim()) });
       const now = settle(r, old), typed = String(r.typed || '').trim();
       if (now.approved.length) rep.staff.push(u);
@@ -101,7 +101,7 @@ module.exports = function memberAuth(admin, norm, opt) {
       if (!marks[u] && !o.seed) { const w = wait || (now.ask && now.ask.join) ? 'Waiting for approval' : !pin ? 'Needs PIN' : pin.temp ? (pin.exp < Date.now() ? 'Temporary PIN expired' : 'Temporary') : 'Set'; if (w !== r.mark) marks[u] = w; }
       let ask = now.ask; delete now.ask;
       const base = askKey(ask); if (wait) ask = Object.assign({ join: false, roles: [], emails: [] }, ask, { pin: wait.setAt });
-      const next = Object.assign({}, now, { pin: pin || null, waitPin: wait, denied: (had[u] && had[u].denied) || '' });
+      const next = Object.assign({}, now, { pin: pin || null, waitPin: wait, denied: (had[u] && had[u].denied) || '' }, cutNow[u] ? { cutAt: cutNow[u] } : (had[u] && had[u].cutAt ? { cutAt: had[u].cutAt } : {}));
       const cur = Object.assign({}, had[u]); delete cur.at;
       if (JSON.stringify(sortKeys(next)) !== JSON.stringify(sortKeys(cur))) await saveSafely(u, next, had[u]);
       const k = askKey(ask);
@@ -113,7 +113,7 @@ module.exports = function memberAuth(admin, norm, opt) {
     for (const u of Object.keys(checks)) if (!rows[u]) await db().collection('roleChecks').doc(u).delete();
     if (Object.keys(marks).length && opt.markSheet) { try { await opt.markSheet(marks); } catch (e) { console.error('memberSync: could not update column F', e.message); } }
     if (fresh.length && opt.notify) { try { await opt.notify(fresh.length === 1 ? '🔐 BC-' + fresh[0] + ' needs your approval' : '🔐 ' + fresh.length + ' member changes need your approval', 'The member sheet gives ' + (fresh.length === 1 ? 'this member' : 'BC-' + fresh.join(', BC-')) + ' access. Open Admin to approve or say no.'); } catch (e) { console.error('memberSync: alert failed', e.message); } }
-    await tellRoles();
+    await tellRoles(); await tellCuts();
     rep.fresh = fresh; rep.gone = gone; rep.marks = Object.keys(marks).length;
     console.log('memberSync: members=' + rep.members + ' noPin=' + rep.noPin.length + ' waiting=' + fresh.join(',') + ' gone=' + gone.join(',') + (twice.length ? ' TWICE=' + twice.join(',') : ''));
     return rep;
@@ -138,6 +138,18 @@ module.exports = function memberAuth(admin, norm, opt) {
       const r = await opt.sendRoles(map); if (r && r.ok) await ref.set({ key, at: Date.now() });
     } catch (e) { console.error('tellRoles', e.message); }
   }
+  // Dec 21 2026: the equipment server's 60-day pass must end when a PIN is set or reset, or the number goes to a
+  // new person. It gets { unit: time } and refuses passes made before that time. Sent only when something changed.
+  async function tellCuts() {
+    if (!opt.sendCuts) return;
+    try {
+      const q = await col().where('active', '==', true).get(), map = {};
+      q.forEach(d => { const x = d.data(), t = Math.max((x.pin && x.pin.setAt) || 0, x.cutAt || 0); if (t) map[d.id] = t; });
+      const key = JSON.stringify(sortKeys(map)), ref = db().collection('serverState').doc('cutsSent'), s = await ref.get();
+      if (s.exists && s.data().key === key) return;
+      const r = await opt.sendCuts(map); if (r && r.ok) await ref.set({ key, at: Date.now() });
+    } catch (e) { console.error('tellCuts', e.message); }
+  }
   async function dropPasskeys(u) { const q = await db().collection('passkeys').where('unit', '==', u).get(); for (const d of q.docs) await d.ref.delete(); }
   // Someone couldn't sign in: maybe Layla added them a minute ago. At most once every 20 seconds.
   async function syncSoon() { if (Date.now() - _syncAt < 20000) return false; try { await sync(); return true; } catch (e) { console.error('memberSync', e.message); return false; } }
@@ -146,6 +158,7 @@ module.exports = function memberAuth(admin, norm, opt) {
     const p = await makePin(unit, pin, extra); let done = false;
     await db().runTransaction(async t => { const r = col().doc(unit), s = await t.get(r); done = s.exists && s.data().active !== false && (s.data().joined || !!p.by); if (done) t.update(r, { pin: p, waitPin: null, at: Date.now() }); });
     if (done && opt.markSheet) opt.markSheet({ [unit]: p.temp ? 'Temporary' : 'Set' }).catch(() => {});
+    if (done) await tellCuts();
     return done;
   }
   const log = (by, unit, detail) => db().collection('auditLog').add({ ts: Date.now(), by: 'BC-' + by, action: 'member access', detail: 'BC-' + unit + ': ' + detail });
@@ -181,7 +194,7 @@ module.exports = function memberAuth(admin, norm, opt) {
   }
   // The number went to a new person (admin answered the name card): old PIN, Face ID and approvals end.
   // A PIN set after the name changed already belongs to the new person.
-  async function resetPerson(unit, since) { if (!(await on())) return; await dropPasskeys(unit); const r = col().doc(unit), s = await r.get(); const p = s.exists && s.data().pin; if (s.exists) await r.update({ pin: p && since && p.setAt > since ? p : null, waitPin: null, approved: [], okEmails: [], emails: [], denied: '', at: Date.now() }); await sync().catch(() => {}); }
+  async function resetPerson(unit, since) { if (!(await on())) return; await dropPasskeys(unit); const r = col().doc(unit), s = await r.get(); const p = s.exists && s.data().pin; if (s.exists) await r.update({ pin: p && since && p.setAt > since ? p : null, waitPin: null, approved: [], okEmails: [], emails: [], denied: '', cutAt: Date.now(), at: Date.now() }); await sync().catch(() => {}); await tellCuts(); }
 
   // Actions that need a signed-in admin (token checked live, so a signed-out admin can't use an old one).
   async function adminAction(b, res) {

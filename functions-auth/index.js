@@ -92,6 +92,7 @@ const members = require('./memberAuth')(admin, normUnit, {
   readSheet: async () => { const j = await svcPost({ action: 'svcMemberList' }); if (!j || !j.ok) throw new Error('member list: ' + ((j && j.error) || 'no answer')); return j.rows; },
   markSheet: (marks) => svcPost({ action: 'svcPinMarks', marks }),
   sendRoles: (roles) => svcPost({ action: 'svcRoles', roles }),
+  sendCuts: (cuts) => svcPost({ action: 'svcPinCuts', cuts }),
   notify: (t, b) => nameCheck.notifyAdmins(t, b),
 });
 const myStats = require('./myStats')(admin, normUnit);
