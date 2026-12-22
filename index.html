@@ -3939,10 +3939,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221540';
-const APP_BUILD = 'Build 2026-12-22 15:40';
+const APP_BUILD_ID = '202612221610';
+const APP_BUILD = 'Build 2026-12-22 16:10';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
   { date:'2026-12-22', notes:['Admins: new 📅 Open Slot Alert setting. Choose who is alerted at 7 AM when a shift that day has nobody on. It is off until an admin turns it on.'] },
@@ -19633,7 +19634,8 @@ function _pruneSchedOverrides(){
 function clearAllSchedOverrides(){
   if((SESSION.role||'').toLowerCase()!=='admin'){ showToast('Admin only'); return; }
   if(!confirm('Clear ALL one-time schedule fill-ins? This cannot be undone.')) return;
-  STATE.schedOverrides={};
+  const keep={}; Object.entries(STATE.schedOverrides||{}).forEach(([ds,o])=>Object.entries(o||{}).forEach(([si,x])=>{ if(x&&x.keep) (keep[ds]=keep[ds]||{})[si]={...x.keep, parts:[], keep:x.keep, by:x.by||SESSION.unit, at:x.at||Date.now()}; }));
+  STATE.schedOverrides=keep;   // dates before a later permanent change keep their own weekly person
   save();
   try{ pushSchedOverridesToFirestore(); }catch(e){}
   try{ renderSchedule(); }catch(e){}
@@ -19705,7 +19707,7 @@ async function _writeRange(ds,si,a,b,fn,guard){
       const parts=[]; const same=(x,y)=>['p','s','np','ns'].every(k=>JSON.stringify(x[k]||null)===JSON.stringify(y[k]||null));
       cut.forEach(x=>{ const l=parts[parts.length-1]; if(l&&same(l,x)) l.b=x.b; else parts.push({a:x.a,b:x.b,p:x.p||'OPEN',s:x.s||'OPEN',np:x.np||null,ns:x.ns||null}); });
       const first=k=>(parts.find(x=>x[k]!=='OPEN')||{})[k]||'OPEN', plain=parts.length===1&&!parts[0].np&&!parts[0].ns;
-      v={ p:first('p'), s:first('s'), parts:plain?[]:parts, by:SESSION.unit, at:Date.now() };
+      v={ p:first('p'), s:first('s'), parts:plain?[]:parts, by:SESSION.unit, at:Date.now(), ...(ov&&ov.keep?{keep:ov.keep}:{}) };
       tx.set(ref, { overrides:{ [ds]:{ [si]: v } }, updatedAt:Date.now(), updatedBy:SESSION.unit }, { merge:true });
     });
   }catch(e){ console.warn('schedule part',e); showToast('⚠️ Not saved — check your connection and try again'); return {ok:false}; }
@@ -20006,7 +20008,7 @@ function _offerSchedUndo(msg, restoreFn){
   _schedUndoFn=restoreFn;
   let bar=document.getElementById('schedUndoBar');
   if(!bar){ bar=document.createElement('div'); bar.id='schedUndoBar';
-    bar.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:10050;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:92vw;font-size:14px;font-weight:700;';
+    bar.style.cssText='box-sizing:border-box;width:min(92vw,430px);position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom));z-index:10050;background:#111827;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;box-shadow:0 8px 24px rgba(0,0,0,.45);max-width:92vw;font-size:14px;font-weight:700;';
     document.body.appendChild(bar); }
   bar.innerHTML='<span style="flex:1;min-width:0;">'+String(msg).replace(/</g,'&lt;')+'</span><button onclick="_schedUndoNow()" style="background:#e6c463;color:#1a1306;border:none;border-radius:10px;padding:9px 16px;font-weight:900;font-size:14px;cursor:pointer;">Undo</button><button onclick="_schedUndoClose()" aria-label="Close" style="background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:50%;width:32px;height:32px;font-size:18px;line-height:1;cursor:pointer;flex-shrink:0;">×</button>';
   bar.style.display='flex';
@@ -20033,14 +20035,6 @@ function _restoreOverride(dateStr, shiftIdx, prev){
                    : ref.update(new firebase.firestore.FieldPath('overrides', dateStr, String(shiftIdx)), firebase.firestore.FieldValue.delete(), 'updatedAt', Date.now());
     p.catch(()=>pushSchedOverridesToFirestore());
   }catch(e){ pushSchedOverridesToFirestore(); }
-  showToast('↩️ Undone');
-}
-// Put one weekly (permanent) slot back.
-function _restoreTemplate(shiftIdx, dayIdx, prev){
-  if(!DISPATCH_SCHEDULE[shiftIdx]) return;
-  DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx] = { p:prev.p, s:prev.s };
-  STATE.dispatchSchedule = DISPATCH_SCHEDULE.map(r => ({shift:r.shift, slots:[...r.slots]}));
-  save(); pushScheduleToFirestore(); renderSchedule();
   showToast('↩️ Undone');
 }
 const _clone = o => o==null ? null : JSON.parse(JSON.stringify(o));
@@ -20091,6 +20085,9 @@ function clearSlotOverride(shiftIdx, dayIdx){
   if(STATE.schedOverrides && STATE.schedOverrides[dateStr]){
     const _prevOv=_clone(STATE.schedOverrides[dateStr][shiftIdx]);
     if(_prevOv && _prevOv.parts && _prevOv.parts.length && !confirm('Put this shift back to the normal weekly schedule?\n\nThis removes the split and any "can\'t make it" request.')) return;
+    if(_prevOv && _prevOv.keep){   // the weekly slot changed later: go back to what this date had, not to the new weekly slot
+      _restoreOverride(dateStr, shiftIdx, {..._prevOv.keep, parts:[], keep:_prevOv.keep, by:SESSION.unit, at:Date.now()});
+      _offerSchedUndo('Fill-in removed', ()=>_restoreOverride(dateStr, shiftIdx, _prevOv)); return; }
     delete STATE.schedOverrides[dateStr][shiftIdx];
     if(Object.keys(STATE.schedOverrides[dateStr]).length===0) delete STATE.schedOverrides[dateStr];
     save(); renderSchedule();
@@ -20107,7 +20104,7 @@ function _schedAdmin(){ if(((SESSION&&SESSION.role)||'')==='admin') return true;
 function _canClearFill(ds,si){   // admin: any fill-in. Dispatcher: only one that is all their own.
   const role=(SESSION&&SESSION.role)||''; if(role==='admin') return true; if(role!=='dispatch') return false;
   const o=((STATE.schedOverrides||{})[ds]||{})[si]; if(!o||_normUnit(o.by)!==_normUnit(SESSION.unit)) return false;
-  const rec=((DISPATCH_SCHEDULE[si]||{}).slots||[])[_dayOf(ds).getDay()]||{};
+  const rec=o.keep||((DISPATCH_SCHEDULE[si]||{}).slots||[])[_dayOf(ds).getDay()]||{};
   return _partsOf(ds,si).every(x=>['p','s'].every(k=>{ const n=x['n'+k]; return (!n||_normUnit(n.by)===_normUnit(SESSION.unit)) && (x[k]===(rec[k]||'OPEN')||_isMe(x[k])||x[k]==='OPEN'); }));
 }
 function openScheduleEdit(shiftIdx, dayIdx) {
@@ -20115,8 +20112,9 @@ function openScheduleEdit(shiftIdx, dayIdx) {
     _partSheet('permSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:8px;">Want a permanent shift?</div><div style="font-size:15px;line-height:1.5;color:#fff;margin-bottom:16px;">Please contact an admin. Only admins can change the schedule.<br><span style="color:rgba(255,255,255,.7);font-size:13.5px;">To cover one date, tap <b>Take</b>.</span></div><button type="button" onclick="document.getElementById(\'permSheet\').remove()" style="width:100%;background:#e6c463;color:#1a1306;border:none;border-radius:12px;padding:13px;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">OK</button>');
     return; }
   if(!_schedAdmin()) return;
+  try{ _schedUndoClose(); }catch(e){}   // don't leave the Undo bar on top of the editor
   const row = DISPATCH_SCHEDULE[shiftIdx];
-  const slot = row.slots[dayIdx];
+  const _o=_ovOf(_schedDateFor(dayIdx),shiftIdx), slot = (_o&&_o.keep)||row.slots[dayIdx];   // keep = this date's own weekly slot
   document.getElementById('schedEditShift').textContent = `${SCHED_DAYS_FULL[dayIdx]} · ${row.shift}`;
   document.getElementById('schedEditShiftIdx').value = shiftIdx;
   document.getElementById('schedEditDayIdx').value = dayIdx;
@@ -20174,11 +20172,39 @@ function saveScheduleEdit() {
     </button>
     <button onclick="document.getElementById('saveSchedChoice').remove();_applyScheduleEdit(${shiftIdx},${dayIdx},'${primaryEsc}','${secondaryEsc}','permanent')" style="width:100%;text-align:left;background:linear-gradient(180deg,rgba(230,196,99,.22),rgba(230,196,99,.1));border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:14px 16px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;">
       <div style="font-size:15px;font-weight:800;color:#e6c463;">Every week (permanent)</div>
-      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Changes the recurring weekly schedule going forward.</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Every ${_permLabel(_permStart(dayIdx))}. Earlier dates stay as they are.</div>
     </button>
     <button onclick="document.getElementById('saveSchedChoice').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Cancel</button>
   </div>`;
   document.body.appendChild(ov);
+}
+// A permanent change starts on the date you are looking at (owner, Dec 22 2026): earlier dates keep what they had, and shifts
+// people took in between are not touched. There is only ONE weekly list, so the dates before it are written down as
+// one-date entries: keep:{p,s} = what that date's weekly slot was.
+const _keepOnly=o=>!!(o&&o.keep&&!(o.parts&&o.parts.length)&&(o.p||'OPEN')===o.keep.p&&(o.s||'OPEN')===o.keep.s);
+function _permStart(dayIdx){ const n=_schedDayNow(), t=_dateStrOf(n), d=_schedDateFor(dayIdx); if(d>=t) return d; n.setDate(n.getDate()+(dayIdx-n.getDay()+7)%7); return _dateStrOf(n); }
+function _permLabel(ds){ const d=_dayOf(ds); return SCHED_DAYS_FULL[d.getDay()]+' from '+(d.getMonth()+1)+'/'+d.getDate()+' on'; }
+function _permWrite(si, dayIdx, slot, changes){   // changes: { date: the entry, or null = none }. Weekly list + dates saved together.
+  const D=firebase.firestore.FieldValue.delete(), up={}; STATE.schedOverrides=STATE.schedOverrides||{};
+  Object.keys(changes).forEach(ds=>{ const v=changes[ds], day=STATE.schedOverrides[ds]=STATE.schedOverrides[ds]||{};
+    if(v){ day[si]=v; up[ds]={[si]:{...v, parts:v.parts||[], keep:v.keep||D}}; } else { delete day[si]; if(!Object.keys(day).length) delete STATE.schedOverrides[ds]; up[ds]={[si]:D}; } });
+  DISPATCH_SCHEDULE[si].slots[dayIdx]={p:slot.p||'OPEN', s:slot.s||'OPEN'};
+  STATE.dispatchSchedule=DISPATCH_SCHEDULE.map(r=>({shift:r.shift, slots:[...r.slots]}));
+  const f=firebase.firestore(), b=f.batch(), who={updatedAt:Date.now(), updatedBy:SESSION.unit};
+  b.set(f.doc('config/dispatchSchedule'), { schedule:DISPATCH_SCHEDULE.map(r=>({shift:r.shift, slots:r.slots.map(s=>({p:s.p,s:s.s}))})), ...who });
+  if(Object.keys(up).length) b.set(f.doc('config/schedOverrides'), { overrides:up, ...who }, { merge:true });
+  b.commit().catch(e=>{ console.warn('permanent shift',e); showToast('⚠️ Not saved. Check your connection and try again'); });
+  save(); renderSchedule(); try{ updateOnDutyBanner(); }catch(e){}
+}
+function _permChange(si, dayIdx, slot){   // returns the undo
+  const from=_permStart(dayIdx), old=_clone(DISPATCH_SCHEDULE[si].slots[dayIdx])||{}, was={p:old.p||'OPEN',s:old.s||'OPEN'}, ch={}, prev={}, all=STATE.schedOverrides||{};
+  const put=(ds,v)=>{ prev[ds]=_clone((all[ds]||{})[si])||null; ch[ds]=v; };
+  const d=_schedDayNow(); d.setDate(d.getDate()+(dayIdx-d.getDay()+7)%7);
+  for(let ds=_dateStrOf(d); ds<from; d.setDate(d.getDate()+7), ds=_dateStrOf(d)){ const o=(all[ds]||{})[si];
+    if(!o) put(ds,{...was, parts:[], keep:was, by:SESSION.unit, at:Date.now()}); else if(!o.keep) put(ds,{..._clone(o), keep:was}); }
+  Object.keys(all).filter(ds=>ds>=from&&_dayOf(ds).getDay()===dayIdx&&(all[ds][si]||{}).keep).forEach(ds=>{ const o=_clone(all[ds][si]); if(_keepOnly(o)) put(ds,null); else { delete o.keep; put(ds,o); } });
+  _permWrite(si, dayIdx, slot, ch);
+  return ()=>{ _permWrite(si, dayIdx, was, prev); showToast('↩️ Undone'); };
 }
 function _applyScheduleEdit(shiftIdx, dayIdx, primary, secondary, mode) {
   if(!_schedAdmin()) return;
@@ -20188,7 +20214,7 @@ function _applyScheduleEdit(shiftIdx, dayIdx, primary, secondary, mode) {
     STATE.schedOverrides=STATE.schedOverrides||{};
     const _prevOv=_clone((STATE.schedOverrides[dateStr]||{})[shiftIdx]);
     STATE.schedOverrides[dateStr]=STATE.schedOverrides[dateStr]||{};
-    STATE.schedOverrides[dateStr][shiftIdx]={ p:primary, s:secondary, parts:[], by:SESSION.unit, at:Date.now() };
+    STATE.schedOverrides[dateStr][shiftIdx]={ p:primary, s:secondary, parts:[], by:SESSION.unit, at:Date.now(), ...(_prevOv&&_prevOv.keep?{keep:_prevOv.keep}:{}) };
     save();
     pushSchedOverridesToFirestore();
     hideModal('schedEditModal');
@@ -20196,30 +20222,20 @@ function _applyScheduleEdit(shiftIdx, dayIdx, primary, secondary, mode) {
     _offerSchedUndo('✅ One-time change for '+((typeof _schedDateLabel==='function')?_schedDateLabel(dayIdx):'this date'), ()=>_restoreOverride(dateStr, shiftIdx, _prevOv));
     return;
   }
-  const _prevSlot=_clone(DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx]);
-  DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx] = { p: primary, s: secondary };
-  STATE.dispatchSchedule = DISPATCH_SCHEDULE.map(r => ({shift:r.shift, slots:[...r.slots]}));
-  save();
-  pushScheduleToFirestore();
+  const undo=_permChange(shiftIdx, dayIdx, { p:primary, s:secondary }), lbl=_permLabel(_permStart(dayIdx));
   hideModal('schedEditModal');
-  renderSchedule();
-  _offerSchedUndo('✅ Weekly schedule changed (every '+SCHED_DAYS_FULL[dayIdx]+')', ()=>_restoreTemplate(shiftIdx, dayIdx, _prevSlot));
+  _offerSchedUndo('✅ Changed every '+lbl, undo);
 }
 
 function resetScheduleSlot() {
   if(!_schedAdmin()) return;
-  if(!confirm('Reset this slot to default?')) return;
-  // Find seed value (we don't keep a separate const, so just set both to OPEN as a safe default)
   const shiftIdx = parseInt(document.getElementById('schedEditShiftIdx').value);
   const dayIdx = parseInt(document.getElementById('schedEditDayIdx').value);
-  const _prevSlot=_clone(DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx]);
-  DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx] = { p:'OPEN', s:'OPEN' };
-  STATE.dispatchSchedule = DISPATCH_SCHEDULE.map(r => ({shift:r.shift, slots:[...r.slots]}));
-  save();
-  pushScheduleToFirestore();
+  const lbl=_permLabel(_permStart(dayIdx));
+  if(!confirm('Set '+DISPATCH_SCHEDULE[shiftIdx].shift+' to OPEN every '+lbl+'?\n\nEarlier dates stay as they are.')) return;
+  const undo=_permChange(shiftIdx, dayIdx, { p:'OPEN', s:'OPEN' });
   hideModal('schedEditModal');
-  renderSchedule();
-  _offerSchedUndo('Slot reset to OPEN (every '+SCHED_DAYS_FULL[dayIdx]+')', ()=>_restoreTemplate(shiftIdx, dayIdx, _prevSlot));
+  _offerSchedUndo('Set to OPEN every '+lbl, undo);
 }
 
 const SCHED_DAYS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -20435,7 +20451,7 @@ function _schedSlotOn(date, si){
     const pick=k=>{ const l=left.length?left:ov.parts; return l.some(x=>(x[k]||'OPEN')==='OPEN')?'OPEN':l[0][k]; };
     return {p:pick('p'),s:pick('s'),temp:true,parts:ov.parts};
   }
-  return ov?{p:ov.p,s:ov.s,temp:true}:(row.slots[date.getDay()]||{p:'OPEN',s:'OPEN'});
+  return ov?{p:ov.p,s:ov.s,temp:!_keepOnly(ov)}:(row.slots[date.getDay()]||{p:'OPEN',s:'OPEN'});
 }
 function _schedGoto(date){
   const now=new Date();
@@ -20558,7 +20574,7 @@ function renderScheduleDay() {
     const _dateStr=_schedDateFor(schedCurDay);
     const _ov=(STATE.schedOverrides&&STATE.schedOverrides[_dateStr]&&STATE.schedOverrides[_dateStr][si])||null;
     const slot=_ov?{p:_ov.p,s:_ov.s}:row.slots[schedCurDay];
-    const isTemp=!!_ov;
+    const isTemp=!!_ov&&!_keepOnly(_ov);
     const _split=!!(_ov&&_ov.parts&&_ov.parts.length&&(_ov.parts.length>1||_ov.parts[0].np||_ov.parts[0].ns));
     const _need=SPLIT_SHIFTS && _canNeed(_dateStr,si);
     const isNow=isToday&&si===curHourShift;
