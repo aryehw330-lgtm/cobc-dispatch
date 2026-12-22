@@ -1595,6 +1595,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="sub-tabs" id="eqSubTabs">
         <button class="sub-tab active eq-staff-sub" onclick="setEqTab('dashboard',this)">Dashboard</button>
         <button class="sub-tab" id="eqInvTab" onclick="setEqTab('inventory',this)">Inventory</button>
+        <button class="sub-tab" id="eqLocTab" onclick="setEqTab('locations',this)">📍 Locations</button>
         <button class="sub-tab eq-staff-sub" id="eqChecklistTab" onclick="setEqTab('checklist',this)">Checklist</button>
         <button class="sub-tab eq-staff-sub" onclick="setEqTab('reports',this)">Reports</button>
         <button class="sub-tab" id="eqCarTab" onclick="setEqTab('car',this)">🚗 Car <span id="carReqBadge" style="display:none;background:#dc2626;color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:1px 6px;margin-left:2px;">0</span></button>
@@ -1602,6 +1603,8 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
       <!-- Shift banner slot — shows on EVERY equipment sub-tab (above the panels) -->
       <div id="shiftSlotEquipment" style="display:none;"></div>
+      <!-- LOCATIONS (everyone, Dec 21 2026) -->
+      <div id="eq-locations" style="display:none;margin-top:6px;"><div class="section-label">📍 Storage locations</div><div class="card" id="eqLocList" style="margin-bottom:12px;"></div></div>
       <!-- DASHBOARD -->
       <div id="eq-dashboard" style="margin-top:6px;">
         <div id="eq-glance-wrap" style="margin-bottom:12px;"><div class="section-label">At a Glance</div><div id="eq-glance-list" style="display:flex;flex-direction:column;gap:6px;"></div></div>
@@ -3909,10 +3912,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612211930';
-const APP_BUILD = 'Build 2026-12-21 19:30';
+const APP_BUILD_ID = '202612212006';
+const APP_BUILD = 'Build 2026-12-21 20:06';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-21', notes:['Equip → new 📍 Locations tab with the same addresses.'] },
   { date:'2026-12-21', notes:['Info → Storage locations: Englewood Garage, Walraven Garage and the TVAC Trailer always show with their address. Tap the address to open Google Maps, Waze or Apple Maps.'] },
   { date:'2026-12-21', notes:['Equip: tap any item in the list (At a Glance) to open its sign in / out card, already set to Check IN or Check OUT.'] },
   { date:'2026-12-21', notes:['The header sits a little lower under the clock, so the COBC title is clear on iPhone.'] },
@@ -16659,6 +16663,18 @@ function _openMissedFix(){
 }
 document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') setTimeout(_checkMissedAlerts, 4000); });
 setInterval(()=>{ if(document.visibilityState==='visible') _checkMissedAlerts(); }, 60000);
+// Storage locations list (Info tab + Equip → Locations tab) — Dec 21 2026
+function _storageLocRows(){
+  const eq=STATE.equipment||[]; const esc=v=>escapeHTML(String(v==null?'':v));
+  const locs={};
+  // The 3 main places always show, even before equipment loads (owner, Dec 21 2026). Equipment adds counts + any other spot.
+  Object.keys(INFO_LOCATIONS).forEach(k=>{ const hit=Object.keys(locs).find(x=>x.toLowerCase()===k); if(!hit) locs[INFO_LOCATIONS[k].name]=eq.length?0:null; });
+  eq.filter(e=>e.equipStatus!=='Not Active' && !(typeof isCarItem==='function'&&isCarItem(e.name))).forEach(e=>{ let l=(e.location||'').trim(); if(!l || _infoHiddenLoc(l)) return;
+    const d=INFO_LOCATIONS[l.toLowerCase()]; if(d && d.name in locs && !(l in locs)) delete locs[d.name];
+    if(!(l in locs) || locs[l]==null) locs[l]=0; if(_infoAvailable(e)) locs[l]++; });
+  const locRows=Object.keys(locs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((l,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="min-width:0;"><b>📍 ${esc(_infoLoc(l).name)}</b>${_infoLoc(l).address?(_infoNavTarget(l)?`<a href="#" data-loc="${esc(_infoNavTarget(l))}" onclick="event.preventDefault();openMaps(this.dataset.loc)" style="display:inline-block;font-size:12.5px;color:#93c5fd;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 0;">${esc(_infoLoc(l).address)}</a>`:`<div style="font-size:12.5px;color:rgba(255,255,255,.82);font-weight:600;">${esc(_infoLoc(l).address)}</div>`):''}${locs[l]==null?'':`<div style="font-size:12px;color:var(--text3);">${locs[l]} item${locs[l]===1?'':'s'} available</div>`}</div>${_infoNavTarget(l)?`<button class="btn-sm btn-ghost" style="flex-shrink:0;" data-loc="${esc(_infoNavTarget(l))}" onclick="openMaps(this.dataset.loc)">🗺 Directions</button>`:''}</div>`).join('');
+  return locRows;
+}
 function renderInfoTab(){
   const el=document.getElementById('infoTabBody'); if(!el) return;
   const eq=STATE.equipment||[];
@@ -16674,13 +16690,7 @@ function renderInfoTab(){
   const ezRows=Object.keys(ez).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(sz=>{ const r=ez[sz];
     const locs=Object.keys(r.locs).map(l=>chip(esc(_infoLoc(l).name)+(r.locs[l]>1?' ×'+r.locs[l]:''))).join('');
     return `<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="display:flex;justify-content:space-between;gap:8px;"><b>🛞 ${esc(sz)}</b><span style="font-weight:800;color:${r.n?'#86efac':'#fca5a5'};">${r.n?r.n+' available':'none available'}</span></div>${locs?'<div>'+locs+'</div>':''}</div>`; }).join('');
-  const locs={};
-  // The 3 main places always show, even before equipment loads (owner, Dec 21 2026). Equipment adds counts + any other spot.
-  Object.keys(INFO_LOCATIONS).forEach(k=>{ const hit=Object.keys(locs).find(x=>x.toLowerCase()===k); if(!hit) locs[INFO_LOCATIONS[k].name]=eq.length?0:null; });
-  eq.filter(e=>e.equipStatus!=='Not Active' && !(typeof isCarItem==='function'&&isCarItem(e.name))).forEach(e=>{ let l=(e.location||'').trim(); if(!l || _infoHiddenLoc(l)) return;
-    const d=INFO_LOCATIONS[l.toLowerCase()]; if(d && d.name in locs && !(l in locs)) delete locs[d.name];
-    if(!(l in locs) || locs[l]==null) locs[l]=0; if(_infoAvailable(e)) locs[l]++; });
-  const locRows=Object.keys(locs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((l,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="min-width:0;"><b>📍 ${esc(_infoLoc(l).name)}</b>${_infoLoc(l).address?(_infoNavTarget(l)?`<a href="#" data-loc="${esc(_infoNavTarget(l))}" onclick="event.preventDefault();openMaps(this.dataset.loc)" style="display:inline-block;font-size:12.5px;color:#93c5fd;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 0;">${esc(_infoLoc(l).address)}</a>`:`<div style="font-size:12.5px;color:rgba(255,255,255,.82);font-weight:600;">${esc(_infoLoc(l).address)}</div>`):''}${locs[l]==null?'':`<div style="font-size:12px;color:var(--text3);">${locs[l]} item${locs[l]===1?'':'s'} available</div>`}</div>${_infoNavTarget(l)?`<button class="btn-sm btn-ghost" style="flex-shrink:0;" data-loc="${esc(_infoNavTarget(l))}" onclick="openMaps(this.dataset.loc)">🗺 Directions</button>`:''}</div>`).join('');
+  const locRows=_storageLocRows();
   el.innerHTML=`
     <div class="section-label">💳 Donate</div>
     <div class="card" style="margin-bottom:12px;text-align:center;">
@@ -21597,14 +21607,14 @@ function _canUseChecklist(){
   return r.includes('admin') || r.includes('equipment');
 }
 function setEqTab(tab,el) {
-  if(_eqMemberView() && tab!=='inventory'){ tab='inventory'; el=document.getElementById('eqInvTab'); }
+  if(_eqMemberView() && tab!=='inventory' && tab!=='locations'){ tab='inventory'; el=document.getElementById('eqInvTab'); }
   if(tab==='car' && !_carTabAllowed()){ showToast(CAR_BOOKING_ENABLED?'Car is for admin & dispatch':'Car booking is turned off for now'); return; }
   if(tab==='checklist') {
     // Checklist: admins and the equipment team only (from their role in the member sheet). No shared password.
     if(!_canUseChecklist()){ showToast('Checklist is for the equipment team'); return; }
   }
   eqTab=tab;
-  ['dashboard','inventory','checklist','reports','admin','car'].forEach(t=>{
+  ['dashboard','inventory','locations','checklist','reports','admin','car'].forEach(t=>{
     const e=document.getElementById(`eq-${t}`);
     if(e) e.style.display=t===tab?'':'none';
   });
@@ -21617,6 +21627,7 @@ function setEqTab(tab,el) {
   requestAnimationFrame(()=>{
     if(tab==='dashboard') renderEquipmentDashboard();
     if(tab==='inventory')  { renderEqCatChips(); renderEqLocChips(); renderInventory(); }
+    if(tab==='locations')  { const l=document.getElementById('eqLocList'); if(l) l.innerHTML=_storageLocRows()||'<div style="font-size:13px;color:var(--text3);">Loading…</div>'; }
     if(tab==='checklist')  renderChkFull();
     if(tab==='reports')    { renderReports(); populateReportItemSelect(); }
     if(tab==='admin')      { renderEqAdminTab(); }
