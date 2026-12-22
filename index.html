@@ -1499,6 +1499,7 @@ textarea.input{min-height:80px;resize:vertical;}
 
     <!-- ══ DISPATCH ══ -->
     <div class="page hidden" id="page-dispatch">
+      <div id="dispChatBar"></div>
       <div id="dispNeedsBar"></div>
       <div id="shiftSlotDispatch" style="display:none;"></div>
       <div id="cmChatMountDispatch" class="cm-chat-mount"></div>
@@ -2631,6 +2632,7 @@ textarea.input{min-height:80px;resize:vertical;}
           <button type="button" data-v="month" onclick="setSchedView('month')">Month</button>
           <button type="button" data-v="open" onclick="setSchedView('open')">Open</button>
         </div>
+        <div id="schedChatBar"></div>
         <div id="schedNeeds"></div>
         <div id="schedMonthView" style="display:none;"></div>
         <div id="schedOpenView" style="display:none;"></div>
@@ -19684,28 +19686,144 @@ function _needUnits(){
 }
 async function _needGo(ds,si){
   const r=_readRange(); if(!r) return;
-  const note=document.getElementById('needNote').value.trim(), need={by:String(SESSION.unit),name:_myScheduleLabel(),note,at:Date.now()}; let roles=new Set();
+  const note=document.getElementById('needNote').value.trim(), ref=firebase.firestore().collection('dispatchChat').doc();
+  const need={ask:ref.id,at:Date.now(),by:String(SESSION.unit),name:_myScheduleLabel(),note}; let roles=new Set(), secs=new Set();
   document.getElementById('needSheet').remove();
-  const w=await _writeRange(ds,si,r.a,r.b, x=>{ if(_isMe(x.p)){ x.p='OPEN'; x.np=need; roles.add('Primary'); } if(_isMe(x.s)){ x.s='OPEN'; x.ns=need; roles.add('Secondary'); } },
-    hit=>{ roles=new Set(); return hit.some(x=>_isMe(x.p)||_isMe(x.s))?'':'You are not on for those hours'; });
+  const w=await _writeRange(ds,si,r.a,r.b, x=>{ if(_isMe(x.p)){ x.p='OPEN'; x.np=need; roles.add('Primary'); secs.add(_isMe(x.s)?'OPEN':x.s||'OPEN'); } if(_isMe(x.s)){ x.s='OPEN'; x.ns=need; roles.add('Secondary'); } },
+    hit=>{ roles=new Set(); secs=new Set(); return hit.some(x=>_isMe(x.p)||_isMe(x.s))?'':'You are not on for those hours'; });
   if(!w.ok) return;
-  const units=_needUnits();
-  try{ if(units.length) sendPush({target:'units',units,title:'🙋 Dispatcher needed · '+_needDay(ds,si)+' '+_rangeTxt(si,r.a,r.b),body:[...roles].join(' + ')+' · '+need.name+' can\'t make it'+(note?' · '+note:''),url:'/cobc-dispatch/?page=dispatch'}); }catch(e){ console.warn('need alert',e); }
-  showToast('✅ Hours opened — dispatchers were alerted');
+  const t0=_shiftTimes(DISPATCH_SCHEDULE[si],_dayOf(ds)).start.getTime(), start=t0+r.a*60000, end=t0+r.b*60000, prim=roles.has('Primary');
+  // One Secondary on for all of those hours → ask them first. Starting within the hour → ask AND alert everyone now.
+  const sec=prim&&secs.size===1?[...secs][0]:'OPEN', to=_schedUnitOf(sec), soon=start-Date.now()<3600000;
+  const state=!prim?'open':to&&!soon?'waiting':'alerted';
+  const ask={kind:'ask',unit:String(SESSION.unit),name:need.name,at:need.at,ds,si,a:r.a,b:r.b,start,end,when:_needDay(ds,si)==='Tonight'||_needDay(ds,si)==='Today'?_dayName(ds)+' '+_rangeTxt(si,r.a,r.b):_needDay(ds,si)+' '+_rangeTxt(si,r.a,r.b),role:[...roles].join(' + '),note,to:to||'',toName:to?sec:'',state,lastNudge:0};
+  let posted=true; try{ await ref.set(ask); }catch(e){ posted=false; console.warn('ask card',e); }
+  if(prim && to) _askPush(ask,false);
+  if(prim && (state==='alerted' || !posted)) _needAlertAll(ask);
+  showToast(!prim?'✅ Hours opened — the Primary is still on':to?'✅ Asked '+sec+' to be Primary'+(state==='alerted'||!posted?', and alerted everyone':''):'✅ Hours opened — dispatchers were alerted');
+}
+function _dayName(ds){ const d=_dayOf(ds); return SCHED_DAYS[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate(); }
+function _askWhen(d){ return _needDay(d.ds,d.si)+' '+_rangeTxt(d.si,d.a,d.b); }
+function _askPush(d,nudge){
+  try{ sendPush({target:'units',units:[String(d.to)],title:(nudge?'👋 Nudge: can':'🙋 Can')+' you be Primary? '+_askWhen(d),body:d.name+' can\'t make it'+(d.note?' · '+d.note:'')+(nudge?' · Nudge from '+_myScheduleLabel():''),url:'/cobc-dispatch/?page=dispatch'}); }catch(e){ console.warn('ask alert',e); }
+}
+function _needAlertAll(d){
+  const skip=[_normUnit(d.unit),_normUnit(d.to),_normUnit(SESSION.unit)], units=_needUnits().filter(u=>!skip.includes(_normUnit(u))); if(!units.length) return;
+  try{ sendPush({target:'units',units,title:'🙋 Dispatcher needed · '+_askWhen(d),body:d.role+' · '+d.name+' can\'t make it'+(d.note?' · '+d.note:''),url:'/cobc-dispatch/?page=dispatch'}); }catch(e){ console.warn('need alert',e); }
 }
 async function _needBack(ds,si,a,b){
   const me=_myScheduleLabel(), mine=n=>n&&_normUnit(n.by)===_normUnit(SESSION.unit);
   const w=await _writeRange(ds,si,a,b, x=>{ if(mine(x.np)&&x.p==='OPEN'){ x.p=me; x.np=null; } if(mine(x.ns)&&x.s==='OPEN'){ x.s=me; x.ns=null; } }, hit=>hit.some(x=>mine(x.np)||mine(x.ns))?'':'Someone already took it');
   if(w.ok) showToast('✅ You are back on');
 }
+// ══ Dispatcher chat (owner, Dec 22 2026) — inside Dispatch Schedule, dispatchers + admins only (database rule) ══
+// dispatchChat/{id}: {kind:'msg',unit,name,text,at}  or a cover request {kind:'ask',…,to,state,lastNudge}.
+// ask.state: waiting (Secondary asked, 15-min server timer runs) · no · alerted (everyone knows) · open (Secondary slot only).
+// Whether the hours are covered is always read from the schedule itself, never from the card. Messages clear after 7 days.
+let _chatDocs=[], _chatStop=null, _chatFor='', _chatRetry=0;
+const _chatStaff=()=>SPLIT_SHIFTS && !!SESSION && ['admin','dispatch'].includes(SESSION.role||'');
+function _chatStart(){
+  const me=_chatStaff()?String(SESSION.unit):'';
+  if(_chatFor && _chatFor!==me){ if(_chatStop) _chatStop(); _chatStop=null; _chatFor=''; _chatDocs=[]; _chatClose(); }
+  if(!me || _chatFor || Date.now()<_chatRetry || typeof firebase==='undefined' || !firebase.auth || !firebase.auth().currentUser) return;
+  _chatFor=me;
+  _chatStop=firebase.firestore().collection('dispatchChat').where('at','>',Date.now()-7*86400000).orderBy('at','desc').limit(150).onSnapshot(q=>{
+    _chatDocs=[]; q.forEach(d=>_chatDocs.unshift({id:d.id,...d.data()})); _chatPaint(); _renderNeeds();
+  }, e=>{ console.warn('dispatcher chat',e); _chatStop=null; _chatFor=''; _chatRetry=Date.now()+30000; });
+}
+const _chatMine=d=>_normUnit(d.unit)===_normUnit(SESSION.unit);
+const _chatSeenKey=()=>'cobc_chat_seen_'+_normUnit(SESSION.unit);
+function _chatUnread(){ let t=0; try{ t=+localStorage.getItem(_chatSeenKey())||0; }catch(e){} return _chatDocs.filter(d=>d.at>t&&!_chatMine(d)).length; }
+function _chatWho(d){ const w=_schedWho(d.name); return 'BC-'+(w.bc||_normUnit(d.unit))+(w.nm?' '+w.nm:''); }
+const _chatTxt=d=>d.kind==='ask'?'🙋 Needs cover '+(d.when||''):d.text||'';
+function _chatBars(){
+  const on=_chatStaff(), n=on?_chatUnread():0, last=_chatDocs[_chatDocs.length-1];
+  const bar=on?'<button type="button" onclick="openDispatchChat()" style="width:100%;box-sizing:border-box;text-align:left;font-family:inherit;cursor:pointer;display:flex;align-items:center;gap:11px;background:rgba(37,99,235,.18);border:1px solid rgba(147,197,253,.5);border-radius:12px;padding:12px 13px;margin-bottom:12px;color:#fff;"><span style="font-size:22px;">💬</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14.5px;font-weight:800;">Dispatcher chat</span><span style="display:block;font-size:12px;color:rgba(255,255,255,.75);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+(last?_rcEsc((_chatMine(last)?'You':_chatWho(last))+': '+_chatTxt(last)):'No messages yet')+'</span></span>'+(n?'<span style="background:#dc2626;border-radius:999px;font-size:12px;font-weight:800;padding:2px 8px;">'+n+'</span>':'')+'<span style="opacity:.7;font-size:18px;">›</span></button>':'';
+  [['schedChatBar',bar],['dispChatBar',n?bar:'']].forEach(([id,h])=>{ const e=document.getElementById(id); if(e&&e.dataset.h!==h){ e.innerHTML=h; e.dataset.h=h; } });
+}
+function openDispatchChat(){
+  if(!_chatStaff()) return;
+  const ov=_partSheet('dispChatSheet','<div style="display:flex;align-items:center;margin-bottom:2px;"><b style="flex:1;font-size:17px;color:#e6c463;">💬 Dispatcher chat</b><button type="button" aria-label="Close" onclick="_chatClose()" style="background:rgba(255,255,255,.12);color:#fff;border:none;border-radius:50%;width:34px;height:34px;font-size:18px;cursor:pointer;">×</button></div><div style="font-size:11.5px;color:rgba(255,255,255,.65);margin-bottom:10px;">Dispatchers and admins only · clears after 7 days</div><div id="chatList" style="flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:120px;"></div><form onsubmit="event.preventDefault();_chatSend();" style="display:flex;gap:8px;margin-top:10px;"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Message dispatchers…" style="flex:1;min-width:0;background:#221e12;border:1px solid rgba(255,255,255,.25);border-radius:12px;padding:12px;font-size:16px;color:#fff;font-family:inherit;"><button type="submit" style="background:#d4a93a;color:#111;border:none;font-family:inherit;font-weight:800;font-size:15px;border-radius:12px;padding:12px 16px;cursor:pointer;">Send</button></form>');
+  const box=ov.firstElementChild; box.style.display='flex'; box.style.flexDirection='column'; box.style.boxSizing='border-box';
+  // keep the typing box above the phone's keyboard
+  const vv=window.visualViewport, fit=()=>{ const h=vv?vv.height:innerHeight; ov.style.top=(vv?vv.offsetTop:0)+'px'; ov.style.bottom='auto'; ov.style.height=h+'px'; box.style.maxHeight=Math.round(h*.86)+'px'; const l=document.getElementById('chatList'); if(l) l.scrollTop=l.scrollHeight; };
+  fit(); if(vv){ vv.addEventListener('resize',fit); ov._off=()=>vv.removeEventListener('resize',fit); }
+  _chatPaint(true);
+}
+function _chatClose(){ const ov=document.getElementById('dispChatSheet'); if(ov){ if(ov._off) ov._off(); ov.remove(); } }
+function _chatPaint(jump){
+  const l=document.getElementById('chatList'); if(!l) return;
+  const low=jump||l.scrollHeight-l.scrollTop-l.clientHeight<60; let day='';
+  const h=_chatDocs.map(d=>{ const t=new Date(d.at), dl=t.toDateString()===new Date().toDateString()?'Today':t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}), me=_chatMine(d);
+    const head=dl!==day?'<div style="text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.55);margin:6px 0 10px;">'+(day=dl)+'</div>':'';
+    if(d.kind==='ask') return head+_askCard(d,t);
+    return head+'<div style="display:flex;flex-direction:column;align-items:'+(me?'flex-end':'flex-start')+';margin-bottom:11px;"><div style="font-size:11px;color:rgba(255,255,255,.65);margin:0 4px 3px;">'+(me?'':_rcEsc(_chatWho(d))+' · ')+_clock(t)+(me?' · <span role="button" onclick="_chatDel(\''+d.id+'\')" style="text-decoration:underline;cursor:pointer;">delete</span>':'')+'</div><div style="max-width:80%;background:'+(me?'#8a6716':'rgba(255,255,255,.12)')+';border-radius:14px;padding:9px 12px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;">'+_rcEsc(d.text)+'</div></div>'; }).join('')||'<div style="text-align:center;color:rgba(255,255,255,.6);font-size:13.5px;padding:26px 0;">No messages yet.</div>';
+  if(l.dataset.h!==h){ l.innerHTML=h; l.dataset.h=h; } if(low) l.scrollTop=l.scrollHeight;
+  if(document.visibilityState==='visible'){ try{ const m=Math.max(0,..._chatDocs.map(d=>d.at)); if(m>(+localStorage.getItem(_chatSeenKey())||0)){ localStorage.setItem(_chatSeenKey(),String(m)); _chatBars(); } }catch(e){} }
+}
+async function _chatSend(){
+  const i=document.getElementById('chatInput'), text=i.value.trim(); if(!text||i.dataset.busy) return; i.dataset.busy='1';
+  try{ await firebase.firestore().collection('dispatchChat').add({kind:'msg',unit:String(SESSION.unit),name:_myScheduleLabel(),text,at:Date.now()}); i.value=''; }
+  catch(e){ console.warn('chat send',e); showToast('⚠️ Not sent — check your connection and try again'); return; } finally{ delete i.dataset.busy; }
+  const units=_onDutyDispatchUnits().filter(u=>_normUnit(u)!==_normUnit(SESSION.unit)).map(String);   // only whoever is on duty is alerted
+  if(units.length) try{ sendPush({target:'units',units,title:'💬 '+_chatWho({name:_myScheduleLabel(),unit:SESSION.unit}),body:text,url:'/cobc-dispatch/?page=dispatch'}); }catch(e){}
+}
+function _chatDel(id){ if(confirm('Delete this message for everyone?')) firebase.firestore().collection('dispatchChat').doc(id).delete().catch(()=>showToast('⚠️ Not deleted — try again')); }
+// ── Cover request card ──
+function _askOf(x){ const id=x&&x.np&&x.np.ask; return id?_chatDocs.find(d=>d.id===id)||null:null; }
+const _askedMe=d=>!!(d&&d.to&&_normUnit(d.to)===_normUnit(SESSION.unit)&&d.state!=='no');
+const _askLine=d=>!d||!d.to?'':d.state==='no'?' · '+_rcEsc(d.toName)+' can\'t either':' · Waiting for '+(_askedMe(d)?'you':_rcEsc(d.toName));
+function _askBtns(id,st){ return '<button type="button" onclick="_askYes(\''+id+'\')" style="'+st+'background:#16a34a;color:#fff;">Yes, I\'ll be Primary</button><button type="button" onclick="_askNo(\''+id+'\')" style="'+st+'background:rgba(255,255,255,.16);color:#fff;">I can\'t</button>'; }
+// Hours of this request that are still open, straight from the schedule.
+function _askOpen(d){ return _partsOf(d.ds,d.si).filter(x=>[x.np,x.ns].some(n=>n&&n.ask===d.id)&&!_partOver(d.ds,d.si,x)); }
+function _askCard(d,t){
+  const left=_askOpen(d), over=d.end<=Date.now(), st='border:none;border-radius:9px;padding:9px 12px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;';
+  let line, btn='';
+  if(!left.length){
+    const k=/Primary/.test(d.role)?'p':'s', who=over?[]:[...new Set(_partsOf(d.ds,d.si).filter(x=>x.a<d.b&&x.b>d.a).map(x=>x[k]))].filter(n=>n!=='OPEN');
+    line=over?'This shift is over':who.length?'✅ Covered by '+who.map(_rcEsc).join(' + '):'Request removed';
+  }else{
+    line=d.state==='waiting'?'⏳ Waiting for '+_rcEsc(d.toName)+'. Everyone is alerted if there is no answer in 15 minutes.':d.state==='no'?_rcEsc(d.toName)+' can\'t either. Everyone was alerted.':d.state==='alerted'?(d.to?'⏳ Still waiting for '+_rcEsc(d.toName)+'. Everyone was alerted.':'Everyone was alerted.'):'Primary is still on, so no alert was sent.';
+    const x=left[0], b=left[left.length-1].b;
+    if(_askedMe(d)) btn=_askBtns(d.id,st);
+    else{
+      if(d.to&&d.state!=='no') btn+='<button type="button" onclick="_askNudge(\''+d.id+'\')" style="'+st+'background:#d4a93a;color:#111;">👋 Nudge '+_rcEsc('BC-'+_normUnit(d.to))+'</button>';
+      btn+=_chatMine(d)?'<button type="button" onclick="_needBack(\''+d.ds+'\','+d.si+','+x.a+','+b+')" style="'+st+'background:rgba(255,255,255,.16);color:#fff;">I can make it</button>':'<button type="button" onclick="_takeSheet(\''+d.ds+'\','+d.si+','+x.a+','+x.b+')" style="'+st+'background:#16a34a;color:#fff;">I\'ll cover</button>';
+    }
+  }
+  return '<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:13px;padding:11px 12px;margin-bottom:12px;'+(left.length?'':'opacity:.75;')+'"><div style="font-size:11px;color:rgba(255,255,255,.65);">'+_rcEsc(_chatWho(d))+' · '+_clock(t)+'</div><div style="font-size:14.5px;font-weight:800;margin:2px 0;">🙋 Can\'t make '+_rcEsc(d.when)+'</div><div style="font-size:12.5px;color:#fde68a;">'+_rcEsc(d.role)+(d.note?' · “'+_rcEsc(d.note)+'”':'')+'</div><div style="font-size:12.5px;color:rgba(255,255,255,.85);margin-top:5px;line-height:1.4;">'+line+(d.nudgedBy&&left.length&&d.state!=='no'?'<br>👋 Last nudge: '+_rcEsc(d.nudgedBy)+', '+_clock(new Date(d.lastNudge)):'')+'</div>'+(btn?'<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">'+btn+'</div>':'')+'</div>';
+}
+// Change a card only if it is still what this phone thinks (two people or the server can act at once).
+async function _askSet(id,test,change){
+  const ref=firebase.firestore().collection('dispatchChat').doc(id);
+  return firebase.firestore().runTransaction(async tx=>{ const s=await tx.get(ref), d=s.data(); if(!d||!test(d)) return null; tx.update(ref,change); return {id,...d}; });
+}
+async function _askYes(id){
+  const d=_chatDocs.find(x=>x.id===id); if(!d) return; const me=_myScheduleLabel(), left=_askOpen(d);
+  if(!left.length){ showToast('Those hours are already covered'); return; }
+  const w=await _writeRange(d.ds,d.si,left[0].a,left[left.length-1].b, x=>{ if(x.np&&x.np.ask===id){ x.p=me; x.np=null; if(_isMe(x.s)) x.s='OPEN'; } }, hit=>hit.some(x=>x.np&&x.np.ask===id)?'':'Those hours are already covered');
+  if(!w.ok) return;
+  try{ sendPush({target:'units',units:[_normUnit(d.unit)],title:'✅ Your shift is covered',body:_askWhen(d)+' · Primary · '+me,url:'/cobc-dispatch/?page=dispatch'}); }catch(e){}
+  _chatPaint(); showToast('✅ You are Primary '+_askWhen(d));
+}
+async function _askNo(id){
+  let d; try{ d=await _askSet(id,x=>x.state!=='no',{state:'no'}); }catch(e){ console.warn('ask no',e); showToast('⚠️ Not saved — check your connection and try again'); return; }
+  if(!d) return; if(d.state==='waiting') _needAlertAll(d); showToast('OK — everyone else was alerted');
+}
+async function _askNudge(id){
+  let d; try{ d=await _askSet(id,x=>x.state!=='no'&&Date.now()-(x.lastNudge||0)>120000,{lastNudge:Date.now(),nudgedBy:_chatWho({name:_myScheduleLabel(),unit:SESSION.unit})}); }catch(e){ console.warn('nudge',e); showToast('⚠️ Not sent — check your connection and try again'); return; }
+  if(!d){ showToast('Someone just nudged — wait 2 minutes'); return; }
+  _askPush(d,true); showToast('👋 Nudged '+d.toName);
+}
 // ── Showing it ──
 function _partBtns(ds,si,x,big){
   if(!['admin','dispatch'].includes((SESSION&&SESSION.role)||'')||_partOver(ds,si,x)) return '';
   const st='border:none;border-radius:8px;padding:'+(big?'9px 13px':'7px 10px')+';font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;';
   if([x.np,x.ns].some(n=>n&&_normUnit(n.by)===_normUnit(SESSION.unit))) return '<button type="button" onclick="_needBack(\''+ds+'\','+si+','+x.a+','+x.b+')" style="'+st+'background:rgba(255,255,255,.14);color:#fff;">I can make it</button>';
+  if(_askedMe(_askOf(x)) && _isMe(x.s)) return '<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">'+_askBtns(x.np.ask,st)+'</div>';
   return x.p==='OPEN'||x.np||x.ns?'<button type="button" onclick="_takeSheet(\''+ds+'\','+si+','+x.a+','+x.b+')" style="'+st+'background:#16a34a;color:#fff;">I\'ll cover</button>':big||(_isMe(x.p)&&x.s!=='OPEN')?'':'<button type="button" onclick="_takeSheet(\''+ds+'\','+si+','+x.a+','+x.b+')" style="'+st+'background:rgba(34,197,94,.22);color:#bbf7d0;">Take</button>';
 }
-const _needWhy=x=>{ const n=x.np||x.ns; return n?_rcEsc(n.name)+' can\'t make it'+(n.note?': “'+_rcEsc(n.note)+'”':''):''; };
+const _needWhy=x=>{ const n=x.np||x.ns; return n?_rcEsc(n.name)+' can\'t make it'+(n.note?': “'+_rcEsc(n.note)+'”':'')+_askLine(_askOf(x)):''; };
 function _dayParts(ds,si){
   return _partsOf(ds,si).map(x=>'<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12);'+(_partOver(ds,si,x)?'opacity:.5;':'')+'"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:800;color:#e6c463;">'+_rangeTxt(si,x.a,x.b)+'</div><div style="font-size:16px;font-weight:800;color:'+(x.p==='OPEN'?'#fbbf24':'#fff')+';">'+_rcEsc(x.p==='CHIEFS'?'Chiefs':x.p)+'</div>'
     +(x.p==='CHIEFS'?'':'<div style="font-size:12.5px;font-weight:'+(x.s==='OPEN'?'700;color:#fbbf24':'500;color:rgba(255,255,255,.7)')+';">Secondary: '+_rcEsc(x.s)+'</div>')+(_needWhy(x)?'<div style="font-size:12px;color:#fde68a;margin-top:2px;">'+_needWhy(x)+'</div>':'')+'</div>'+_partBtns(ds,si,x)+'</div>').join('');
@@ -19718,6 +19836,7 @@ function _openNeeds(){
   return out;
 }
 function _renderNeeds(){
+  try{ _chatStart(); _chatBars(); }catch(e){ console.warn('chat',e); }
   const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), list=SPLIT_SHIFTS&&staff?_openNeeds():[];
   const row=n=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(n.ds,n.si)+' · '+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+_partBtns(n.ds,n.si,n.x,true)+'</div>';
   const html=list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">🙋 Dispatcher needed ('+list.length+')</div>'+list.map(row).join('')+'</div>':'';
