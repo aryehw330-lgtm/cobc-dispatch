@@ -3912,10 +3912,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612212006';
-const APP_BUILD = 'Build 2026-12-21 20:06';
+const APP_BUILD_ID = '202612212101';
+const APP_BUILD = 'Build 2026-12-21 21:01';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-21', notes:['Dispatchers on shift (Primary or Secondary): tapping a new-call alert now opens Dispatch instead of Open Calls. Open Calls is still one tap away.'] },
+  { date:'2026-12-21', notes:['Dispatchers: Equip now shows every item, including what is out and who has it, and you can sign any item in or out. Marking items OK and editing stay admin only.'] },
   { date:'2026-12-21', notes:['Equip → new 📍 Locations tab with the same addresses.'] },
   { date:'2026-12-21', notes:['Info → Storage locations: Englewood Garage, Walraven Garage and the TVAC Trailer always show with their address. Tap the address to open Google Maps, Waze or Apple Maps.'] },
   { date:'2026-12-21', notes:['Equip: tap any item in the list (At a Glance) to open its sign in / out card, already set to Check IN or Check OUT.'] },
@@ -7834,8 +7836,8 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 // Everyone else — dispatchers included — gets the simple Available + My items view.
 function _eqMemberView(){
   const r=(typeof SESSION!=='undefined'&&SESSION&&SESSION.role)||'';
-  if(r==='admin') return false;
-  try{ if(typeof _myRoleStr==='function' && _myRoleStr().includes('equipment team')) return false; }catch(e){}
+  if(r==='admin' || r==='dispatch') return false;   // Dec 21 2026 (owner): dispatchers see everything and sign in/out for anyone; no editing
+  try{ if(typeof _myRoleStr==='function' && (_myRoleStr().includes('equipment team') || _myRoleStr().includes('dispatch'))) return false; }catch(e){}
   return true;
 }
 // Car booking (car shifts) switch — OFF for now (Nov 2026, nobody uses it). The code stays;
@@ -8918,6 +8920,16 @@ function tapTab(tab){
     return;
   }
   showTab(tab);
+}
+// Is the signed-in person the on-duty Primary ('p') or Secondary ('s') right now? (schedule, fill-ins, manual on-duty)
+function _onShiftNow(){
+  try{
+    const r=_mySlotRoleAt(getShiftIndexNow(), _schedDayNow()); if(r) return r;
+    const me=String((SESSION&&SESSION.unit)||'').replace(/^BC-?/i,'').replace(/^0+/,''); if(!me) return null;
+    if(_shiftUnitOf((STATE.onDuty||{}).name)===me) return 'p';     // manual on-duty when the schedule slot is OPEN
+    if(_shiftUnitOf((STATE.onDuty2||{}).name)===me) return 's';
+  }catch(e){}
+  return null;
 }
 function showTab(tab) {
   TABS.forEach(t=>{
@@ -13360,7 +13372,9 @@ function tryOpenPendingDeepLink() {
   // Everyone lands on Open Calls; a staff alert (member request) lands dispatchers/admins on Dispatch.
   const _pg = window._pendingDeepPage; window._pendingDeepPage = null;
   try { hideModal('callDetailModal'); } catch(e) {}
-  const _tab = (_pg === 'dispatch' && isDispatchRole()) ? 'dispatch' : 'home';
+  // Dec 21 2026 (owner): the on-duty Primary/Secondary lands on Dispatch for every alert, not Open Calls.
+  let _onShift=null; try{ _onShift=_onShiftNow(); }catch(e){}
+  const _tab = (isDispatchRole() && (_pg === 'dispatch' || _onShift)) ? 'dispatch' : 'home';
   try{ _tapLog('deepLink tab='+_tab+' pg='+_pg+' staff='+isDispatchRole()+' found='+!!call); }catch(e){}
   try { showTab(_tab); } catch(e) {}
   if (call && call.status === 'done') showToast('That call has already been completed');
@@ -22079,7 +22093,7 @@ function renderInventory() {
         <button style="padding:11px;background:var(--navy);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;" onclick="openCheckout(${e.row||0},'IN')">Check IN</button>
         <button style="padding:11px;background:var(--red);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;" onclick="openCheckout(${e.row||0},'OUT')">Check OUT</button>
       </div>`:''}
-      ${canEdit&&['Missing','Damaged','Need More'].includes(e.equipStatus)?`<button style="width:100%;margin-top:6px;padding:8px;background:#fff;color:var(--green);border:2px solid var(--green);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;" onclick="resetEqStatus(${e.row||0})">Mark as OK</button>`:''}
+      ${canEdit&&_canUseChecklist()&&['Missing','Damaged','Need More'].includes(e.equipStatus)?`<button style="width:100%;margin-top:6px;padding:8px;background:#fff;color:var(--green);border:2px solid var(--green);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;" onclick="resetEqStatus(${e.row||0})">Mark as OK</button>`:''}
       ${SESSION.role==='admin'?'':''}
     </div>`;
   }).join('');
