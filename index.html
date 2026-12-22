@@ -19836,7 +19836,7 @@ function _openNeeds(){
   return out;
 }
 function _renderNeeds(){
-  try{ _chatStart(); _chatBars(); }catch(e){ console.warn('chat',e); }
+  try{ _chatStart(); _chatBars(); _chatPaint(); }catch(e){ console.warn('chat',e); }
   const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), list=SPLIT_SHIFTS&&staff?_openNeeds():[];
   const row=n=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(n.ds,n.si)+' · '+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+_partBtns(n.ds,n.si,n.x,true)+'</div>';
   const html=list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">🙋 Dispatcher needed ('+list.length+')</div>'+list.map(row).join('')+'</div>':'';
