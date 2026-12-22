@@ -19543,7 +19543,7 @@ function clearAllSchedOverrides(){
 
 
 // ══ Split shifts + "I can't make it" (owner + dispatchers, Dec 22 2026) ══════════════════
-// One date's shift can be cut into parts (30-minute steps). Stored with that date's fill-in:
+// One date's shift can be cut into parts (to the minute). Stored with that date's fill-in:
 //   overrides[date][shift] = { p, s, parts:[{a,b,p,s,np,ns}] }   a/b = minutes from the shift's start,
 //   np/ns = why Primary / Secondary is open: {by,name,note,at}. No parts = the whole shift, as before.
 // The weekly schedule never changes. p/s outside parts = first person covering (for anything that can't read parts).
@@ -19627,12 +19627,22 @@ function _partSheet(id, html){
   ov.innerHTML='<div style="background:#16140d;border:1px solid rgba(230,196,99,.4);border-radius:18px 18px 0 0;width:100%;max-width:480px;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.5);color:#fff;">'+html+'</div>';
   document.body.appendChild(ov); return ov;
 }
+// Any minute (owner, Dec 22): the phone's own time picker. Times are turned into minutes from the shift's start.
 function _fromTo(si,a,b,lo,hi){
-  const st='flex:1;min-width:0;padding:12px 10px;border-radius:10px;background:#221e12;color:#fff;border:1px solid rgba(230,196,99,.45);font-family:inherit;font-size:16px;font-weight:800;';
-  const opts=(from,to,sel)=>{ let h=''; for(let m=from;m<=to;m+=30) h+='<option value="'+m+'"'+(m===sel?' selected':'')+'>'+_minClock(si,m)+'</option>'; return h; };
-  return '<div style="display:flex;align-items:center;gap:10px;margin:0 0 14px;"><select id="ptFrom" aria-label="From" style="'+st+'">'+opts(lo,hi-30,a)+'</select><b>to</b><select id="ptTo" aria-label="To" style="'+st+'">'+opts(lo+30,hi,b)+'</select></div>';
+  const st='flex:1;min-width:0;box-sizing:border-box;padding:12px 10px;border-radius:10px;background:#221e12;color:#fff;color-scheme:dark;border:1px solid rgba(230,196,99,.45);font-family:inherit;font-size:16px;font-weight:800;';
+  const v=m=>{ const d=new Date(_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start.getTime()+m*60000); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  return '<div id="ptRange" data-si="'+si+'" data-lo="'+lo+'" data-hi="'+hi+'" style="display:flex;align-items:center;gap:10px;margin:0 0 6px;"><input type="time" id="ptFrom" aria-label="From" value="'+v(a)+'" style="'+st+'"><b>to</b><input type="time" id="ptTo" aria-label="To" value="'+v(b)+'" style="'+st+'"></div>'
+    +'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-bottom:14px;">Any time between '+_minClock(si,lo)+' and '+_minClock(si,hi)+', to the minute.</div>';
 }
-function _readRange(){ const a=+document.getElementById('ptFrom').value, b=+document.getElementById('ptTo').value; if(b<=a){ showToast('⚠️ "To" must be after "From"'); return null; } return {a,b}; }
+function _readRange(){
+  const r=document.getElementById('ptRange'), si=+r.dataset.si, lo=+r.dataset.lo, hi=+r.dataset.hi, st=_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start, s0=st.getHours()*60+st.getMinutes();
+  const off=id=>{ const m=String(document.getElementById(id).value||'').match(/^(\d{1,2}):(\d{2})/); return m?((+m[1]*60+ +m[2])-s0+1440)%1440:NaN; };
+  const a=off('ptFrom'), b=off('ptTo');
+  if(isNaN(a)||isNaN(b)){ showToast('⚠️ Pick both times'); return null; }
+  if(a<lo||a>hi||b<lo||b>hi){ showToast('⚠️ Pick times between '+_minClock(si,lo)+' and '+_minClock(si,hi)); return null; }
+  if(b<=a){ showToast('⚠️ "To" must be after "From"'); return null; }
+  return {a,b};
+}
 const _ptBtn=(t,sub,fn,gold)=>'<button type="button" onclick="'+fn+'" style="width:100%;text-align:left;background:'+(gold?'linear-gradient(180deg,rgba(230,196,99,.24),rgba(230,196,99,.1))':'rgba(255,255,255,.06)')+';border:1px solid '+(gold?'rgba(230,196,99,.5)':'rgba(255,255,255,.15)')+';border-radius:12px;padding:13px 16px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;"><div style="font-size:15px;font-weight:800;'+(gold?'color:#e6c463;':'')+'">'+t+'</div>'+(sub?'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-top:2px;">'+sub+'</div>':'')+'</button>';
 const _ptCancel=id=>'<button type="button" onclick="document.getElementById(\''+id+'\').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.65);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Cancel</button>';
 // ── Take: whole shift or part of it ──
@@ -19661,7 +19671,7 @@ async function _takeGo(ds,si,k){
 // ── I can't make it: opens those hours and alerts the other dispatchers ──
 function _needSheet(ds,si){
   const mine=_partsOf(ds,si).filter(x=>!_partOver(ds,si,x)&&(_isMe(x.p)||_isMe(x.s))); if(!mine.length) return;
-  const m=Math.max(0,Math.floor((Date.now()-_shiftTimes(DISPATCH_SCHEDULE[si],_dayOf(ds)).start.getTime())/1800000)*30);   // already started: from the current half hour
+  const m=Math.max(0,Math.floor((Date.now()-_shiftTimes(DISPATCH_SCHEDULE[si],_dayOf(ds)).start.getTime())/60000));   // already started: from this minute
   const lo=Math.max(m,mine[0].a), hi=mine[mine.length-1].b;
   _partSheet('needSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">🙋 I can\'t make it · '+_needDay(ds,si)+'</div><div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:12px;">Which hours do you need covered? You keep the rest.</div>'
     +_fromTo(si,lo,hi,lo,hi)
