@@ -2361,6 +2361,13 @@ textarea.input{min-height:80px;resize:vertical;}
               <button id="chatToggleBtn" style="flex-shrink:0;padding:11px 18px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="toggleDispatchChat()">Turn off</button>
             </div>
           </div>
+          <!-- OPEN SLOT ALERT -->
+          <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
+            <div style="font-size:15px;font-weight:800;color:#fff;">📅 Open Slot Alert</div>
+            <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.5;margin:2px 0 10px;">Every day at 7 AM, if a shift that day has nobody on (no Primary and no Secondary), one alert goes to:</div>
+            <select id="openSlotTo" aria-label="Who gets the open slot alert" onchange="_openSlotSave()" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#221e12;color:#fff;border:1px solid rgba(230,196,99,.45);font-family:inherit;font-size:16px;font-weight:700;"><option value="off">Nobody (off)</option><option value="admins">Admins only</option><option value="staff">All dispatchers + admins</option><option value="pick">People I choose</option></select>
+            <div id="openSlotPick" style="display:none;margin-top:10px;max-height:260px;overflow-y:auto;"></div>
+          </div>
           <!-- TEST MODE -->
           <div style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
@@ -3930,10 +3937,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221227';
-const APP_BUILD = 'Build 2026-12-22 12:27';
+const APP_BUILD_ID = '202612221257';
+const APP_BUILD = 'Build 2026-12-22 12:57';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-22', notes:['Admins: new 📅 Open Slot Alert setting. Choose who is alerted at 7 AM when a shift that day has nobody on. It is off until an admin turns it on.'] },
   { date:'2026-12-22', notes:['Dispatchers and admins: new 💬 Dispatcher chat in Dispatch Schedule. Only dispatchers and admins can see it, and only whoever is on duty is alerted. Need a shift covered? Tap “Ask for coverage” to alert all dispatchers and admins. Messages clear after 7 days.'] },
   { date:'2026-12-22', notes:['Android app (version 1.4.0 and up): warns you if the battery saver can stop your call alerts, with a button straight to the setting.'] },
   { date:'2026-12-21', notes:['New: Settings → 🔔 Check my alerts. A one-minute test that call alerts reach your phone with the app closed. Android phones are shown how to turn off the battery saver for COBC first.'] },
@@ -23321,6 +23329,7 @@ function subscribeAppFlags(){
     firebase.firestore().collection('config').doc('appFlags').onSnapshot(doc=>{
       const d = doc.exists ? (doc.data()||{}) : {};
       window._testMode = !!d.testMode;
+      window._openSlots = d.openSlots||{to:'off',units:[]}; _openSlotPaint();
       window._chatOff = !!d.chatOff; _chatTick(); _chatSwitchPaint();
       try{ _renderTestModeBanner(); }catch(e){}
       try{ const t=document.getElementById('testModeToggleState'); if(t) t.textContent = window._testMode?'ON':'OFF'; }catch(e){}
@@ -23335,6 +23344,21 @@ async function toggleDispatchChat(){
   if(!confirm(off?'Hide the dispatcher chat for everyone?':'Show the dispatcher chat to all dispatchers and admins?')) return;
   try{ await firebase.firestore().collection('config').doc('appFlags').set({chatOff:off, chatBy:String(SESSION.unit||''), chatAt:Date.now()}, {merge:true}); window._chatOff=off; _chatTick(); _chatSwitchPaint(); showToast(off?'Dispatcher chat is hidden for everyone':'✅ Dispatcher chat is on'); }
   catch(e){ console.warn('chat switch',e); showToast('⚠️ Not saved — check your connection and try again'); }
+}
+// Who gets the 7 AM "nobody on" alert — admins choose (server: openSlotsMorning reads this).
+function _openSlotPaint(){
+  const o=window._openSlots||{to:'off',units:[]}, sel=document.getElementById('openSlotTo'), box=document.getElementById('openSlotPick'); if(!sel||!box) return;
+  sel.value=o.to||'off'; box.style.display=o.to==='pick'?'block':'none'; if(o.to!=='pick') return;
+  const on=new Set((o.units||[]).map(_normUnit)), seen=new Set();
+  box.innerHTML=(STATE.members||[]).filter(m=>/dispatch|admin/i.test(String(m.roleStr||'')+' '+String(m.role||m.status||''))).map(m=>({u:_normUnit(m.unit||m.id),n:String(m.name||[m.firstName||m.first,m.lastName||m.last].filter(Boolean).join(' ')||'')})).filter(m=>m.u&&!seen.has(m.u)&&seen.add(m.u)).sort((a,b)=>(+a.u||9999)-(+b.u||9999)).map(m=>'<label style="display:flex;align-items:center;gap:11px;padding:10px 4px;border-bottom:1px solid rgba(255,255,255,.1);font-size:14px;color:#fff;cursor:pointer;"><input type="checkbox" value="'+_rcEsc(m.u)+'"'+(on.has(m.u)?' checked':'')+' onchange="_openSlotSave()" style="width:20px;height:20px;accent-color:#d4a93a;"><b>BC-'+_rcEsc(m.u)+'</b> '+_rcEsc(m.n)+'</label>').join('');
+}
+async function _openSlotSave(){
+  if((SESSION.role||'')!=='admin'){ showToast('Admin only'); _openSlotPaint(); return; }
+  const was=window._openSlots||{to:'off',units:[]}, to=document.getElementById('openSlotTo').value, boxes=[...document.querySelectorAll('#openSlotPick input')];
+  const next={to,units:was.to==='pick'&&to==='pick'&&boxes.length?boxes.filter(b=>b.checked).map(b=>b.value):(was.units||[]),by:String(SESSION.unit||''),at:Date.now()};
+  window._openSlots=next; if(was.to!==to) _openSlotPaint();
+  try{ await firebase.firestore().collection('config').doc('appFlags').set({openSlots:next},{merge:true}); showToast(to==='pick'&&!next.units.length?'Now tap the people who should get it':'✅ Saved'); }
+  catch(e){ console.warn('open slot setting',e); window._openSlots=was; _openSlotPaint(); showToast('⚠️ Not saved — check your connection and try again'); }
 }
 async function toggleTestMode(){
   if((SESSION.role||'')!=='admin' && (SESSION.role||'')!=='dispatch'){ showToast('Admin/dispatch only'); return; }
