@@ -3909,10 +3909,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612211252';
-const APP_BUILD = 'Build 2026-12-21 12:52';
+const APP_BUILD_ID = '202612211930';
+const APP_BUILD = 'Build 2026-12-21 19:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-21', notes:['Info → Storage locations: Englewood Garage, Walraven Garage and the TVAC Trailer always show with their address. Tap the address to open Google Maps, Waze or Apple Maps.'] },
   { date:'2026-12-21', notes:['Equip: tap any item in the list (At a Glance) to open its sign in / out card, already set to Check IN or Check OUT.'] },
   { date:'2026-12-21', notes:['The header sits a little lower under the clock, so the COBC title is clear on iPhone.'] },
   { date:'2026-12-21', notes:['Dispatchers: the last tab at the bottom is now called Settings. Only admins see Admin.'] },
@@ -16562,12 +16563,12 @@ const INFO_LOCATIONS={
   'tvac trailer':                { name:'TVAC Trailer',     address:'855 Windsor Road, Teaneck', nav:'40.890120, -74.018241' },
   'walraven garage':             { name:'Walraven Garage',  address:'73 Walraven Drive, Teaneck' },
 };
-function _infoLoc(l){ const k=String(l||'').trim().toLowerCase(); return INFO_LOCATIONS[k] || { name:String(l||'').trim(), address:'' }; }
+function _infoLoc(l){ const k=String(l||'').trim().toLowerCase(); return INFO_LOCATIONS[k] || Object.values(INFO_LOCATIONS).find(d=>d.name.toLowerCase()===k) || { name:String(l||'').trim(), address:'' }; }
 // Where "Directions" goes for a storage location: a street address as-is; otherwise the
 // matching saved map point from dispatch's Common Locations (e.g. "Tvac Trailer").
 function _infoNavTarget(l){
   l=String(l||'').trim(); if(!l) return '';
-  const d=INFO_LOCATIONS[l.toLowerCase()]; if(d) return d.nav || d.address;
+  const d=INFO_LOCATIONS[l.toLowerCase()] || Object.values(INFO_LOCATIONS).find(x=>x.name.toLowerCase()===l.toLowerCase()); if(d) return d.nav || d.address;
   if(/^\d+\s+[A-Za-z]/.test(l)) return l;
   try{
     const key=l.toLowerCase();
@@ -16674,8 +16675,12 @@ function renderInfoTab(){
     const locs=Object.keys(r.locs).map(l=>chip(esc(_infoLoc(l).name)+(r.locs[l]>1?' ×'+r.locs[l]:''))).join('');
     return `<div style="padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="display:flex;justify-content:space-between;gap:8px;"><b>🛞 ${esc(sz)}</b><span style="font-weight:800;color:${r.n?'#86efac':'#fca5a5'};">${r.n?r.n+' available':'none available'}</span></div>${locs?'<div>'+locs+'</div>':''}</div>`; }).join('');
   const locs={};
-  eq.filter(e=>e.equipStatus!=='Not Active' && !(typeof isCarItem==='function'&&isCarItem(e.name))).forEach(e=>{ const l=(e.location||'').trim(); if(!l || _infoHiddenLoc(l)) return; if(!(l in locs)) locs[l]=0; if(_infoAvailable(e)) locs[l]++; });
-  const locRows=Object.keys(locs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((l,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="min-width:0;"><b>📍 ${esc(_infoLoc(l).name)}</b>${_infoLoc(l).address?`<div style="font-size:12.5px;color:rgba(255,255,255,.82);font-weight:600;">${esc(_infoLoc(l).address)}</div>`:''}<div style="font-size:12px;color:var(--text3);">${locs[l]} item${locs[l]===1?'':'s'} available</div></div>${_infoNavTarget(l)?`<button class="btn-sm btn-ghost" style="flex-shrink:0;" data-loc="${esc(_infoNavTarget(l))}" onclick="openMaps(this.dataset.loc)">🗺 Directions</button>`:''}</div>`).join('');
+  // The 3 main places always show, even before equipment loads (owner, Dec 21 2026). Equipment adds counts + any other spot.
+  Object.keys(INFO_LOCATIONS).forEach(k=>{ const hit=Object.keys(locs).find(x=>x.toLowerCase()===k); if(!hit) locs[INFO_LOCATIONS[k].name]=eq.length?0:null; });
+  eq.filter(e=>e.equipStatus!=='Not Active' && !(typeof isCarItem==='function'&&isCarItem(e.name))).forEach(e=>{ let l=(e.location||'').trim(); if(!l || _infoHiddenLoc(l)) return;
+    const d=INFO_LOCATIONS[l.toLowerCase()]; if(d && d.name in locs && !(l in locs)) delete locs[d.name];
+    if(!(l in locs) || locs[l]==null) locs[l]=0; if(_infoAvailable(e)) locs[l]++; });
+  const locRows=Object.keys(locs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((l,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="min-width:0;"><b>📍 ${esc(_infoLoc(l).name)}</b>${_infoLoc(l).address?(_infoNavTarget(l)?`<a href="#" data-loc="${esc(_infoNavTarget(l))}" onclick="event.preventDefault();openMaps(this.dataset.loc)" style="display:inline-block;font-size:12.5px;color:#93c5fd;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 0;">${esc(_infoLoc(l).address)}</a>`:`<div style="font-size:12.5px;color:rgba(255,255,255,.82);font-weight:600;">${esc(_infoLoc(l).address)}</div>`):''}${locs[l]==null?'':`<div style="font-size:12px;color:var(--text3);">${locs[l]} item${locs[l]===1?'':'s'} available</div>`}</div>${_infoNavTarget(l)?`<button class="btn-sm btn-ghost" style="flex-shrink:0;" data-loc="${esc(_infoNavTarget(l))}" onclick="openMaps(this.dataset.loc)">🗺 Directions</button>`:''}</div>`).join('');
   el.innerHTML=`
     <div class="section-label">💳 Donate</div>
     <div class="card" style="margin-bottom:12px;text-align:center;">
