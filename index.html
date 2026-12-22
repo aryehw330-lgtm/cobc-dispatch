@@ -3939,8 +3939,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221524';
-const APP_BUILD = 'Build 2026-12-22 15:24';
+const APP_BUILD_ID = '202612221535';
+const APP_BUILD = 'Build 2026-12-22 15:35';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
@@ -19764,7 +19764,7 @@ function _takeSheet(ds,si,a,b){
   const now=ps.map(x=>'<div>'+_rangeTxt(si,x.a,x.b)+': <b>'+_rcEsc(x.p==='OPEN'?'OPEN':x.p)+'</b>'+(x.s&&x.s!=='OPEN'?' · Secondary '+_rcEsc(x.s):'')+'</div>').join('');
   const go=m=>'_takeGo(\''+ds+'\','+si+',\''+m+'\')';
   _partSheet('takeSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">Take a shift · '+_needDay(ds,si)+'</div><div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:12px;line-height:1.5;">'+now+'</div><div style="font-size:12px;font-weight:700;margin-bottom:6px;color:rgba(255,255,255,.75);">Which hours can you do?</div>'
-    +_fromTo(si,a,b,0,len)+_ptBtn('Take as Primary','This date only.',go('p'),true)+_ptBtn('Take as Secondary','This date only.',go('s'))+_ptCancel('takeSheet'));
+    +_fromTo(si,a,b,0,len)+_ptBtn('Take as Primary','This date only.',go('p'),true)+_ptBtn('Take as Secondary','This date only.',go('s'))+(SESSION.role==='admin'?'':'<div id="takePerm" style="text-align:center;font-size:12.5px;color:rgba(255,255,255,.7);margin:2px 0 4px;">Want this shift every week? Contact an admin.</div>')+_ptCancel('takeSheet'));
 }
 async function _takeGo(ds,si,k){
   const r=_readRange(); if(!r) return;
