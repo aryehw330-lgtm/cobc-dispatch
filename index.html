@@ -3939,8 +3939,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221349';
-const APP_BUILD = 'Build 2026-12-22 13:49';
+const APP_BUILD_ID = '202612221402';
+const APP_BUILD = 'Build 2026-12-22 14:02';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
@@ -9063,6 +9063,7 @@ function clearSyncError() {
 // the server (dispatchChatClean). {kind:'ask'} = a cover request card, see _askCard.
 function _clock(d){ const m=d.getMinutes(), h=d.getHours(); return (h%12||12)+(m?':'+String(m).padStart(2,'0'):'')+' '+(h<12?'AM':'PM'); }
 function _partSheet(id, html){
+  try{ _schedUndoClose(); }catch(e){}   // the Undo bar sat on top of this sheet's buttons
   const old=document.getElementById(id); if(old) old.remove();
   const ov=document.createElement('div'); ov.id=id;
   ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
@@ -19716,20 +19717,40 @@ function _isMe(label){ const u=_schedUnitOf(label); return !!u && u===_myUnitNum
 function _partOver(ds,si,x){ return _shiftTimes(DISPATCH_SCHEDULE[si],_dayOf(ds)).start.getTime()+x.b*60000<=Date.now(); }
 function _canNeed(ds,si){ return ['admin','dispatch'].includes((SESSION&&SESSION.role)||'') && _partsOf(ds,si).some(x=>!_partOver(ds,si,x)&&(_isMe(x.p)||_isMe(x.s))); }
 // ── Small sheet with From / To pickers ──
-// Any minute (owner, Dec 22): the phone's own time picker. Times are turned into minutes from the shift's start.
+// Any minute, but only inside the shift (owner, Dec 22): an hour list + a minute list that stop where the shift does. The
+// phone's own clock picker let people pick 5:05 for a shift that ends at 5. #ptFrom / #ptTo hold the picked HH:MM.
+const _pt2=n=>String(n).padStart(2,'0'), _ptDay0=si=>{ const d=_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start; return d.getHours()*60+d.getMinutes(); };
+function _ptMins(h,lo,hi,sel){ let o=''; for(let m=Math.max(0,lo-h*60);m<=Math.min(59,hi-h*60);m++) o+='<option value="'+m+'"'+(m===sel?' selected':'')+'>:'+_pt2(m)+'</option>'; return o; }
+function _ptPick(id,label,si,m,lo,hi){   // m, lo, hi = minutes from the shift's start
+  const z=_ptDay0(si), L=z+lo, H=z+hi, t=Math.min(H,Math.max(L,z+m)), h=Math.floor(t/60); let hrs='';
+  for(let k=Math.floor(L/60);k<=Math.floor(H/60);k++) hrs+='<option value="'+k+'"'+(k===h?' selected':'')+'>'+((k%12)||12)+' '+(k%24<12?'AM':'PM')+'</option>';
+  const st='min-width:0;border:none;background:transparent;color:#fff;color-scheme:dark;font-family:inherit;font-size:16px;font-weight:800;padding:13px 0;text-align:center;text-align-last:center;-webkit-appearance:none;appearance:none;cursor:pointer;';
+  return '<div id="'+id+'Box" style="flex:1;min-width:0;display:flex;border-radius:10px;background:#221e12;border:1px solid rgba(230,196,99,.45);overflow:hidden;"><select id="'+id+'H" aria-label="'+label+' hour" onchange="_ptSet(\''+id+'\','+L+','+H+',true)" style="flex:1.25;'+st+'">'+hrs+'</select><select id="'+id+'M" aria-label="'+label+' minutes" onchange="_ptSet(\''+id+'\','+L+','+H+')" style="flex:1;border-left:1px solid rgba(230,196,99,.3)!important;'+st+'">'+_ptMins(h,L,H,t%60)+'</select><input type="hidden" id="'+id+'" value="'+_pt2(h%24)+':'+_pt2(t%60)+'"></div>';
+}
+function _ptSet(id,L,H,hour){
+  const h=+document.getElementById(id+'H').value, m=document.getElementById(id+'M');
+  if(hour){ const lo=Math.max(0,L-h*60), hi=Math.min(59,H-h*60); m.innerHTML=_ptMins(h,L,H,Math.min(hi,Math.max(lo,+m.value))); }
+  document.getElementById(id).value=_pt2(h%24)+':'+_pt2(+m.value);
+  const e=document.getElementById('ptErr'); if(e) e.hidden=true; ['ptFromBox','ptToBox'].forEach(x=>{ document.getElementById(x).style.borderColor='rgba(230,196,99,.45)'; });
+}
 function _fromTo(si,a,b,lo,hi){
-  const st='flex:1;min-width:0;box-sizing:border-box;padding:12px 10px;border-radius:10px;background:#221e12;color:#fff;color-scheme:dark;border:1px solid rgba(230,196,99,.45);font-family:inherit;font-size:16px;font-weight:800;';
-  const v=m=>{ const d=new Date(_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start.getTime()+m*60000); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
-  return '<div id="ptRange" data-si="'+si+'" data-lo="'+lo+'" data-hi="'+hi+'" style="display:flex;align-items:center;gap:10px;margin:0 0 6px;"><input type="time" id="ptFrom" aria-label="From" value="'+v(a)+'" style="'+st+'"><b>to</b><input type="time" id="ptTo" aria-label="To" value="'+v(b)+'" style="'+st+'"></div>'
-    +'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-bottom:14px;">Any time between '+_minClock(si,lo)+' and '+_minClock(si,hi)+', to the minute.</div>';
+  return '<div id="ptRange" data-si="'+si+'" data-lo="'+lo+'" data-hi="'+hi+'" style="display:flex;align-items:center;gap:9px;margin:0 0 6px;">'+_ptPick('ptFrom','From',si,a,lo,hi-1)+'<b style="flex-shrink:0;">to</b>'+_ptPick('ptTo','To',si,b,lo+1,hi)+'</div>'
+    +'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-bottom:14px;">Any time in '+_rangeTxt(si,lo,hi)+', to the minute.</div><div id="ptErr" role="alert" hidden style="margin:-4px 0 14px;padding:10px 12px;border-radius:10px;background:rgba(220,38,38,.22);border:1px solid #f87171;color:#fff;font-size:13.5px;font-weight:700;line-height:1.4;"></div>';
+}
+// The reason goes INSIDE the sheet: a toast sits behind it, so the button looked dead (owner, Dec 22).
+function _ptBad(msg,id){
+  const e=document.getElementById('ptErr'); if(e){ e.textContent=msg; e.hidden=false; e.scrollIntoView({block:'nearest'}); }
+  ['ptFrom','ptTo'].forEach(x=>{ const i=document.getElementById(x+'Box'); if(i) i.style.borderColor=id.includes(x)?'#f87171':'rgba(230,196,99,.45)'; });
+  return null;
 }
 function _readRange(){
   const r=document.getElementById('ptRange'), si=+r.dataset.si, lo=+r.dataset.lo, hi=+r.dataset.hi, st=_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start, s0=st.getHours()*60+st.getMinutes();
   const off=id=>{ const m=String(document.getElementById(id).value||'').match(/^(\d{1,2}):(\d{2})/); return m?((+m[1]*60+ +m[2])-s0+1440)%1440:NaN; };
   const a=off('ptFrom'), b=off('ptTo');
-  if(isNaN(a)||isNaN(b)){ showToast('⚠️ Pick both times'); return null; }
-  if(a<lo||a>hi||b<lo||b>hi){ showToast('⚠️ Pick times between '+_minClock(si,lo)+' and '+_minClock(si,hi)); return null; }
-  if(b<=a){ showToast('⚠️ "To" must be after "From"'); return null; }
+  if(isNaN(a)||isNaN(b)) return _ptBad('Pick both times.','ptFrom ptTo');
+  const A=a<lo||a>=hi, B=b<=lo||b>hi, t=id=>{ const [h,m]=document.getElementById(id).value.split(':').map(Number); return _clock(new Date(2026,5,15,h,m)); };
+  if(A||B) return _ptBad((A&&B?t('ptFrom')+' and '+t('ptTo')+' are':t(A?'ptFrom':'ptTo')+' is')+' outside this shift. Pick times between '+_minClock(si,lo)+' and '+_minClock(si,hi)+'.',(A?'ptFrom ':'')+(B?'ptTo':''));
+  if(b<=a) return _ptBad('The end time must be after the start time.','ptTo');
   return {a,b};
 }
 const _ptBtn=(t,sub,fn,gold)=>'<button type="button" onclick="'+fn+'" style="width:100%;text-align:left;background:'+(gold?'linear-gradient(180deg,rgba(230,196,99,.24),rgba(230,196,99,.1))':'rgba(255,255,255,.06)')+';border:1px solid '+(gold?'rgba(230,196,99,.5)':'rgba(255,255,255,.15)')+';border-radius:12px;padding:13px 16px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;"><div style="font-size:15px;font-weight:800;'+(gold?'color:#e6c463;':'')+'">'+t+'</div>'+(sub?'<div style="font-size:12px;color:rgba(255,255,255,.65);margin-top:2px;">'+sub+'</div>':'')+'</button>';
