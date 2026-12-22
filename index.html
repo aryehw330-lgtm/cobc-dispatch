@@ -3918,10 +3918,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221004';
-const APP_BUILD = 'Build 2026-12-22 10:04';
+const APP_BUILD_ID = '202612221128';
+const APP_BUILD = 'Build 2026-12-22 11:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-22', notes:['Android app (version 1.4.0 and up): warns you if the battery saver can stop your call alerts, with a button straight to the setting.'] },
   { date:'2026-12-21', notes:['New: Settings → 🔔 Check my alerts. A one-minute test that call alerts reach your phone with the app closed. Android phones are shown how to turn off the battery saver for COBC first.'] },
   { date:'2026-12-21', notes:['The logo at the top sits a little lower, so it is clearer on iPhone.'] },
   { date:'2026-12-21', notes:['Dispatchers on shift (Primary or Secondary): tapping a new-call alert now opens Dispatch instead of Open Calls. Open Calls is still one tap away.'] },
@@ -17903,7 +17904,7 @@ function _acIsIOS(){ return /iPhone|iPad|iPod/i.test(navigator.userAgent)||(navi
 function _acAndroidSteps(){
   const app=_isNativeApp()?'<b>COBC Dispatch</b>':'<b>Chrome</b> (COBC runs inside Chrome)';
   return `<ol style="margin:6px 0 0 18px;padding:0;line-height:1.55;font-size:14px;">
-    <li>Settings → Apps → ${app} → <b>Battery</b> → <b>Unrestricted</b>.</li>
+    <li>Settings → Apps → ${app} → <b>Battery</b> (or "App battery usage") → <b>Unrestricted</b>. Newer Pixels: tap the words <b>Allow background usage</b> to see it.</li>
     <li>On that same screen, turn <b>off</b> "Pause app activity if unused" / "Remove permissions if unused".</li>
     <li><b>Samsung:</b> Settings → Battery → <b>Background usage limits</b> → take it out of "Sleeping" and "Deep sleeping" apps, and add it to <b>Never sleeping apps</b>.</li>
     <li>Make sure notifications are <b>on</b> for ${app} (Settings → Notifications).</li>
@@ -17930,9 +17931,34 @@ function openAlertCheck(){
   try{ localStorage.setItem('cobc_alertcheck_offered','1'); }catch(e){}
   if(_isAndroid()) _acStepBattery(); else _acStepNotif();
 }
+// Android app 1.4.0+ can read its own battery setting. Older app versions and Chrome return null (nothing shows).
+function _batPlugin(){ try{ return _isNativeApp() && window.Capacitor.isPluginAvailable('CobcBattery') && window.Capacitor.Plugins.CobcBattery || null; }catch(e){ return null; } }
+async function _batStatus(){ const P=_batPlugin(); if(!P) return null; try{ return await P.status(); }catch(e){ return null; } }
+function _batOpen(){ const P=_batPlugin(); if(P) P.openSettings().catch(()=>showToast('Open Settings → Apps → COBC Dispatch → Battery')); }
+async function _batPaint(){
+  const st=await _batStatus(); if(!st) return;
+  const el=document.getElementById('acBatState');
+  if(el) el.innerHTML=st.unrestricted
+    ? '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#166534;font-weight:800;">✅ Battery is set to Unrestricted</div>'
+    : '<div style="margin:10px 0;padding:10px 12px;border-radius:10px;background:#991b1b;font-weight:800;">⚠️ Battery is NOT set to Unrestricted</div>'+_acBtn('Open COBC settings','_batOpen()');
+  let bar=document.getElementById('batteryBar'), later=0; try{ later=+localStorage.getItem('cobc_battery_later')||0; }catch(e){}
+  if(st.unrestricted || !SESSION || !SESSION.unit || Date.now()<later){ if(bar) bar.remove(); return; }
+  if(document.getElementById('alertCheckSheet') || document.getElementById('androidSetupAsk')) return;
+  if(!bar){ bar=document.createElement('div'); bar.id='batteryBar';
+    bar.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9990;background:#b45309;color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:14px;padding:11px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 10px 28px rgba(0,0,0,.45);font-size:13.5px;font-weight:700;';
+    document.body.appendChild(bar); }
+  bar.innerHTML='<span style="font-size:20px;">🔋</span><span style="flex:1;min-width:0;cursor:pointer;" onclick="_batFix()">Battery saver can stop your call alerts. <u>Tap to fix</u></span>'
+    +'<button onclick="_batLater()" aria-label="Dismiss" style="background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:9px;padding:6px 10px;font-weight:900;font-size:14px;cursor:pointer;">✕</button>';
+}
+function _batFix(){ const b=document.getElementById('batteryBar'); if(b) b.remove(); openAlertCheck(); }
+function _batLater(){ try{ localStorage.setItem('cobc_battery_later', String(Date.now()+24*3600000)); }catch(e){} const b=document.getElementById('batteryBar'); if(b) b.remove(); }   // back tomorrow if still not fixed
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible') setTimeout(_batPaint, 500); });
+setTimeout(_batPaint, 9000); setInterval(()=>{ if(document.visibilityState==='visible') _batPaint(); }, 60000);
 function _acStepBattery(){
+  setTimeout(_batPaint, 0);
   _acSheet(`<div style="font-size:18px;font-weight:800;margin-bottom:4px;">🔋 Step 1 — Battery saver</div>
     <div style="font-size:14px;color:rgba(255,255,255,.8);">Android puts apps to sleep to save battery, and then <b>call alerts stop coming</b> — even if a test works today. Do this once:</div>
+    <div id="acBatState"></div>
     ${_acAndroidSteps()}
     ${_acBtn('Done — next step','_acStepNotif()')}${_acBtn('Cancel','_acClose()','transparent','rgba(255,255,255,.7)')}`);
 }
