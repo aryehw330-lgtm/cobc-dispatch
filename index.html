@@ -3936,8 +3936,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230029';
-const APP_BUILD = 'Build 2026-12-23 00:29';
+const APP_BUILD_ID = '202612230041';
+const APP_BUILD = 'Build 2026-12-23 00:41';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-23', notes:['Dispatchers: two people can now edit the same call at once without undoing each other. If you both change the same thing, the app asks which one to keep.'] },
@@ -8849,8 +8849,28 @@ function _presencePing(force){
   }catch(e){}
 }
 document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') setTimeout(()=>_presencePing(false), 1500); });
-function signOut() {
-  if(!confirm('Sign out?')) return;
+// The app's own yes/no popup (instead of the browser's plain box). Resolves true / false.
+function _askPop(o){
+  return new Promise(done=>{
+    const old=document.getElementById('askPop'); if(old) old._end(false);
+    const ov=document.createElement('div'); ov.id='askPop'; ov.setAttribute('role','alertdialog'); ov.setAttribute('aria-modal','true'); ov.setAttribute('aria-label',o.title);
+    ov.style.cssText='position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:24px;';
+    const b='flex:1;min-height:46px;border-radius:12px;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;';
+    ov.innerHTML=`<div style="width:100%;max-width:300px;background:linear-gradient(170deg,#26210f,#121110 60%);border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:20px 16px 16px;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.6);">
+      <div style="font-size:18px;font-weight:800;color:#fff;">${escapeHTML(o.title)}</div>
+      ${o.text?`<div style="font-size:14px;line-height:1.4;color:rgba(255,255,255,.75);margin-top:6px;white-space:pre-line;">${escapeHTML(o.text)}</div>`:''}
+      <div style="display:flex;gap:10px;margin-top:18px;">
+        <button data-a="0" style="${b}background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;">${escapeHTML(o.no||'Cancel')}</button>
+        <button data-a="1" style="${b}background:${o.danger?'#b91c1c':'linear-gradient(180deg,#f0d272,#c79a2e)'};border:1px solid ${o.danger?'#ef4444':'#e6c463'};color:${o.danger?'#fff':'#1a1406'};">${escapeHTML(o.yes||'OK')}</button>
+      </div></div>`;
+    const key=e=>{ if(e.key==='Escape') ov._end(false); };
+    ov._end=v=>{ document.removeEventListener('keydown',key); ov.remove(); done(v); };
+    ov.onclick=e=>{ const x=e.target.closest('[data-a]'); if(x) ov._end(x.dataset.a==='1'); else if(e.target===ov) ov._end(false); };
+    document.addEventListener('keydown',key); document.body.appendChild(ov);
+  });
+}
+async function signOut() {
+  if(!await _askPop({title:'Sign out?', yes:'Sign out', danger:true})) return;
   // Record the sign-out (while still signed in to the database), then continue - at most 1.5 s.
   try{
     const _pr=_presenceRef();
