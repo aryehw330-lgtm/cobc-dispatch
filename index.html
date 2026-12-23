@@ -3934,8 +3934,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222240';
-const APP_BUILD = 'Build 2026-12-22 22:40';
+const APP_BUILD_ID = '202612222307';
+const APP_BUILD = 'Build 2026-12-22 23:07';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. My next shift has an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
@@ -19687,10 +19687,15 @@ function _dutySegs(now, unit){
   return out;
 }
 function _minClock(si,m){ return _clock(new Date(_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start.getTime()+m*60000)); }
-function _rangeTxt(si,a,b){ const x=_minClock(si,a), y=_minClock(si,b); return (x.slice(-2)===y.slice(-2)?x.slice(0,-3):x)+'–'+y; }
+// The 3–7 AM shift sits at the end of the night before, but is really the next morning: it is the only shift that shows a
+// date, and it is the real one (owner, Dec 22 2026).
+const _early=si=>parseInt((DISPATCH_SCHEDULE[si]||{}).shift,10)<7;
+function _realDay(day){ const d=new Date(day); d.setDate(d.getDate()+1); return SCHED_DAYS[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate(); }
+function _rangeTxt(si,a,b){ if(a===0&&_early(si)&&b===_shiftLen(si)) return _minClock(si,a)+' to '+_minClock(si,b); const x=_minClock(si,a), y=_minClock(si,b); return (x.slice(-2)===y.slice(-2)?x.slice(0,-3):x)+'–'+y; }
 const _shiftName=si=>_rangeTxt(si,0,_shiftLen(si));   // "9–11 PM" (owner, Dec 22 2026: no 24-hour times on screen)
 function _needDay(ds,si){   // "Tonight" / "Today" / "Tue 12/22"
   const day=_dayOf(ds), st=_shiftTimes(DISPATCH_SCHEDULE[si],day).start;
+  if(_early(si)) return 'Overnight '+_realDay(day);
   if(ds===_dateStrOf(_schedDayNow())) return st.getHours()>=18||st.getHours()<7?'Tonight':'Today';
   return SCHED_DAYS[day.getDay()]+' '+(day.getMonth()+1)+'/'+day.getDate()+(st.getHours()>=21||st.getHours()<7?' night':'');
 }
@@ -20117,7 +20122,7 @@ function openScheduleEdit(shiftIdx, dayIdx) {
   try{ _schedUndoClose(); }catch(e){}   // don't leave the Undo bar on top of the editor
   const row = DISPATCH_SCHEDULE[shiftIdx];
   const _o=_ovOf(_schedDateFor(dayIdx),shiftIdx), slot = (_o&&_o.keep)||row.slots[dayIdx];   // keep = this date's own weekly slot
-  document.getElementById('schedEditShift').textContent = `${SCHED_DAYS_FULL[dayIdx]} · ${_shiftName(shiftIdx)}`;
+  document.getElementById('schedEditShift').textContent = (_early(shiftIdx)?'Overnight '+_realDay(_dayOf(_schedDateFor(dayIdx))):SCHED_DAYS_FULL[dayIdx])+' · '+_shiftName(shiftIdx);
   document.getElementById('schedEditShiftIdx').value = shiftIdx;
   document.getElementById('schedEditDayIdx').value = dayIdx;
   // Build options: OPEN, CHIEFS, then all member names in BC# format
@@ -20154,7 +20159,7 @@ function saveScheduleEdit() {
   if(!DISPATCH_SCHEDULE[shiftIdx] || !DISPATCH_SCHEDULE[shiftIdx].slots[dayIdx]) return;
   // Ask one-time (just this date) vs permanent (recurring every week) — same choice
   // already offered by the "Take" flow, now available here too.
-  const dateLabel=(typeof _schedDateLabel==='function')?_schedDateLabel(dayIdx):'';
+  const dateLabel=_early(shiftIdx)?_realDay(_dayOf(_schedDateFor(dayIdx))):_schedDateLabel(dayIdx);
   // Escape primary/secondary before embedding in an inline onclick — member labels can
   // contain apostrophes (e.g. "O'Brien"), which would otherwise break the JS string
   // literal and silently kill the click handler (exactly the "not working" symptom).
@@ -20174,7 +20179,7 @@ function saveScheduleEdit() {
     </button>
     <button onclick="document.getElementById('saveSchedChoice').remove();_applyScheduleEdit(${shiftIdx},${dayIdx},'${primaryEsc}','${secondaryEsc}','permanent')" style="width:100%;text-align:left;background:linear-gradient(180deg,rgba(230,196,99,.22),rgba(230,196,99,.1));border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:14px 16px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;">
       <div style="font-size:15px;font-weight:800;color:#e6c463;">Every week (permanent)</div>
-      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Every ${_permLabel(_permStart(dayIdx))}. Earlier dates stay as they are.</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Every ${_permLabel(_permStart(dayIdx),shiftIdx)}. Earlier dates stay as they are.</div>
     </button>
     <button onclick="document.getElementById('saveSchedChoice').remove()" style="width:100%;background:transparent;border:none;color:rgba(255,255,255,.6);font-size:14px;font-weight:700;padding:10px;cursor:pointer;font-family:inherit;">Cancel</button>
   </div>`;
@@ -20185,7 +20190,7 @@ function saveScheduleEdit() {
 // one-date entries: keep:{p,s} = what that date's weekly slot was.
 const _keepOnly=o=>!!(o&&o.keep&&!(o.parts&&o.parts.length)&&(o.p||'OPEN')===o.keep.p&&(o.s||'OPEN')===o.keep.s);
 function _permStart(dayIdx){ const n=_schedDayNow(), t=_dateStrOf(n), d=_schedDateFor(dayIdx); if(d>=t) return d; n.setDate(n.getDate()+(dayIdx-n.getDay()+7)%7); return _dateStrOf(n); }
-function _permLabel(ds){ const d=_dayOf(ds); return SCHED_DAYS_FULL[d.getDay()]+' from '+(d.getMonth()+1)+'/'+d.getDate()+' on'; }
+function _permLabel(ds,si){ const d=_dayOf(ds); if(_early(si)) d.setDate(d.getDate()+1); return SCHED_DAYS_FULL[d.getDay()]+' from '+(d.getMonth()+1)+'/'+d.getDate()+' on'; }
 function _permWrite(si, dayIdx, slot, changes){   // changes: { date: the entry, or null = none }. Weekly list + dates saved together.
   const D=firebase.firestore.FieldValue.delete(), up={}; STATE.schedOverrides=STATE.schedOverrides||{};
   Object.keys(changes).forEach(ds=>{ const v=changes[ds], day=STATE.schedOverrides[ds]=STATE.schedOverrides[ds]||{};
@@ -20221,10 +20226,10 @@ function _applyScheduleEdit(shiftIdx, dayIdx, primary, secondary, mode) {
     pushSchedOverridesToFirestore();
     hideModal('schedEditModal');
     renderSchedule();
-    _offerSchedUndo('✅ One-time change for '+((typeof _schedDateLabel==='function')?_schedDateLabel(dayIdx):'this date'), ()=>_restoreOverride(dateStr, shiftIdx, _prevOv));
+    _offerSchedUndo('✅ One-time change for '+(_early(shiftIdx)?_realDay(_dayOf(dateStr)):_schedDateLabel(dayIdx)), ()=>_restoreOverride(dateStr, shiftIdx, _prevOv));
     return;
   }
-  const undo=_permChange(shiftIdx, dayIdx, { p:primary, s:secondary }), lbl=_permLabel(_permStart(dayIdx));
+  const undo=_permChange(shiftIdx, dayIdx, { p:primary, s:secondary }), lbl=_permLabel(_permStart(dayIdx),shiftIdx);
   hideModal('schedEditModal');
   _offerSchedUndo('✅ Changed every '+lbl, undo);
 }
@@ -20233,7 +20238,7 @@ function resetScheduleSlot() {
   if(!_schedAdmin()) return;
   const shiftIdx = parseInt(document.getElementById('schedEditShiftIdx').value);
   const dayIdx = parseInt(document.getElementById('schedEditDayIdx').value);
-  const lbl=_permLabel(_permStart(dayIdx));
+  const lbl=_permLabel(_permStart(dayIdx),shiftIdx);
   if(!confirm('Set '+_shiftName(shiftIdx)+' to OPEN every '+lbl+'?\n\nEarlier dates stay as they are.')) return;
   const undo=_permChange(shiftIdx, dayIdx, { p:'OPEN', s:'OPEN' });
   hideModal('schedEditModal');
@@ -20501,7 +20506,7 @@ function renderSchedWeekGrid(){
   const curSi=getShiftIndexNow();
   let h='<table class="sw-grid"><tr><th></th>'+days.map(d=>'<th class="'+(d.getTime()===today.getTime()?'today':'')+'">'+SCHED_DAYS[d.getDay()]+'<br><span style="font-weight:600;opacity:.8;">'+(d.getMonth()+1)+'/'+d.getDate()+'</span></th>').join('')+'</tr>';
   DISPATCH_SCHEDULE.forEach((row,si)=>{
-    h+='<tr><td class="t">'+_shiftName(si).replace(/ ([AP]M)–/,' $1–<br>').replace(/^([\d–]+) ([AP]M)$/,'$1<br>$2')+'</td>';
+    h+='<tr><td class="t">'+_shiftName(si).replace(/ ([AP]M)–/,' $1–<br>').replace(/^([\d–]+) ([AP]M)$/,'$1<br>$2').replace(' to ',' to<br>')+(_early(si)?'<br><span style="color:#e6c463;font-size:8.5px;">next day</span>':'')+'</td>';
     days.forEach(d=>{
       const s=_schedSlotOn(d,si), w=_schedWho(s.p);
       const past=_isShiftPastForDate(row,d);
@@ -20514,7 +20519,7 @@ function renderSchedWeekGrid(){
     });
     h+='</tr>';
   });
-  h+='</table><div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;line-height:1.5;">Green = covered · <b style="color:#fde68a;">Orange = no dispatcher</b> · Gold outline = on duty now<br><span style="color:#fbbf24;">●</span> = needs a Secondary · +97 = the Secondary is BC-97 · * = one-time change<br>The 11 PM and 3 AM shifts are that night, into the next morning.<br>Tap any box to open that day.</div>';
+  h+='</table><div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;line-height:1.5;">Green = covered · <b style="color:#fde68a;">Orange = no dispatcher</b> · Gold outline = on duty now<br><span style="color:#fbbf24;">●</span> = needs a Secondary · +97 = the Secondary is BC-97 · * = one-time change<br>The 3 AM to 7 AM shift is the next morning.<br>Tap any box to open that day.</div>';
   el.innerHTML=h;
 }
 function renderSchedMonthView(){
@@ -20564,7 +20569,7 @@ function renderSchedOpenView(){
   const row=o=>{
     const who=o.s.p==='OPEN'?(!o.s.s||o.s.s==='OPEN'?'Nobody on this shift':'Only a Secondary: '+_rcEsc(o.s.s)):'Primary: '+_rcEsc(o.s.p), none=o.s.p==='OPEN', dt='new Date('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')';
     return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:6px;'+(none?'background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.5);':'background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.32);')+'">'
-      +'<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;color:#fff;">'+(o.x?_rangeTxt(o.si,o.x.a,o.x.b):_shiftName(o.si))+'</div><div style="font-size:11.5px;color:rgba(255,255,255,.75);">'+who+'</div></div>'
+      +'<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;color:#fff;">'+(o.x?_rangeTxt(o.si,o.x.a,o.x.b):_shiftName(o.si))+'</div><div style="font-size:11.5px;color:rgba(255,255,255,.75);">'+(_early(o.si)?'<b style="color:#e6c463;">🌙 Overnight '+_realDay(o.d)+'</b> · ':'')+who+'</div></div>'
       +(canTake?'<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="_schedGoto('+dt+');'+(o.x?'_takeSheet(\''+_dateStrOf(o.d)+'\','+o.si+','+o.x.a+','+o.x.b+')':'takeScheduleSlot('+o.si+','+o.d.getDay()+')')+'">Take</button>':'')
       +'<button class="btn-sm btn-ghost" onclick="schedOpenDay('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')">View</button></div>'; };
   const list=a=>{ let last='', h=''; a.forEach(o=>{ const dl=o.d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}); if(dl!==last){ h+='<div class="section-label" style="margin:12px 0 6px;">'+dl+'</div>'; last=dl; } h+=row(o); }); return h; };
@@ -20607,9 +20612,9 @@ function renderScheduleDay() {
           <div style="font-size:15px;font-weight:800;color:var(--gold-light,#e6c463);font-family:'DM Mono',monospace;margin-bottom:4px;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.4);">
             ${_shiftName(si)}${isNow?' <span style="background:var(--gold-light,#e6c463);color:#1a1407;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:800;">NOW</span>':''}
           </div>
-          ${(q=>q?`<div style="font-size:12.5px;font-weight:700;color:rgba(255,255,255,.62);margin:-2px 0 5px;">${q}</div>`:'')((()=>{ const _sh=parseInt(String(row.shift).split(':')[0],10), _eh=parseInt(String(row.shift).split('-')[1],10); if(_sh<7) return _md(_nextDate)+' early morning'; if(_eh<=_sh) return _md(_dayDate)+' night → '+_md(_nextDate); return ''; })())}
+          ${_early(si)?`<div style="font-size:13.5px;font-weight:800;color:#e6c463;margin:-2px 0 5px;">🌙 Overnight ${_realDay(_dayDate)}</div>`:''}
           ${_split?_dayParts(_dateStr,si):`<div style="font-size:18px;font-weight:800;color:${nameColor};text-shadow:0 1px 2px rgba(0,0,0,.4);">${isOpen?'OPEN':isChiefs?'Chiefs':slot.p}</div>`}
-          ${isTemp?`<div style="font-size:11px;font-weight:700;color:#fbbf24;margin-top:3px;">● Fill-in for ${_schedDateLabel(schedCurDay)}${_canClearFill(_dateStr,si)?` · <span onclick="event.stopPropagation();clearSlotOverride(${si},${schedCurDay})" style="text-decoration:underline;cursor:pointer;">remove</span>`:''}</div>`:''}
+          ${isTemp?`<div style="font-size:11px;font-weight:700;color:#fbbf24;margin-top:3px;">● Fill-in for ${_early(si)?_realDay(_dayDate):_schedDateLabel(schedCurDay)}${_canClearFill(_dateStr,si)?` · <span onclick="event.stopPropagation();clearSlotOverride(${si},${schedCurDay})" style="text-decoration:underline;cursor:pointer;">remove</span>`:''}</div>`:''}
           ${isChiefs||_split?'':(!slot.s||slot.s==='OPEN')?`<div style="font-size:13px;color:#fbbf24;font-weight:700;margin-top:3px;">Secondary: OPEN</div>`:`<div style="font-size:13px;color:rgba(255,255,255,.7);margin-top:3px;">Secondary: ${slot.s===slot.p?'same as primary':slot.s}</div>`}
         </div>
         ${swap?`<button onclick="_needSheet('${_dateStr}',${si})" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;">I can't make it</button>`:!_split&&!mine&&!past&&staff?`<button onclick="takeScheduleSlot(${si},${schedCurDay})" style="background:linear-gradient(180deg,#5fe09a,#16a34a);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);">Take</button>`:''}
