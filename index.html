@@ -2643,6 +2643,7 @@ textarea.input{min-height:80px;resize:vertical;}
           <div id="schedNextContent"></div>
         </div>
         <!-- Schedule views: Day (cards) · Week (table) · Month (calendar) · Open (uncovered shifts) -->
+        <div id="schedMine"></div>
         <div id="schedViewSwitch" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:4px;margin-bottom:12px;">
           <button type="button" data-v="day" onclick="setSchedView('day')">Day</button>
           <button type="button" data-v="week" onclick="setSchedView('week')">Week</button>
@@ -3939,10 +3940,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612221610';
-const APP_BUILD = 'Build 2026-12-22 16:10';
+const APP_BUILD_ID = '202612222143';
+const APP_BUILD = 'Build 2026-12-22 21:43';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-22', notes:['Dispatch schedule: My shifts at the top shows your own shifts, with an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
@@ -19687,6 +19689,7 @@ function _dutySegs(now, unit){
 }
 function _minClock(si,m){ return _clock(new Date(_shiftTimes(DISPATCH_SCHEDULE[si],new Date(2026,5,15)).start.getTime()+m*60000)); }
 function _rangeTxt(si,a,b){ const x=_minClock(si,a), y=_minClock(si,b); return (x.slice(-2)===y.slice(-2)?x.slice(0,-3):x)+'–'+y; }
+const _shiftName=si=>_rangeTxt(si,0,_shiftLen(si));   // "9–11 PM" (owner, Dec 22 2026: no 24-hour times on screen)
 function _needDay(ds,si){   // "Tonight" / "Today" / "Tue 12/22"
   const day=_dayOf(ds), st=_shiftTimes(DISPATCH_SCHEDULE[si],day).start;
   if(ds===_dateStrOf(_schedDayNow())) return st.getHours()>=18||st.getHours()<7?'Tonight':'Today';
@@ -19922,10 +19925,10 @@ function _askPrimaryIfNeeded(){
   ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;';
   ov.innerHTML=`<div style="background:#16140d;border:1px solid rgba(230,196,99,.45);border-radius:18px;width:100%;max-width:420px;padding:20px 18px;box-shadow:0 10px 34px rgba(0,0,0,.55);">
     <div style="font-size:18px;font-weight:800;color:#e6c463;margin-bottom:6px;">Are you the primary dispatcher now?</div>
-    <div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:16px;line-height:1.45;">${iAmSec?'You are the <b style="color:#fff;">Secondary</b> for this shift. ':''}Shift ${esc(row.shift)} · Primary on the schedule: <b style="color:#fff;">${esc(who)}</b></div>
+    <div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:16px;line-height:1.45;">${iAmSec?'You are the <b style="color:#fff;">Secondary</b> for this shift. ':''}Shift ${_shiftName(shiftIdx)} · Primary on the schedule: <b style="color:#fff;">${esc(who)}</b></div>
     <button onclick="_primaryAskYes()" style="width:100%;background:linear-gradient(180deg,rgba(230,196,99,.28),rgba(230,196,99,.12));border:1px solid rgba(230,196,99,.55);border-radius:12px;padding:14px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;text-align:left;">
       <div style="font-size:15px;font-weight:800;color:#e6c463;">Yes — I'm primary</div>
-      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Puts you in the Primary slot for this shift (${esc(row.shift)})${iAmSec?' — Secondary becomes open':''}.</div>
+      <div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Puts you in the Primary slot for this shift (${_shiftName(shiftIdx)})${iAmSec?' — Secondary becomes open':''}.</div>
     </button>
     <button onclick="_primaryAskNo()" style="width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:14px;cursor:pointer;color:#fff;font-family:inherit;text-align:left;">
       <div style="font-size:15px;font-weight:800;">No — just make the call</div>
@@ -19972,7 +19975,7 @@ async function _primaryAskYes(){
   save();
   try{ renderSchedule(); }catch(e){}
   try{ updateOnDutyBanner(); }catch(e){}
-  _offerSchedUndo('✅ You are Primary for '+row.shift, ()=>_restoreOverride(dateStr, shiftIdx, _prevOv));
+  _offerSchedUndo('✅ You are Primary for '+_shiftName(shiftIdx), ()=>_restoreOverride(dateStr, shiftIdx, _prevOv));
 }
 function takeScheduleSlot(shiftIdx, dayIdx){
   if(SPLIT_SHIFTS) return _takeSheet(_schedDateFor(dayIdx), shiftIdx);
@@ -19985,7 +19988,7 @@ function takeScheduleSlot(shiftIdx, dayIdx){
   ov.style.cssText='position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.6);display:flex;align-items:flex-end;justify-content:center;';
   ov.onclick=(e)=>{ if(e.target===ov) ov.remove(); };
   ov.innerHTML=`<div style="background:#16140d;border:1px solid rgba(230,196,99,.4);border-radius:18px 18px 0 0;width:100%;max-width:480px;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.5);">
-    <div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">Take ${row.shift}</div>
+    <div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">Take ${_shiftName(shiftIdx)}</div>
     <div style="font-size:13px;color:rgba(255,255,255,.65);margin-bottom:16px;">Fill in for ${dateLabel} — choose your role for this date.</div>
     <button onclick="document.getElementById('takeSlotChoice').remove();_assignSlot(${shiftIdx},${dayIdx},'primary')" style="width:100%;text-align:left;background:linear-gradient(180deg,rgba(230,196,99,.22),rgba(230,196,99,.1));border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:14px 16px;margin-bottom:10px;cursor:pointer;color:#fff;font-family:inherit;">
       <div style="font-size:15px;font-weight:800;color:#e6c463;">Take as Primary</div>
@@ -20115,7 +20118,7 @@ function openScheduleEdit(shiftIdx, dayIdx) {
   try{ _schedUndoClose(); }catch(e){}   // don't leave the Undo bar on top of the editor
   const row = DISPATCH_SCHEDULE[shiftIdx];
   const _o=_ovOf(_schedDateFor(dayIdx),shiftIdx), slot = (_o&&_o.keep)||row.slots[dayIdx];   // keep = this date's own weekly slot
-  document.getElementById('schedEditShift').textContent = `${SCHED_DAYS_FULL[dayIdx]} · ${row.shift}`;
+  document.getElementById('schedEditShift').textContent = `${SCHED_DAYS_FULL[dayIdx]} · ${_shiftName(shiftIdx)}`;
   document.getElementById('schedEditShiftIdx').value = shiftIdx;
   document.getElementById('schedEditDayIdx').value = dayIdx;
   // Build options: OPEN, CHIEFS, then all member names in BC# format
@@ -20232,7 +20235,7 @@ function resetScheduleSlot() {
   const shiftIdx = parseInt(document.getElementById('schedEditShiftIdx').value);
   const dayIdx = parseInt(document.getElementById('schedEditDayIdx').value);
   const lbl=_permLabel(_permStart(dayIdx));
-  if(!confirm('Set '+DISPATCH_SCHEDULE[shiftIdx].shift+' to OPEN every '+lbl+'?\n\nEarlier dates stay as they are.')) return;
+  if(!confirm('Set '+_shiftName(shiftIdx)+' to OPEN every '+lbl+'?\n\nEarlier dates stay as they are.')) return;
   const undo=_permChange(shiftIdx, dayIdx, { p:'OPEN', s:'OPEN' });
   hideModal('schedEditModal');
   _offerSchedUndo('Set to OPEN every '+lbl, undo);
@@ -20378,7 +20381,7 @@ function renderSchedule() {
         </div>`:''}
       </div>`;
     const _tEl=document.getElementById('schedNowTime');
-    if(_tEl) _tEl.textContent='· '+curShift.shift+' · '+SCHED_DAYS_FULL[dow];
+    if(_tEl) _tEl.textContent='· '+_shiftName(DISPATCH_SCHEDULE.indexOf(curShift))+' · '+SCHED_DAYS_FULL[dow];
   } else {
     const _tEl=document.getElementById('schedNowTime');
     if(_tEl) _tEl.textContent='';
@@ -20467,7 +20470,23 @@ function _schedWho(name){
   const m=String(name).match(/BC\s*-?\s*(\d+)\s*(.*)/i);
   return m?{bc:m[1],nm:(m[2]||'').trim().split(/\s+/).pop()}:{bc:String(name).split(/\s+/)[0],nm:''};
 }
+// My shifts: the signed-in dispatcher's own shifts, next 2 weeks (owner, Dec 22 2026).
+let _mineAll=false;
+function _renderMine(){
+  const el=document.getElementById('schedMine'); if(!el) return; let html='';
+  if(['admin','dispatch'].includes((SESSION&&SESSION.role)||'')){
+    const out=[], t0=_schedDayNow(), now=Date.now();
+    for(let k=0;k<14;k++){ const d=new Date(t0); d.setDate(d.getDate()+k); const ds=_dateStrOf(d);
+      DISPATCH_SCHEDULE.forEach((row,si)=>_partsOf(ds,si).forEach(x=>{ if((_isMe(x.p)||_isMe(x.s))&&!_partOver(ds,si,x)) out.push({ds,si,x,on:_shiftTimes(row,d).start.getTime()+x.a*60000<=now}); })); }
+    const row=o=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(o.ds,o.si)+' · '+_rangeTxt(o.si,o.x.a,o.x.b)+'</div><div style="font-size:12px;color:rgba(255,255,255,.7);">'+(_isMe(o.x.p)?'Primary':'Secondary')+(o.on?' · <b style="color:#4ade80;">on now</b>':'')+'</div></div><button type="button" onclick="_needSheet(\''+o.ds+'\','+o.si+')" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">I can\'t make it</button></div>';
+    if(out.length||SESSION.role==='dispatch') html='<div style="background:rgba(230,196,99,.1);border:1px solid rgba(230,196,99,.4);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#e6c463;margin-bottom:6px;">📅 My shifts'+(out.length?' ('+out.length+')':'')+'</div>'
+      +(out.length?(_mineAll?out:out.slice(0,3)).map(row).join('')+(out.length>3?'<button type="button" onclick="_mineAll=!_mineAll;_renderMine()" style="width:100%;background:none;border:none;border-top:1px solid rgba(255,255,255,.12);color:#e6c463;font-family:inherit;font-size:13px;font-weight:800;padding:10px;cursor:pointer;">'+(_mineAll?'Show less':'Show all '+out.length)+'</button>':'')
+        :'<div style="font-size:13px;color:rgba(255,255,255,.7);padding-bottom:8px;">You have no shifts in the next 2 weeks.</div>')+'</div>';
+  }
+  if(el.dataset.h!==html){ el.innerHTML=html; el.dataset.h=html; }
+}
 function _schedApplyView(){
+  try{ _renderMine(); }catch(e){ console.warn('my shifts',e); }
   const v=schedView;
   document.querySelectorAll('#schedViewSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const show=(id,on)=>{ const e=document.getElementById(id); if(e) e.style.display=on?'':'none'; };
@@ -20489,7 +20508,7 @@ function renderSchedWeekGrid(){
   const curSi=getShiftIndexNow();
   let h='<table class="sw-grid"><tr><th></th>'+days.map(d=>'<th class="'+(d.getTime()===today.getTime()?'today':'')+'">'+SCHED_DAYS[d.getDay()]+'<br><span style="font-weight:600;opacity:.8;">'+(d.getMonth()+1)+'/'+d.getDate()+'</span></th>').join('')+'</tr>';
   DISPATCH_SCHEDULE.forEach((row,si)=>{
-    h+='<tr><td class="t">'+String(row.shift||'').replace(/:00/g,'').replace('-','–')+'</td>';
+    h+='<tr><td class="t">'+_shiftName(si).replace(/ ([AP]M)–/,' $1–<br>').replace(/^([\d–]+) /,'$1<br>')+'</td>';
     days.forEach(d=>{
       const s=_schedSlotOn(d,si), w=_schedWho(s.p);
       const past=_isShiftPastForDate(row,d);
@@ -20497,12 +20516,12 @@ function renderSchedWeekGrid(){
       const isNow=d.getTime()===_schedDayNow().getTime() && si===curSi;
       h+='<td class="'+cls+(past?' sw-cell-past':'')+(isNow?' sw-cell-now':'')+'" onclick="schedOpenDay('+d.getFullYear()+','+d.getMonth()+','+d.getDate()+')">'
         +(s.parts?_weekParts(s.parts,si):'<div class="sw-bc"'+(s.p==='OPEN'?' style="color:#fde68a;font-size:10.5px;"':'')+'>'+_rcEsc(w.bc)+(s.temp?'*':'')+'</div>'
-        +(w.nm?'<div class="sw-nm">'+_rcEsc(w.nm)+'</div>':'')
-        +(s.p==='CHIEFS'?'':(!s.s||s.s==='OPEN')?'<div class="sw-nm" style="color:#fde68a;">Secondary open</div>':(s.s!==s.p?'<div class="sw-nm" style="opacity:.75;">Secondary '+_rcEsc(_schedWho(s.s).bc)+'</div>':'')))+'</td>';
+        +(w.nm?'<div class="sw-nm" style="font-size:'+Math.max(7,Math.min(9.5,64/w.nm.length)).toFixed(1)+'px;">'+_rcEsc(w.nm)+'</div>':'')
+        +(s.p==='CHIEFS'?'':(!s.s||s.s==='OPEN')?(s.p==='OPEN'?'':'<div class="sw-2">●</div>'):(s.s!==s.p?'<div class="sw-nm">+'+_rcEsc(_schedWho(s.s).bc)+'</div>':'')))+'</td>';
     });
     h+='</tr>';
   });
-  h+='</table><div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;line-height:1.5;">Green = covered · <b style="color:#fde68a;">Orange = OPEN</b> · * = one-time change · Gold outline = on duty now.<br>Each day runs 7 am to 7 am: the 23–03 and 03–07 shifts are that night into the next morning.<br>Tap any box to open that day.</div>';
+  h+='</table><div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;line-height:1.5;">Green = covered · <b style="color:#fde68a;">Orange = no dispatcher</b> · Gold outline = on duty now<br><span style="color:#fbbf24;">●</span> = needs a Secondary · +97 = the Secondary is BC-97 · * = one-time change<br>The 11 PM and 3 AM shifts are that night, into the next morning.<br>Tap any box to open that day.</div>';
   el.innerHTML=h;
 }
 function renderSchedMonthView(){
@@ -20531,7 +20550,7 @@ function renderSchedMonthView(){
     +'<button class="btn-sm btn-ghost" onclick="_schedMonthNav(1)">Next →</button></div>'
     +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:4px;">'+SCHED_DAYS.map(x=>'<div style="text-align:center;font-size:10.5px;font-weight:800;color:rgba(255,255,255,.7);">'+x+'</div>').join('')+'</div>'
     +'<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">'+cells+'</div>'
-    +'<div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;">Green ✓ = every shift covered · <b style="color:#fde68a;">Orange = open shifts</b> (number shown) · Tap a day to open it.</div>';
+    +'<div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:8px;">Green ✓ = every shift has a dispatcher · <b style="color:#fde68a;">Orange = shifts with no dispatcher</b> · Tap a day to open it.</div>';
 }
 function _schedMonthNav(d){ _schedMonthM+=d; if(_schedMonthM<0){_schedMonthM=11;_schedMonthY--;} if(_schedMonthM>11){_schedMonthM=0;_schedMonthY++;} renderSchedMonthView(); }
 function renderSchedOpenView(){
@@ -20549,17 +20568,18 @@ function renderSchedOpenView(){
     });
   }
   if(!out.length){ el.innerHTML='<div class="card" style="text-align:center;padding:22px;"><div style="font-size:28px;">✅</div><div style="font-weight:800;margin-top:6px;">Every shift is covered for the next 2 weeks</div></div>'; return; }
-  let lastDay='', h='<div style="font-size:12px;color:rgba(255,255,255,.75);margin-bottom:8px;"><b style="color:#fde68a;">'+out.length+' open shift'+(out.length===1?'':'s')+'</b> in the next 2 weeks</div>';
-  out.forEach(o=>{
-    const dl=o.d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
-    if(dl!==lastDay){ h+='<div class="section-label" style="margin:12px 0 6px;">'+dl+'</div>'; lastDay=dl; }
-    const _pOpen=o.s.p==='OPEN', _sOpen=!o.s.s||o.s.s==='OPEN';
-    const sec=(_pOpen&&_sOpen)?'Primary + Secondary open':_pOpen?'Primary open · Secondary: '+_rcEsc(o.s.s):'Secondary open · Primary: '+_rcEsc(o.s.p);
-    h+='<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:6px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);">'
-      +'<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;color:#fff;">'+_rcEsc(o.row.shift)+'</div>'+(sec?'<div style="font-size:11.5px;color:rgba(255,255,255,.7);">'+sec+'</div>':'')+'</div>'
-      +(canTake?'<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="_schedGoto(new Date('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+'));'+(o.x?'_takeSheet(\''+_dateStrOf(o.d)+'\','+o.si+','+o.x.a+','+o.x.b+')':'takeScheduleSlot('+o.si+','+o.d.getDay()+')')+'">Take</button>':'')
-      +'<button class="btn-sm btn-ghost" onclick="schedOpenDay('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')">View</button></div>';
-  });
+  const row=o=>{
+    const who=o.s.p==='OPEN'?(!o.s.s||o.s.s==='OPEN'?'Nobody on this shift':'Only a Secondary: '+_rcEsc(o.s.s)):'Primary: '+_rcEsc(o.s.p), none=o.s.p==='OPEN', dt='new Date('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')';
+    return '<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;margin-bottom:6px;'+(none?'background:rgba(239,68,68,.14);border:1px solid rgba(248,113,113,.5);':'background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.32);')+'">'
+      +'<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;color:#fff;">'+(o.x?_rangeTxt(o.si,o.x.a,o.x.b):_shiftName(o.si))+'</div><div style="font-size:11.5px;color:rgba(255,255,255,.75);">'+who+'</div></div>'
+      +(canTake?'<button class="btn-sm" style="background:#16a34a;color:#fff;border:none;font-weight:800;" onclick="_schedGoto('+dt+');'+(o.x?'_takeSheet(\''+_dateStrOf(o.d)+'\','+o.si+','+o.x.a+','+o.x.b+')':'takeScheduleSlot('+o.si+','+o.d.getDay()+')')+'">Take</button>':'')
+      +'<button class="btn-sm btn-ghost" onclick="schedOpenDay('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')">View</button></div>'; };
+  const list=a=>{ let last='', h=''; a.forEach(o=>{ const dl=o.d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}); if(dl!==last){ h+='<div class="section-label" style="margin:12px 0 6px;">'+dl+'</div>'; last=dl; } h+=row(o); }); return h; };
+  const none=out.filter(o=>o.s.p==='OPEN'), sec=out.filter(o=>o.s.p!=='OPEN');   // nobody at all first; Secondary-only in a closed list (owner, Dec 22 2026)
+  let h='<div style="font-size:12px;color:rgba(255,255,255,.7);margin-bottom:8px;">Next 2 weeks</div>'
+    +(none.length?'<div style="font-size:16px;font-weight:900;color:#fca5a5;">🚨 No dispatcher ('+none.length+')</div>'+list(none)
+      :'<div class="card" style="text-align:center;padding:16px;font-weight:800;">✅ Every shift has a dispatcher</div>');
+  if(sec.length) h+='<details id="schedOpenSec"'+(window._openSecShown?' open':'')+' ontoggle="window._openSecShown=this.open" style="margin-top:14px;"><summary style="cursor:pointer;font-size:15px;font-weight:800;color:#fde68a;padding:12px;border-radius:12px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);">Needs a Secondary ('+sec.length+')</summary>'+list(sec)+'</details>';
   el.innerHTML=h;
 }
 function renderScheduleDay() {
@@ -20590,7 +20610,7 @@ function renderScheduleDay() {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
         <div style="flex:1;min-width:0;">
           <div style="font-size:15px;font-weight:800;color:var(--gold-light,#e6c463);font-family:'DM Mono',monospace;margin-bottom:4px;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.4);">
-            ${row.shift}${isNow?' <span style="background:var(--gold-light,#e6c463);color:#1a1407;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:800;">NOW</span>':''}
+            ${_shiftName(si)}${isNow?' <span style="background:var(--gold-light,#e6c463);color:#1a1407;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:800;">NOW</span>':''}
           </div>
           <div style="font-size:12.5px;font-weight:700;color:rgba(255,255,255,.62);margin:-2px 0 5px;">${(()=>{ const _sh=parseInt(String(row.shift).split(':')[0],10), _eh=parseInt(String(row.shift).split('-')[1],10); if(_sh<7) return _md(_nextDate)+' early morning'; if(_eh<=_sh) return _md(_dayDate)+' night → '+_md(_nextDate); return _md(_dayDate); })()}</div>
           ${_split?_dayParts(_dateStr,si):`<div style="font-size:18px;font-weight:800;color:${nameColor};text-shadow:0 1px 2px rgba(0,0,0,.4);">${isOpen?'OPEN':isChiefs?'Chiefs':slot.p}</div>`}
@@ -26724,18 +26744,19 @@ function fmtMemberBadgeD(memberStr) {
 #callDetailContent >.detail-actions { font-size: 13px !important }
 #schedViewSwitch button{border:none;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:800;background:transparent;color:rgba(255,255,255,.75);cursor:pointer;font-family:inherit;}
 #schedViewSwitch button.on{background:linear-gradient(180deg,rgba(255,243,204,.95),rgba(212,169,58,.9));color:#3a2c05;}
-.sw-grid{width:100%;border-collapse:separate;border-spacing:3px;table-layout:fixed;}
+.sw-grid{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;}
 .sw-grid th{font-size:10.5px;font-weight:800;color:rgba(255,255,255,.75);padding:3px 0;}
 .sw-grid th.today{color:#e6c463;}
-.sw-grid td{border-radius:7px;padding:5px 2px;text-align:center;cursor:pointer;line-height:1.15;vertical-align:middle;}
-.sw-grid td.t{cursor:default;font-size:10px;font-weight:800;color:rgba(255,255,255,.7);text-align:right;padding-right:4px;width:44px;}
+.sw-grid td{border-radius:7px;padding:5px 1px;text-align:center;cursor:pointer;line-height:1.15;vertical-align:middle;}
+.sw-grid td.t{cursor:default;white-space:nowrap;font-size:10px;font-weight:800;color:rgba(255,255,255,.7);text-align:right;padding-right:4px;width:44px;}
 .sw-cell-ok{background:rgba(34,197,94,.18);border:1px solid rgba(34,197,94,.35);}
 .sw-cell-open{background:rgba(245,158,11,.22);border:1px solid rgba(245,158,11,.55);}
 .sw-cell-chiefs{background:rgba(148,163,184,.18);border:1px solid rgba(148,163,184,.35);}
 .sw-cell-past{opacity:.38;}
 .sw-cell-now{box-shadow:0 0 0 2px #e6c463 inset;}
 .sw-bc{font-size:12px;font-weight:900;color:#fff;}
-.sw-nm{font-size:9px;font-weight:600;color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sw-2{font-size:8px;line-height:1.1;color:#fbbf24;}
+.sw-nm{font-size:9px;letter-spacing:-.2px;font-weight:600;color:rgba(255,255,255,.75);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 /* Admin + Equipment section menus: a grid that shows every section at once (was a sideways-
    scrolling row that hid most sections). Role-hidden buttons stay hidden. (Nov 2026) */
 #page-more #more-sub-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible!important;flex-wrap:wrap!important;padding:4px;}
