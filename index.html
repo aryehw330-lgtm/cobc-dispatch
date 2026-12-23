@@ -1955,6 +1955,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="section-header"><div class="section-title" id="page-more-title">Admin</div></div>
       <div id="nameCheckBox"></div>
       <div id="adminMgmtBtnWrap" style="display:none;margin-bottom:12px;"></div>
+      <div id="moreSubHead" style="display:none;align-items:center;gap:12px;margin-bottom:12px;"><button type="button" class="btn-sm btn-ghost" style="font-size:14px;padding:8px 14px;flex-shrink:0;" onclick="_subBack()">← Back</button><div id="moreSubTitle" style="font-size:19px;font-weight:800;color:#fff;min-width:0;"></div></div>
       <div class="sub-tabs" id="more-sub-tabs" style="overflow-x:auto;flex-wrap:nowrap;">
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('adminstats',this)">📈 Admin Stats</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('history',this)">📅 Call History</button>
@@ -2083,7 +2084,7 @@ textarea.input{min-height:80px;resize:vertical;}
               <span><span class="card-title">📅 My dispatch shifts in my calendar</span><br><span class="card-desc">Your Primary / Secondary shifts in Apple or Google Calendar — updates by itself.</span></span>
               <span style="font-size:13px;opacity:.6;">▾</span>
             </summary>
-            <div id="settingsCalBody" style="margin-top:10px;font-size:13px;color:var(--text3);">Loading your link…</div>
+            <div id="settingsCalBody" style="margin-top:10px;font-size:13px;color:rgba(255,255,255,.8);">Loading your link…</div>
           </details>
         </div>
 
@@ -2136,6 +2137,7 @@ textarea.input{min-height:80px;resize:vertical;}
           <div class="card-title">📍 Location</div>
           <div class="card-desc" id="settings-loc-desc">Choose what the app may use your location for. Only while the app is open.</div>
           <div class="loc-use-rows" style="margin-top:4px;"></div>
+          <div id="locRule" style="margin-top:6px;padding:10px 12px;background:rgba(34,197,94,.12);border:1px solid rgba(134,239,172,.35);border-radius:10px;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.88);"><b>🔒 Your privacy</b><br>• Being on a call does <b>not</b> share your location, even if you tapped Respond. If a dispatcher wants to see you on the map, you get a request and answer <b>Share</b> or <b>Don't share</b>, for that call only.<br>• A green bar shows the whole time dispatch can see you, with a <b>Stop</b> button.<br>• It ends when you arrive, when the call closes, or after 2 hours.</div>
           <div id="settings-loc-status" style="margin-top:8px;font-size:12px;color:var(--text3);display:none;"></div>
         </div>
 
@@ -3933,12 +3935,14 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230954';
-const APP_BUILD = 'Build 2026-12-23 09:54';
+const APP_BUILD_ID = '202612231025';
+const APP_BUILD = 'Build 2026-12-23 10:25';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-23', notes:['Settings is easier to use: a short list, and each line opens its own page.'] },
-  { date:'2026-12-23', notes:['Settings has a new Location section. Slide each one on or off: your drive time, dispatch seeing you on the map while on a call, and marking you on scene by itself.'] },
+  { date:'2026-12-23', notes:['Dispatchers: the Live Map shows responders who approved, and has Ask buttons to request it.', 'Call History now matches the look of the rest of the app.'] },
+  { date:'2026-12-23', notes:['Location privacy: being on a call no longer shares your location. If a dispatcher wants to see you on the map, you get a request and choose Share or Don\'t share. A green bar shows while dispatch can see you, with a Stop button, and it ends when you arrive.'] },
+  { date:'2026-12-23', notes:['Settings is easier to use: every button and line opens its own page, with a Back button.'] },
+  { date:'2026-12-23', notes:['Settings has a new Location section. Slide each one on or off: your drive time, letting dispatch ask to see you on a call, and marking you on scene by itself.'] },
   { date:'2026-12-23', notes:['New How To tab in Settings, for short instruction videos. It shows up once there is a video for you to watch.'] },
   { date:'2026-12-23', notes:['Dispatch schedule: a one-time change to an overnight shift now stays in place after midnight, until 7 AM.'] },
   { date:'2026-12-23', notes:['Equipment: tap the Out, In, Issues or Total box to open that list. Everything that is out is now in one place, in Inventory, with how many days it has been out.'] },
@@ -8961,9 +8965,13 @@ function _goToMoreSub(sub, label){
   }
   window._moreNext=sub; showTab('more');
 }
-function goToNumbers() { _goToMoreSub('numbers','Numbers'); }
+function goToNumbers() { window._subFrom=currentTab; _goToMoreSub('numbers','Numbers'); }
 function goToDispatchSchedule() { window._schedFrom=currentTab; _goToMoreSub('schedule','Schedule'); }
 // The schedule fills the page (owner, Dec 22 2026): the Settings buttons are hidden and Back returns to where you came from.
+// Every button on the Settings / Admin page opens its own full page, like the schedule (owner, Dec 23 2026).
+const _SUB_PAGES={adminstats:'Admin Stats',history:'Call History',equipment:'Equipment',stats:'My Stats',numbers:'Numbers',info:'Info',howto:'How To',telzio:'Telzio Log',vehicles:'Vehicles'};
+function _subBack(){ const f=window._subFrom; window._subFrom=null; if(f&&f!=='more') showTab(f); else _settingsTab(); }
+function _moreTop(){ try{ const pg=document.querySelector('.pages'); if(pg) pg.scrollTop=0; window.scrollTo(0,0); }catch(e){} }
 function _settingsTab(){ setMoreTab('settings',[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings'))); }
 function _schedBack(){ const f=window._schedFrom; if(f&&f!=='more') showTab(f); else _settingsTab(); window._schedFrom=null; }
 
@@ -8975,7 +8983,7 @@ function _schedBack(){ const f=window._schedFrom; if(f&&f!=='more') showTab(f); 
 // to refresh a page is unchanged.
 function tapTab(tab){
   if(tab===currentTab){
-    if(tab==='more' && document.getElementById('page-more').classList.contains('sched-open')) _settingsTab();
+    if(tab==='more' && /sched-open|sub-open|set-open/.test(document.getElementById('page-more').className)) _settingsTab();
     try{ const pg=document.querySelector('.pages'); if(pg&&pg.scrollTo) pg.scrollTo({top:0,behavior:'smooth'}); window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
     return;
   }
@@ -9747,7 +9755,7 @@ function _deletedRowHTML(c){
   const typeLabel=cleanLabel(typeRaw.startsWith('other:')?typeRaw.replace('other:',''):(CALL_TYPE_LABELS[typeRaw]||typeRaw));
   const when=new Date(c.deletedAt||c.createdAt).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
   const who=c.by?('BC-'+String(c.by).replace(/^BC-?/i,'')):'';
-  return `<div style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);border-left:3px solid #94a3b8;opacity:.75;">
+  return `<div class="hist-row" style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);border-left:3px solid #94a3b8;opacity:.75;">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:700;color:var(--text);text-decoration:line-through;">#${c.callNum} · ${typeLabel}</div>
@@ -10042,7 +10050,7 @@ function renderMoreHistory(){
     const statusColor=c.status==='done'?'#7c3aed':c.status==='active'?'#16a34a':c.status==='open'?'#d97706':c.status==='cancelled'?'#dc2626':'#94a3b8';
     const responders=(c.responders||[]).map(r=>{const u=_bcName(r.unit);const fn=_isInterstateUnit(r.unit)?'':(r.name||'').split(' ')[0];return fn?`${u} ${fn}`:u;}).join(', ')||'—';
     const reopenBtn=(_isDispatch&&(c.status==='done'||c.status==='cancelled'))?`<button onclick="event.stopPropagation();reopenCall('${c.id}')" style="margin-top:6px;background:linear-gradient(180deg,rgba(230,196,99,.95),rgba(212,169,58,.95));color:#3a2c05;border:none;border-radius:7px;padding:5px 10px;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🔄 Re-open</button>`:'';
-    return `<div onclick="openCallDetail('${c.id}')" style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);cursor:pointer;border-left:3px solid ${statusColor};">
+    return `<div class="hist-row" onclick="openCallDetail('${c.id}')" style="--hs:${({done:'#c4b5fd',active:'#86efac',open:'#fcd34d',cancelled:'#fca5a5'})[c.status]||'#cbd5e1'};background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);cursor:pointer;border-left:3px solid ${statusColor};">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
         <div style="flex:1;min-width:0;">
           <div style="font-size:13px;font-weight:700;color:var(--text);">#${c.callNum||''} · ${typeLabel}</div>
@@ -10051,7 +10059,7 @@ function renderMoreHistory(){
           <div style="font-size:11px;color:var(--text3);margin-top:2px;"><b>Responded:</b> ${responders}</div>
         </div>
         <div style="display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0;">
-          <div style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:${statusColor}22;color:${statusColor};text-transform:uppercase;">${c.status}</div>
+          <div class="hist-st" style="font-size:10px;font-weight:700;padding:3px 7px;border-radius:6px;background:${statusColor}22;color:${statusColor};text-transform:uppercase;">${c.status}</div>
           ${reopenBtn}
         </div>
       </div>
@@ -10701,7 +10709,7 @@ function _locDenied(err){ if(err && err.code===1){ _locSet('off'); } }
 // What the member lets the app use location for (owner, Dec 23 2026). This phone only.
 const _LOC_USES=[
   ['drive','Show my drive time to calls','The "Your ETA" pill on each call, and your suggested ETA.'],
-  ['share','Let dispatch see me on the map','Only while you are on a call. It stops when the call ends.'],
+  ['share','Let dispatch ask to see me on a call','You will have to approve every time a dispatcher wants to track you. Off means you are never asked.'],
   ['scene','Mark me on scene by itself','When you reach the call, so you don\'t have to tap.']];
 function _locSettings(){ try{ return JSON.parse(localStorage.getItem('cobc_settings')||'{}')||{}; }catch(e){ return {}; } }
 function _locUse(k){ const s=_locSettings(); return k==='share' ? s.locationSharing!==false : (s.locUse||{})[k]!==false; }
@@ -10742,6 +10750,7 @@ function _locChoices(){
   el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
     <div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">📍 Choose which location features you want to share</div>
     <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.45;margin:5px 0 8px;">All are off until you turn them on. Used only while the app is open. You can change this any time in Settings.</div>
+    <div style="font-size:13px;font-weight:700;color:#bbf7d0;background:rgba(34,197,94,.12);border:1px solid rgba(134,239,172,.35);border-radius:10px;padding:9px 11px;line-height:1.4;">🔒 No dispatcher can track you without your approval. You approve it for each call.</div>
     <div class="loc-use-rows">${_locUseRows()}</div>
     <button class="metal-gold" id="locChoicesOk" style="width:100%;margin-top:14px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Save</button></div>`;
   el.querySelector('#locChoicesOk').onclick=()=>{ saveSetting('locChosen',true); el.remove(); try{ renderSettingsTab(); }catch(e){} };
@@ -10761,7 +10770,7 @@ function _locIntro(){
     el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 22px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
       <div style="width:40px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:0 auto 16px;"></div>
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><div style="font-size:28px;">📍</div><div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">Use your location?</div></div>
-      <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;">It can show your drive time to calls and let dispatch see you on the way. You choose what to share on the next screen. Only while the app is open.</div>
+      <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;">It can show your drive time to calls, and let dispatch ask to see you on the way. You choose what to share on the next screen. Only while the app is open.</div>
       <button class="metal-gold" id="locIntroYes" style="width:100%;margin-top:18px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Turn on</button>
       <button id="locIntroNo" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:none;color:rgba(255,255,255,.55);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Not now</button></div>`;
     const close=()=>{ if(el.parentNode) el.parentNode.removeChild(el); };
@@ -12583,6 +12592,7 @@ function confirmRespond() {
     if(!ok) { hideModal('respondModal'); return; }
   }
   const _pendReq = {unit:SESSION.unit,name:SESSION.name,phone:SESSION.phone||'',eta,notes,vehicles,isObserver,observerOnly:(isObserver && !isAllowedForObserver(call.type, SESSION.unit)),time:Date.now(),status:'pending'};
+  _locWent(call.id);   // they chose to go themselves: only used for their own "Mark me on scene" slider, never to share
   call.pendingResponders.push(_pendReq);
   logCallEvent(call, 'responder_pending', {responder:SESSION.unit, eta});
   save();
@@ -14924,13 +14934,95 @@ function _locationSharingEnabled(){
   catch(e){ return true; }
 }
 
+// Privacy (owner, Dec 23 2026): being ADDED to a call never shares anyone's location. Each call needs the member's own
+// OK on this phone: they tapped Share after a dispatcher asked. Tapping Respond is not a yes either. Kept per call, ends by itself.
+// A dispatcher asks from the Live Map (Ask one, or Ask all): call.locAsk[unit]={at,by}. The answer sits in the member's own dot record
+// (calls/{id}/locs/{unit}): a location = sharing, ans:'no' = said no or tapped Stop, ans:'off' = turned off on their phone.
+const _locKey = u => String(_normU(u)).replace(/[^A-Za-z0-9_-]/g,'');
+function _locAnswer(callId,ans){ try{ firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(String(SESSION.unit).replace(/^BC-?/i,'')).set({ans,ansAt:Date.now()}).catch(()=>{}); }catch(e){} }
+function _locAskOf(call,unit){ const a=call&&call.locAsk&&call.locAsk[_locKey(unit)]; return a && Date.now()-a.at<_LOC_MAX_MS ? a : null; }
+// Where each responder stands, for the Live Map: live | no | off | asked | none
+function _locState(call,rsp){
+  const v=_locsFor(call)[String(rsp.unit||'').replace(/^BC-?/i,'')]||{};
+  if(v.lat && Date.now()-(v.locationAt||0)<LOC_DISPLAY_MS) return 'live';
+  if(v.ans && Date.now()-(v.ansAt||0)<_LOC_MAX_MS) return v.ans;
+  return _locAskOf(call,rsp.unit) ? 'asked' : 'none';
+}
+function _locAskable(call){ return (call.responders||[]).filter(r=>r && !r.creditOnly && !_isOnScene(r) && _normU(r.unit)!==_normU(SESSION.unit)); }
+function _locAskSend(callId, unit){
+  const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call || call.status!=='active' || !_isRealDispatchRole()) return;
+  const list=_locAskable(call).filter(r=> unit ? _locKey(r.unit)===_locKey(unit) && /asked|none/.test(_locState(call,r)) : _locState(call,r)==='none'); if(!list.length) return;
+  const at=Date.now(), up={updatedAt:at}; call.locAsk=call.locAsk||{};
+  list.forEach(r=>{ const k=_locKey(r.unit), a={at,by:SESSION.unit}; up['locAsk.'+k]=a; call.locAsk[k]=a; });
+  firebase.firestore().collection('calls').doc(String(callId)).update(up).then(()=>{
+    sendPush({target:'units',units:list.map(r=>_locKey(r.unit)),broadcast:true,title:'Dispatch asks to see your location',body:'Call #'+(call.callNum||'')+' · Tap to answer Share or Don\'t share',url:'/cobc-dispatch/',callId:call.id});
+  }).catch(e=>{ list.forEach(r=>{ delete call.locAsk[_locKey(r.unit)]; }); showToast('⚠️ Could not ask. Check your signal and open the map again.'); });
+  showToast('Asked '+list.map(r=>'BC-'+_locKey(r.unit)).join(', '));
+  try{ _refreshLiveMap(); }catch(e){}
+}
+// ✓ = approved. Anyone who hasn't approved shows nothing (owner, Dec 23 2026): no "said no", no "waiting".
+function _locAskBtn(call,r){ const st=_locState(call,r), a=_locAskOf(call,r.unit); return st==='none'?'Ask':st==='asked'&&a&&Date.now()-a.at>120000?'Ask again':''; }
+const _LOC_ASK_NOTE='If someone joins later, they are not asked by themselves. Tap Ask next to their name.';
+function _locAskRows(call){
+  const l=_locAskable(call); if(!l.length) return '';
+  const free=l.filter(r=>_locState(call,r)==='none').length, B='border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:12.5px;font-weight:800;padding:7px 14px;cursor:pointer;font-family:inherit;';
+  return '<div id="locAskBox" style="flex-basis:100%;font-size:13px;font-weight:700;color:#1f2937;"><div style="display:flex;align-items:center;gap:8px;"><span style="flex:1;">📍 Location requests</span>'+(free>1?`<button type="button" onclick="_locAskSend('${call.id}')" style="${B}">Ask all ${free}</button>`:'')+'</div>'
+    +l.map(r=>{ const k=_locKey(r.unit), b=_locAskBtn(call,r); return `<div data-u="${k}" style="display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid #e5e7eb;"><span style="flex:1;">BC-${k}${_locState(call,r)==='live'?' <span style="color:#16a34a;" aria-label="approved">✓</span>':''}</span>${b?`<button type="button" onclick="_locAskSend('${call.id}','${k}')" style="${B}">${b}</button>`:''}</div>`; }).join('')
+    +`<div style="font-size:12px;font-weight:500;color:#6b7280;line-height:1.4;padding-top:6px;border-top:1px solid #e5e7eb;">${_LOC_ASK_NOTE}</div></div>`;
+}
+// Opening the Live Map asks the DISPATCHER first: whom to send a request to. Nothing goes out until they tap.
+function _locAskSheet(callId){
+  const old=document.getElementById('locAskSheet'); if(old) old.remove();
+  const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call || call.status!=='active' || !_isRealDispatchRole()) return;
+  const all=_locAskable(call), wait=()=>all.filter(r=>_locState(call,r)==='none'); if(!wait().length) return;
+  const ov=document.createElement('div'); ov.id='locAskSheet'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.style.cssText='position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:22px;';
+  const nm=r=>{ const m=(STATE.members||[]).find(x=>_normU(x.unit)===_normU(r.unit)); return escapeHTML((m?((m.first||m.firstName||'')+' '+(m.last||m.lastName||'')).trim():'')||r.name||''); };
+  const paint=()=>{ const w=wait(); if(all.length && !w.length){ setTimeout(()=>ov.remove(),700); }
+    ov.innerHTML=`<div style="width:100%;max-width:340px;max-height:80vh;overflow-y:auto;background:linear-gradient(170deg,#26210f,#121110 60%);border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:18px 16px;color:#fff;">
+      <div style="font-size:17px;font-weight:800;">📍 Ask to see their location?</div>
+      <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.4;margin:4px 0 8px;">They get an alert and choose. A ✓ means they approved. Only for this call.</div>
+      ${all.map(r=>{ const st=_locState(call,r), k=_locKey(r.unit); return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">BC-${k} <span style="font-weight:500;color:rgba(255,255,255,.65);">${nm(r)}</span></div>${st==='live'?'<span style="font-size:17px;font-weight:800;color:#86efac;" aria-label="approved">✓</span>':_locAskBtn(call,r)?`<button type="button" data-ask="${k}" style="border:none;border-radius:9px;background:#2563eb;color:#fff;font-size:13px;font-weight:800;padding:8px 18px;cursor:pointer;font-family:inherit;">${_locAskBtn(call,r)}</button>`:''}</div>`; }).join('')}
+      ${w.length>1?`<button type="button" data-ask="*" class="metal-gold" style="width:100%;margin-top:12px;padding:12px;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;">Ask all ${w.length}</button>`:''}
+      <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.4;margin-top:10px;">${_LOC_ASK_NOTE}</div>
+      <button type="button" data-x style="width:100%;margin-top:8px;padding:10px;background:none;border:none;color:rgba(255,255,255,.65);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">${w.length?'Just show the map':'Done'}</button></div>`;
+    ov.querySelector('[data-x]').onclick=()=>ov.remove();
+    ov.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{ _locAskSend(callId, b.dataset.ask==='*'?null:b.dataset.ask); paint(); }); };
+  paint(); document.body.appendChild(ov);
+}
+const _LOC_MAX_MS = 2*3600*1000;   // a call somebody forgot to close stops sharing after 2 hours
+function _locOks(){ try{ return JSON.parse(localStorage.getItem('cobc_loc_calls')||'{}')||{}; }catch(e){ return {}; } }
+function _locOkSet(callId,v){
+  const o=_locOks(), old=Date.now()-2*86400000; Object.keys(o).forEach(k=>{ if(!(o[k].t>old)) delete o[k]; });
+  o[callId]={...(_locOkFor(callId)||{}),v:!!v,t:Date.now(),u:_normU(SESSION&&SESSION.unit)}; try{ localStorage.setItem('cobc_loc_calls',JSON.stringify(o)); }catch(e){}
+}
+function _locWent(callId){ const o=_locOks(), x=_locOkFor(callId)||{t:Date.now(),u:_normU(SESSION&&SESSION.unit)}; x.r=Date.now(); o[callId]=x; try{ localStorage.setItem('cobc_loc_calls',JSON.stringify(o)); }catch(e){} }
+function _locSceneOk(call){   // "Mark me on scene by itself": on a call they chose or approved; dispatch gets no location from this
+  const x=call&&_locUse('scene')&&_locOkFor(call.id); if(!x||!(x.v||x.r)||Date.now()-Math.max(x.v?x.t:0,x.r||0)>_LOC_MAX_MS) return false;
+  const me=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit)); return !!me && !_isOnScene(me);
+}
+function _locOkFor(callId){ const x=_locOks()[callId]; return x && x.u===_normU(SESSION&&SESSION.unit) ? x : null; }   // null = not asked yet
+function _locMaySend(call){
+  const x=call&&_locationSharingEnabled()&&_locOkFor(call.id); if(!x||!x.v||Date.now()-x.t>_LOC_MAX_MS) return false;
+  const me=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit)); return !!me && !_isOnScene(me);   // arrived = done sharing
+}
+function _locStopCall(callId){ _locOkSet(callId,false); stopLocationSharing(callId); _locAnswer(callId,'no'); _locLiveBar(); showToast('📍 Stopped. Dispatch can no longer see you.'); }
+// Always visible while a phone is sharing, with its own Stop button.
+function _locLiveBar(){
+  let b=document.getElementById('locLiveBar'); const ids=Object.keys(_locationWatchers).filter(id=>_locMaySend((STATE.calls||[]).find(x=>String(x.id)===id)));
+  if(!ids.length){ if(b) b.remove(); return; }
+  const c=(STATE.calls||[]).find(x=>String(x.id)===ids[0]);
+  if(!b){ b=document.createElement('div'); b.id='locLiveBar'; b.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:9000;background:#14532d;border:1px solid rgba(134,239,172,.5);color:#fff;border-radius:12px;padding:7px 8px 7px 12px;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;'; document.body.appendChild(b); }
+  b.innerHTML='<span style="flex:1;min-width:0;">📍 Dispatch can see you'+(c&&c.callNum?' · Call #'+c.callNum:'')+'</span><button type="button" style="background:#fff;color:#14532d;border:none;border-radius:9px;padding:7px 14px;font-weight:800;font-size:13px;cursor:pointer;font-family:inherit;">Stop</button>';
+  b.querySelector('button').onclick=()=>ids.forEach(_locStopCall);
+}
 // Ensure a GPS watcher is running for every ACTIVE call I'm an approved responder
 // on (only if I've opted in via Settings), and stop watchers for calls that ended
 // or that I'm no longer on. Safe to call repeatedly — it's invoked on every
 // Firestore snapshot merge and when the location-sharing setting changes.
 function syncLocationWatchers(){
   if (!_locationSharingEnabled() && !_locUse('scene')){
-    Object.keys(_locationWatchers).forEach(stopLocationSharing);
+    Object.keys(_locationWatchers).forEach(stopLocationSharing); _locLiveBar();
     return;
   }
   if (!navigator.geolocation || !SESSION || !SESSION.unit) return;
@@ -14940,10 +15032,11 @@ function syncLocationWatchers(){
     // Share for any call that's still live (open OR active) — only stop when done/cancelled.
     if (call.status === 'done' || call.status === 'cancelled') return;
     const amResponder = (call.responders||[]).some(r => String(r.unit||'').replace(/^BC-?/i,'') === myUnit);
-    if (amResponder) activeForMe.add(call.id);
+    if (amResponder && (_locMaySend(call) || _locSceneOk(call))) activeForMe.add(call.id);
   });
   activeForMe.forEach(id => { if (!_locationWatchers[id]) startLocationSharing(id); });
   Object.keys(_locationWatchers).forEach(id => { if (!activeForMe.has(id)) stopLocationSharing(id); });
+  _locLiveBar();
 }
 
 // Driving ETA in minutes via OSRM (free, no API key) — the proven service for live tracking.
@@ -15002,7 +15095,7 @@ const _liveEtaLast = {}; // callId -> last real drive time while sharing locatio
 async function _writeLiveLocation(callId, lat, lng){
   const now = Date.now();
   const call = (STATE.calls||[]).find(c => c.id === callId);
-  if (!call || call.status === 'done' || call.status === 'cancelled'){ stopLocationSharing(callId); return; }
+  if (!call || call.status === 'done' || call.status === 'cancelled' || !(_locMaySend(call) || _locSceneOk(call))){ stopLocationSharing(callId); _locLiveBar(); return; }
   const myUnit = String(SESSION.unit).replace(/^BC-?/i,'');
 
   // Driving ETA via Google (traffic-aware — the same tool as the "Your Estimated ETA"
@@ -15014,8 +15107,8 @@ async function _writeLiveLocation(callId, lat, lng){
     const _le = _liveEtaLast[callId];
     if (dest && _le && (now-_le.ts) < 180000 && _haversineMi(_le.lat,_le.lng,lat,lng) < 1) {
       liveEtaMin = Math.max(1, _le.mins - Math.floor((now-_le.ts)/60000)); // count down between lookups
-    } else if (dest && _locationSharingEnabled()) {
-      liveEtaMin = await _enRouteDriveMins({ lat, lng }, dest, (STATE.calls||[]).find(c => String(c.id) === String(callId)));
+    } else if (dest && _locMaySend(call)) {
+      liveEtaMin = await Promise.race([_enRouteDriveMins({ lat, lng }, dest, (STATE.calls||[]).find(c => String(c.id) === String(callId))), new Promise(r=>setTimeout(()=>r(null),4000))]);   // a slow drive-time lookup must not hold back the dot
       if (liveEtaMin) _liveEtaLast[callId] = { mins: liveEtaMin, ts: now, lat, lng };
     }
   } catch(e){
@@ -15027,7 +15120,7 @@ async function _writeLiveLocation(callId, lat, lng){
   try {
     const d = _locDestCache[callId];
     const meR = (call.responders||[]).find(r => _normU(r.unit) === _normU(SESSION.unit));
-    if (d && meR && _locUse('scene') && !_isOnScene(meR) && !(_autoSceneUndone[callId])) {
+    if (d && meR && _locSceneOk(call) && !_isOnScene(meR) && !(_autoSceneUndone[callId])) {
       const near = _haversineMi(d.lat, d.lng, lat, lng) * 1609.34 <= 150;
       _autoSceneHits[callId] = near ? (_autoSceneHits[callId]||0) + 1 : 0;
       if (_autoSceneHits[callId] >= 2) {
@@ -15038,7 +15131,7 @@ async function _writeLiveLocation(callId, lat, lng){
     }
   } catch(eS){}
 
-  if (!_locationSharingEnabled()) return;   // only checking for on scene: nothing is sent to dispatch
+  if (!_locationWatchers[callId] || !_locMaySend(call)) return;   // slider off, or they tapped Stop / arrived meanwhile
   const payload = { lat, lng, locationAt: now, name: SESSION.name };
   if (liveEtaMin != null){ payload.liveEtaMin = liveEtaMin; payload.liveEtaAt = now; }
 
@@ -15061,29 +15154,19 @@ async function _writeLiveLocation(callId, lat, lng){
 // (per call) whether to share my live location with dispatch. The OS permission
 // prompt is the real privacy gate. Replaces the buried Settings-only toggle.
 let _liveSharePromptOpen = false;
-function _promptedSet(){
-  try { return new Set(JSON.parse(localStorage.getItem('cobc_liveshare_prompted')||'[]')); }
-  catch(e){ return new Set(); }
-}
-function _markPrompted(callId){
-  const s=_promptedSet(); s.add(callId);
-  try { localStorage.setItem('cobc_liveshare_prompted', JSON.stringify([...s])); } catch(e){}
-}
 function maybePromptLiveShare(){
-  if (_liveSharePromptOpen) return;
+  if (_liveSharePromptOpen || document.getElementById('locChoices') || document.getElementById('locIntro')) return;
   if (!SESSION || !SESSION.unit) return;
-  if (_locationSharingEnabled()) return;           // already sharing — nothing to ask
-  if (_locSettings().locChosen || _locSettings().locPending) return;            // they said No: don't ask again on every call
-  if (!navigator.geolocation) return;
-  const myUnit = String(SESSION.unit).replace(/^BC-?/i,'');
-  const prompted = _promptedSet();
-  const call = (STATE.calls||[]).find(c =>
-    c.status==='active' &&
-    !prompted.has(c.id) &&
-    (c.responders||[]).some(r => String(r.unit||'').replace(/^BC-?/i,'')===myUnit)
-  );
+  // Only when a dispatcher asked (owner, Dec 23 2026). Being added to a call never brings this up.
+  const call = (STATE.calls||[]).find(c => {
+    if(c.status!=='active' || !(c.responders||[]).some(r => _normU(r.unit)===_normU(SESSION.unit) && !_isOnScene(r))) return false;
+    const a=_locAskOf(c,SESSION.unit), x=_locOkFor(c.id); return !!a && (!x || x.v===undefined || (x.v && a.at>x.t && !_locMaySend(c)));
+  });
   if (!call) return;
-  _markPrompted(call.id);                          // ask only once per call
+  if (!navigator.geolocation || !_locationSharingEnabled() || _locPref().s!=='yes'){   // turned off on this phone: tell the dispatcher, don't bother the member
+    const k=call.id+'|'+_locAskOf(call,SESSION.unit).at; if(window._locOffSent!==k){ window._locOffSent=k; _locAnswer(call.id,'off'); }
+    return;
+  }
   _liveSharePromptOpen = true;
 
   const typeLabel = cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
@@ -15091,22 +15174,18 @@ function maybePromptLiveShare(){
   el.style.cssText='position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:22px;';
   el.innerHTML=`<div style="background:#fff;border-radius:20px;padding:24px 20px;max-width:340px;width:100%;text-align:center;">
     <div style="font-size:40px;margin-bottom:8px;">📍</div>
-    <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:6px;">Share live location?</div>
-    <div style="font-size:14px;color:var(--text3);line-height:1.4;margin-bottom:20px;">Let dispatch see you en route to <b>${typeLabel}</b> at ${fmtLoc(call)}. Sharing stays on only while you're responding to active calls.</div>
+    <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:6px;">Let dispatch see you on the way?</div>
+    <div style="font-size:14px;color:var(--text3);line-height:1.4;margin-bottom:20px;">Dispatch is asking for <b>${typeLabel}</b> at ${fmtLoc(call)}. Your location is <b>not</b> shared unless you say so. Only for this call, and it stops when you arrive.</div>
     <div style="display:flex;flex-direction:column;gap:9px;">
-      <button id="__ls_yes" style="padding:14px;background:#25d366;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">Share with dispatch</button>
-      <button id="__ls_no" style="padding:13px;background:var(--border2);color:var(--text2);border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Not now</button>
+      <button id="__ls_yes" style="padding:14px;background:#25d366;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">Share for this call</button>
+      <button id="__ls_no" style="padding:13px;background:var(--border2);color:var(--text2);border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Don't share</button>
     </div>
   </div>`;
   const close=()=>{ _liveSharePromptOpen=false; if(el.parentNode) document.body.removeChild(el); };
-  el.querySelector('#__ls_no').addEventListener('click', close);
+  el.querySelector('#__ls_no').addEventListener('click', ()=>{ _locOkSet(call.id,false); _locAnswer(call.id,'no'); close(); });
   el.querySelector('#__ls_yes').addEventListener('click', ()=>{
-    // Trigger the OS permission prompt; only enable sharing if granted
-    navigator.geolocation.getCurrentPosition(
-      ()=>{ saveSetting('locationSharing', true); syncLocationWatchers(); showToast('📍 Sharing live location with dispatch'); close(); },
-      ()=>{ showToast('Allow location access to share'); close(); },
-      { timeout: 10000 }
-    );
+    _locOkSet(call.id,true); close(); syncLocationWatchers();   // starts now; a slow GPS fix is simply tried again every 30 s
+    navigator.geolocation.getCurrentPosition(()=>{}, err=>{ if(err&&err.code===1){ _locDenied(err); stopLocationSharing(call.id); _locAnswer(call.id,'off'); _locLiveBar(); showToast('Location is off on this phone. Turn it on in the phone settings.'); } }, { maximumAge:60000, timeout:15000 });
   });
   document.body.appendChild(el);
 }
@@ -15354,6 +15433,8 @@ function _setLiveMapNotice(msg){
   if (msg){ el.textContent = msg; el.style.display = 'block'; }
   else { el.style.display = 'none'; }
 }
+const RESPONDER_COLORS = ['#7c3aed','#0891b2','#ea580c','#16a34a','#db2777','#ca8a04','#4f46e5','#0f766e'];
+function _responderColor(i){ return RESPONDER_COLORS[i % RESPONDER_COLORS.length]; }   // was missing: the map stopped as soon as somebody shared (Dec 23 2026)
 let _responderMarkers = {};
 let _responderRoutes = {};
 let _routeDrawCache = {};   // unit → {lat,lng,ts} last Directions route draw (cost throttle)
@@ -15380,6 +15461,7 @@ async function openLiveMap(callId) {
   if (!call) return;
 
   showModal('liveMapModal');
+  setTimeout(()=>{ if(_liveMapCallId===callId) _locAskSheet(callId); },1500);   // after their dots had time to load
   // Swipe-down on the header to close (map area keeps pinch-zoom). Bind once.
   (function(){
     const head=document.getElementById('liveMapHead');
@@ -15464,6 +15546,7 @@ async function openLiveMap(callId) {
 }
 
 function closeLiveMap() {
+  try{ document.getElementById('locAskSheet').remove(); }catch(e){}
   hideModal('liveMapModal');
   if (_liveMapRefresh) { clearInterval(_liveMapRefresh); _liveMapRefresh = null; }
   _liveMapCallId = null;
@@ -15585,6 +15668,9 @@ async function _refreshLiveMap() {
   const legendEl = document.getElementById('liveMapLegend');
   const legendItems = [];
 
+  // Somebody stopped sharing: take their dot and route off the open map right away
+  Object.keys(_responderMarkers).forEach(u=>{ const v=locs[u]; if(respUnits.has(u) && v && v.lat) return;
+    [_responderMarkers,_responderRoutes].forEach(m=>{ const o=m[u]; if(o){ if(o.remove) o.remove(); else if(o.setMap) o.setMap(null); delete m[u]; } }); delete _routeDrawCache[u]; });
   for (const [unit, v] of Object.entries(locs)) {
     if (!respUnits.has(unit)) continue;
     if (!v.lat || !v.lng) continue;
@@ -15660,7 +15746,7 @@ async function _refreshLiveMap() {
     legendItems.push(`<a href="${mapsUrl}" target="_blank" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;background:${color}20;color:${color};font-size:12px;font-weight:700;text-decoration:none;opacity:${dim};">🚗 BC-${unit}${v.liveEtaMin!=null?' · '+v.liveEtaMin+' min':''} ${seenBadge} <span style="font-size:10px;opacity:.7;">↗</span></a>`);
   }
 
-  if (legendEl) legendEl.innerHTML = legendItems.length ? legendItems.join('') : '<span style="font-size:12px;color:var(--text3);">No responders are sharing live location yet. When a responder is approved on this active call, they’re asked to share — once they accept, they appear here.</span>';
+  if (legendEl) legendEl.innerHTML = (legendItems.join('') + _locAskRows(call)) || '<span style="font-size:12px;color:var(--text3);">Nobody on this call to show yet.</span>';
 
   // Fit map
   if (isLeaflet) {
@@ -16936,7 +17022,7 @@ function renderInfoTab(){
       <div style="font-size:13px;color:rgba(255,255,255,.85);font-weight:600;margin-bottom:10px;">Support Chaverim of Bergen County — scan or tap.</div>
       <img src="donate-qr.png" alt="Donate QR code" style="width:180px;height:180px;border-radius:12px;background:#fff;padding:8px;">
       <div style="display:flex;gap:8px;margin-top:12px;">
-        <a class="btn-sm" href="${DONATE_URL}" target="_blank" rel="noopener" style="flex:1;background:#16a34a;color:#fff;border:none;font-weight:800;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:11px;">💳 Open donate page</a>
+        <a class="btn-sm" href="${DONATE_URL}" target="_blank" rel="noopener" style="flex:1;background:#15803d;color:#fff;border:none;font-weight:800;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:11px;">💳 Open donate page</a>
         <button class="btn-sm btn-ghost" style="flex:1;" onclick="_shareDonate()">📤 Share link</button>
       </div>
     </div>
@@ -17014,7 +17100,8 @@ function setMoreTab(tab,el) {
   ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info','howto'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
-  document.getElementById('page-more').classList.remove('set-open');
+  { const pm=document.getElementById('page-more'), ti=_SUB_PAGES[tab]; pm.classList.remove('set-open'); pm.classList.toggle('sub-open',!!ti);
+    document.getElementById('moreSubHead').style.display=ti?'flex':'none'; if(ti) document.getElementById('moreSubTitle').textContent=ti; if(tab!=='numbers') window._subFrom=null; _moreTop(); }
   document.getElementById('page-more').classList.toggle('sched-open',tab==='schedule'); if(tab!=='schedule') window._schedFrom=null;
   document.querySelectorAll('#page-more .sub-tab').forEach(x=>x.classList.remove('active'));
   if(el) el.classList.add('active');
@@ -17303,7 +17390,7 @@ function _setBuild(){
   if(signOutCard) menu.append(signOutCard);
   _SET_GROUPS.forEach(([k,i,t])=>{
     const g=document.createElement('div'); g.id='setg-'+k; g.className='set-group'; g.style.display='none';
-    g.innerHTML='<button type="button" class="set-back" onclick="_setOpen()">‹ Settings</button><div class="set-title">'+i+' '+t.replace('&','&amp;')+'</div>';
+    g.innerHTML='<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;"><button type="button" class="btn-sm btn-ghost set-back" style="font-size:14px;padding:8px 14px;flex-shrink:0;" onclick="_setOpen()">← Back</button><div class="set-title">'+i+' '+t.replace('&','&amp;')+'</div></div>';
     parts[k].filter(Boolean).forEach(e=>g.append(e)); box.append(g);
   });
   // Admin tools: same cards, sorted under three headings
@@ -17331,7 +17418,7 @@ function _setOpen(k){
   _SET_GROUPS.forEach(g=>{ document.getElementById('setg-'+g[0]).style.display=g[0]===k?'':'none'; });
   document.getElementById('page-more').classList.toggle('set-open',!!k);
   if(!k) _setPaintMenu();
-  try{ document.getElementById('page-more').scrollTop=0; window.scrollTo(0,0); const m=document.getElementById('page-more').closest('.main,main'); if(m) m.scrollTop=0; }catch(e){}
+  _moreTop();
 }
 function renderSettingsTab() {
   setTimeout(()=>{ try{ _setPaintMenu(); }catch(e){} },0);
@@ -26974,15 +27061,24 @@ function fmtMemberBadgeD(memberStr) {
 #schedViewSwitch button{border:none;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:800;background:transparent;color:rgba(255,255,255,.75);cursor:pointer;font-family:inherit;}
 #schedViewSwitch button.on{background:linear-gradient(180deg,rgba(255,243,204,.95),rgba(212,169,58,.9));color:#3a2c05;}
 #page-more.sched-open>.section-header,#page-more.sched-open #adminMgmtBtnWrap,#page-more.sched-open #more-sub-tabs{display:none!important;}
-#page-more.set-open>.section-header,#page-more.set-open #adminMgmtBtnWrap,#page-more.set-open #more-sub-tabs{display:none!important;}
+#page-more:is(.set-open,.sub-open)>.section-header,#page-more:is(.set-open,.sub-open) #adminMgmtBtnWrap,#page-more:is(.set-open,.sub-open,.sched-open) #nameCheckBox,#page-more:is(.set-open,.sub-open) #more-sub-tabs{display:none!important;}
+#page-more #more-sub-tabs [onclick*="'settings'"]{display:none!important;}   /* its list is right below, so the button isn't needed */
+#more-history>.section-label:first-child{display:none;}
 #setg-location .card>.card-title,#setg-security .card>.card-title{display:none;}
+#more-stats,#more-adminstats{--text3:#566274;}   /* gray labels on the white stats cards were too pale to read */
+/* Call History (Admin): same dark gold cards as the rest of the app (owner, Dec 23 2026) */
+#more-history input[type=date]{background:rgba(255,255,255,.07)!important;border:1px solid rgba(230,196,99,.32)!important;color:#fff!important;color-scheme:dark;}
+#histListM .hist-row{background:linear-gradient(160deg,rgba(212,169,58,.16),rgba(18,15,9,.72))!important;border:1px solid rgba(230,196,99,.32);border-left-width:3px!important;border-radius:14px!important;box-shadow:0 6px 16px rgba(0,0,0,.35)!important;}
+#histListM .hist-row div{color:rgba(255,255,255,.86)!important;}
+#histListM .hist-row>div>div:first-child>div{font-size:13px!important;line-height:1.4;}
+#histListM .hist-row>div>div:first-child>div:first-child{color:#fff!important;font-size:15px!important;}
+#histListM .hist-row .hist-st{font-size:11px!important;color:var(--hs,#cbd5e1)!important;background:rgba(255,255,255,.09)!important;border:1px solid rgba(255,255,255,.14);}
 .set-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;background:none;border:none;border-top:1px solid rgba(255,255,255,.12);color:#fff;text-align:left;font-family:inherit;cursor:pointer;}
 .set-ic{font-size:19px;width:26px;text-align:center;flex-shrink:0;}
 .set-rt{display:block;font-size:15px;font-weight:700;}
 .set-rd{display:block;font-size:12px;color:rgba(255,255,255,.62);margin-top:1px;}
 .set-go{font-size:22px;color:rgba(255,255,255,.45);flex-shrink:0;}
-.set-back{background:none;border:none;color:var(--gold-light,#e6c463);font-size:15px;font-weight:700;padding:8px 12px 8px 0;font-family:inherit;cursor:pointer;}
-.set-title{font-size:19px;font-weight:800;color:#fff;margin:0 0 10px;}
+.set-title{font-size:19px;font-weight:800;color:#fff;margin:0;}
 .sw-grid{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;}
 .sw-grid th{font-size:10.5px;font-weight:800;color:rgba(255,255,255,.75);padding:3px 0;}
 .sw-grid th.today{color:#e6c463;}
