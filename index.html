@@ -803,7 +803,9 @@ textarea.input{min-height:80px;resize:vertical;}
 #more-sub-tabs .sub-tab:nth-child(5){background:linear-gradient(160deg,rgba(100,116,139,.34),rgba(18,18,22,.5));}
 #more-sub-tabs .sub-tab:nth-child(6){background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.08));color:#fff;}
 #more-sub-tabs .sub-tab:nth-child(7){background:linear-gradient(160deg,rgba(234,88,12,.30),rgba(18,18,22,.5));}
-#more-sub-tabs .sub-tab:nth-child(8){background:linear-gradient(160deg,rgba(8,145,178,.30),rgba(18,18,22,.5));}
+#more-sub-tabs .sub-tab:nth-child(8){background:linear-gradient(160deg,rgba(220,38,38,.28),rgba(18,18,22,.5));}
+#more-sub-tabs .sub-tab:nth-child(9){background:linear-gradient(160deg,rgba(8,145,178,.30),rgba(18,18,22,.5));}
+.ht-empty{display:none!important;}
 #more-sub-tabs .sub-tab.active{border-color:rgba(255,255,255,.55);box-shadow:0 0 0 1px rgba(255,255,255,.4),inset 0 1px 0 rgba(255,255,255,.25);}
 /* ── EQUIPMENT — glassy accordion + dashboard ── */
 .eq-acc{border-radius:13px;overflow:hidden;border:1px solid rgba(255,255,255,.14);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);margin-bottom:10px;background:linear-gradient(160deg,rgba(234,88,12,.18),rgba(18,18,22,.5));box-shadow:0 3px 12px rgba(0,0,0,.16);}
@@ -1961,12 +1963,15 @@ textarea.input{min-height:80px;resize:vertical;}
         <button class="sub-tab member-allowed" onclick="setMoreTab('stats',this)">📊 My Stats</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('numbers',this)">☎️ Numbers</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('info',this)">ℹ️ Info</button>
+        <button class="sub-tab member-allowed ht-empty" id="howToTab" onclick="setMoreTab('howto',this)">▶️ How To</button>
         <button class="sub-tab active member-allowed" onclick="setMoreTab('settings',this)">⚙️ Settings</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('telzio',this)">☎️ Telzio Log</button>
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('vehicles',this)">🚐 Vehicles</button>
       </div>
       <!-- INFO (everyone): donate, EZ-Spare availability, storage locations — Nov 2026 -->
       <div id="more-info" style="display:none;"><div id="infoTabBody"></div></div>
+      <!-- HOW TO (everyone): instruction videos an admin adds by pasting a link — Dec 2026 -->
+      <div id="more-howto" style="display:none;"><div id="howToBody"></div></div>
       <!-- TELZIO LOG (admin/dispatch: read-only phone-number history) -->
       <div id="more-telzio" style="display:none;">
         <div class="section-label">📊 Hotline Call Stats</div>
@@ -3935,10 +3940,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230050';
-const APP_BUILD = 'Build 2026-12-23 00:50';
+const APP_BUILD_ID = '202612230102';
+const APP_BUILD = 'Build 2026-12-23 01:02';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['New How To tab in Settings, for short instruction videos. It shows up once there is a video for you to watch.'] },
   { date:'2026-12-23', notes:['Dispatch schedule: a one-time change to an overnight shift now stays in place after midnight, until 7 AM.'] },
   { date:'2026-12-23', notes:['Equipment: tap the Out, In, Issues or Total box to open that list. Everything that is out is now in one place, in Inventory, with how many days it has been out.'] },
   { date:'2026-12-23', notes:['Dispatchers: two people can now edit the same call at once without undoing each other. If you both change the same thing, the app asks which one to keep.'] },
@@ -16787,6 +16793,76 @@ function _storageLocRows(){
   const locRows=Object.keys(locs).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map((l,i)=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.08);"><div style="min-width:0;"><b>📍 ${esc(_infoLoc(l).name)}</b>${_infoLoc(l).address?(_infoNavTarget(l)?`<a href="#" data-loc="${esc(_infoNavTarget(l))}" onclick="event.preventDefault();openMaps(this.dataset.loc)" style="display:inline-block;font-size:12.5px;color:#93c5fd;font-weight:700;text-decoration:underline;text-underline-offset:2px;padding:2px 0;">${esc(_infoLoc(l).address)}</a>`:`<div style="font-size:12.5px;color:rgba(255,255,255,.82);font-weight:600;">${esc(_infoLoc(l).address)}</div>`):''}${locs[l]==null?'':`<div style="font-size:12px;color:var(--text3);">${locs[l]} item${locs[l]===1?'':'s'} available</div>`}</div>${_infoNavTarget(l)?`<button class="btn-sm btn-ghost" style="flex-shrink:0;" data-loc="${esc(_infoNavTarget(l))}" onclick="openMaps(this.dataset.loc)">🗺 Directions</button>`:''}</div>`).join('');
   return locRows;
 }
+// ── How To: instruction videos (owner, Dec 23 2026) ─────────────────────────────
+// config/howTo = { videos:[{id,t,u,who,c,d}] }, c = 'app' (using the app) or 'call' (jacking a car, a boost...). Admins add one by pasting a link, so a new video needs no app update.
+// The tab stays hidden until there is something this person can watch (admins always see it, to add the first one).
+let _howTo=[], _howToAt=0;
+try{ _howTo=JSON.parse(localStorage.getItem('cobc_howto')||'[]'); }catch(e){}
+const _howToRef=()=>firebase.firestore().collection('config').doc('howTo');
+// Everyone / members only / dispatchers only / admins only. Admins see every video (owner, Dec 23 2026).
+const _howToMine=()=>{ const r=(SESSION&&SESSION.role)||''; return _howTo.filter(v=>r==='admin'||(v.who||'all')==='all'||v.who===(r==='dispatch'?'dispatch':'member')); };
+function _howToSet(list){ _howTo=Array.isArray(list)?list:[]; try{ localStorage.setItem('cobc_howto',JSON.stringify(_howTo)); }catch(e){} _howToTabShow(); const b=document.getElementById('more-howto'); if(b&&b.style.display!=='none') renderHowTo(); }
+function _howToTabShow(){ const t=document.getElementById('howToTab'); if(t) t.classList.toggle('ht-empty', !(SESSION&&SESSION.role==='admin') && !_howToMine().length); }
+function _howToLoad(force){
+  _howToTabShow(); if(!force && Date.now()-_howToAt<300000) return; _howToAt=Date.now();
+  try{ _howToRef().get().then(s=>_howToSet((s.exists&&s.data().videos)||[])).catch(()=>{ _howToAt=0; }); }catch(e){ _howToAt=0; }
+}
+// What a pasted link is: { src: plays inside the app, img: picture, tall: phone-shaped }
+function _howToLink(u){
+  let x; try{ x=new URL(String(u||'').trim()); }catch(e){ return null; } if(x.protocol!=='https:') return null;
+  const h=x.hostname.replace(/^(www|m)\./,''), p=x.pathname.split('/').filter(Boolean); let id='';
+  if(h==='youtu.be') id=p[0]; else if(h==='youtube.com') id=x.searchParams.get('v')||(['shorts','embed','live'].includes(p[0])?p[1]:'');
+  if(/^[\w-]{11}$/.test(id||'')) return { src:'https://www.youtube-nocookie.com/embed/'+id+'?playsinline=1&rel=0', img:'https://i.ytimg.com/vi/'+id+'/hqdefault.jpg', tall:p[0]==='shorts', url:x.href };
+  if(h==='vimeo.com' && /^\d+$/.test(p[0]||'')) return { src:'https://player.vimeo.com/video/'+p[0]+(/^\w+$/.test(p[1]||'')?'?h='+p[1]:''), url:x.href };
+  if(h==='drive.google.com' && p[0]==='file' && /^[\w-]+$/.test(p[2]||'')) return { src:'https://drive.google.com/file/d/'+p[2]+'/preview', url:x.href };
+  return { url:x.href };   // anything else (a PDF, a page) opens on its own
+}
+function renderHowTo(){
+  const el=document.getElementById('howToBody'); if(!el) return; const adm=SESSION&&SESSION.role==='admin', e=v=>escapeHTML(String(v==null?'':v)), L=_howToMine();
+  const row=v=>{ const k=_howToLink(v.u)||{}, id=e(v.id);
+    return `<div class="card" style="padding:10px;margin-bottom:9px;"><div role="button" onclick="_howToPlay('${id}')" style="display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0;">
+      <div style="position:relative;width:104px;height:60px;border-radius:9px;overflow:hidden;flex-shrink:0;background:linear-gradient(160deg,#3a2f10,#121110);display:flex;align-items:center;justify-content:center;">${k.img?`<img src="${e(k.img)}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">`:''}<span style="position:relative;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;">${k.src?'▶&#xFE0E;':'↗'}</span></div>
+      <div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;line-height:1.3;">${e(v.t)}</div>${v.d?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.35;">${e(v.d)}</div>`:''}</div></div>
+      ${adm?`<div style="display:flex;gap:8px;margin-top:9px;">${_howTo.filter(o=>(o.c||'app')===(v.c||'app'))[0]!==v?`<button class="btn-sm btn-ghost" onclick="_howToUp('${id}')">↑ Up</button>`:''}<button class="btn-sm btn-ghost" onclick="_howToEdit('${id}')">Edit</button><button class="btn-sm btn-ghost" style="color:var(--red);" onclick="_howToDel('${id}')">Delete</button><span style="margin-left:auto;align-self:center;font-size:12px;font-weight:700;color:#e6c463;">${({member:'Members only',dispatch:'Dispatchers only',admin:'Admins only'})[v.who]||'Everyone'}</span></div>`:''}</div>`; };
+  const sec=(w,n)=>{ const q=L.filter(v=>(v.c||'app')===w); return q.length?`<div class="section-label">${n}</div>`+q.map(row).join(''):''; };
+  el.innerHTML=(adm?'<button class="btn-full btn-primary" style="margin-bottom:12px;" onclick="_howToEdit()">+ Add a video</button>':'')+sec('app','📱 Using the app')+sec('call','🔧 On a call')
+    +(L.length?'':`<div class="card" style="text-align:center;color:rgba(255,255,255,.7);font-size:14px;padding:22px 14px;">No videos yet.${adm?' Members see this tab once you add one for them.':''}</div>`);
+}
+function _howToPlay(id){
+  const v=_howTo.find(x=>x.id===id), k=v&&_howToLink(v.u); if(!k) return showToast('This link does not work'); if(!k.src){ window.open(k.url,'_blank','noopener'); return; }
+  const old=document.getElementById('howToPlayer'); if(old) old.remove(); const o=document.createElement('div'); o.id='howToPlayer';
+  o.style.cssText='position:fixed;inset:0;z-index:10020;background:#000;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));';
+  o.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="flex:1;min-width:0;color:#fff;font-size:16px;font-weight:800;line-height:1.3;">${escapeHTML(v.t)}</div><button class="btn-sm btn-ghost" onclick="document.getElementById('howToPlayer').remove()" style="flex-shrink:0;min-height:42px;">✕ Close</button></div>
+    <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;"><iframe src="${escapeHTML(k.src)}" title="${escapeHTML(v.t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:12px;background:#111;${k.tall?'height:100%;aspect-ratio:9/16;max-width:100%;':'width:100%;aspect-ratio:16/9;max-height:100%;'}"></iframe></div>
+    <a href="${escapeHTML(k.url)}" target="_blank" rel="noopener" style="margin-top:10px;text-align:center;color:#e6c463;font-size:14px;font-weight:700;text-decoration:none;padding:8px;">Not playing? Open it here ↗</a>`;
+  document.body.appendChild(o);
+}
+// Admin: add / edit / delete / move. Each save reads the shared list first, so two admins can't undo each other.
+function _howToSave(change){
+  return firebase.firestore().runTransaction(async tx=>{ const s=await tx.get(_howToRef()), L=change(((s.exists&&s.data().videos)||[]).slice()); tx.set(_howToRef(),{videos:L,updatedAt:Date.now(),updatedBy:SESSION.unit}); return L; })
+    .then(L=>{ _howToSet(L); return true; }).catch(e=>{ console.warn('howTo',e); showToast('⚠️ Not saved. Check your connection and try again.'); return false; });
+}
+function _howToEdit(id){
+  if(!(SESSION&&SESSION.role==='admin')) return; const v=_howTo.find(x=>x.id===id)||{who:'all'}, e=x=>escapeHTML(String(x||'')); const old=document.getElementById('howToSheet'); if(old) old.remove();
+  const o=document.createElement('div'); o.id='howToSheet'; o.style.cssText='position:fixed;inset:0;z-index:10010;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
+  const inp='width:100%;box-sizing:border-box;padding:12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:#1d1b16;color:#fff;font-size:16px;font-family:inherit;margin:5px 0 12px;', lb='font-size:12.5px;font-weight:800;color:#e6c463;';
+  o.innerHTML=`<div style="width:100%;max-width:400px;max-height:100%;overflow:auto;background:#14130f;border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:18px 16px;">
+    <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:12px;">${v.id?'Edit video':'Add a video'}</div>
+    <label style="${lb}">Name<input id="htT" maxlength="80" placeholder="How to respond to a call" value="${e(v.t)}" style="${inp}"></label>
+    <label style="${lb}">Link<input id="htU" type="url" inputmode="url" autocapitalize="off" placeholder="Paste the YouTube link" value="${e(v.u)}" style="${inp}"></label>
+    <label style="${lb}">Topic<select id="htC" style="${inp}"><option value="app">Using the app</option><option value="call">On a call (jack a car, boost, lockout…)</option></select></label>
+    <label style="${lb}">Who sees it<select id="htW" style="${inp}"><option value="all">Everyone</option><option value="member">Members only</option><option value="dispatch">Dispatchers only</option><option value="admin">Admins only</option></select></label>
+    <div style="font-size:12px;color:rgba(255,255,255,.6);margin:-6px 0 12px;">Admins always see every video.</div>
+    <label style="${lb}">Short note (optional)<input id="htD" maxlength="140" value="${e(v.d)}" style="${inp}"></label>
+    <div style="display:flex;gap:10px;"><button class="btn-full btn-ghost" style="flex:1;" onclick="document.getElementById('howToSheet').remove()">Cancel</button><button class="btn-full btn-primary" id="htSave" style="flex:1;">Save</button></div></div>`;
+  document.body.appendChild(o); document.getElementById('htW').value=v.who||'all'; document.getElementById('htC').value=v.c||'app';
+  document.getElementById('htSave').onclick=async()=>{ const g=i=>document.getElementById(i).value.trim(), t=g('htT'); let u=g('htU'); if(u&&!/^[a-z]+:/i.test(u)) u='https://'+u; const k=_howToLink(u);
+    if(!t) return showToast('Add a name'); if(!k) return showToast('Paste the full link to the video'); const b=document.getElementById('htSave'); b.disabled=true; b.textContent='Saving…';
+    const n={id:v.id||'v'+Date.now().toString(36),t,u:k.url,who:g('htW'),c:g('htC'),d:g('htD')}; const ok=await _howToSave(L=>{ const i=L.findIndex(x=>x.id===n.id); if(i<0) L.push(n); else L[i]=n; return L; });
+    if(ok){ o.remove(); showToast('✅ Saved'); } else { b.disabled=false; b.textContent='Save'; } };
+}
+async function _howToDel(id){ const v=_howTo.find(x=>x.id===id); if(v && await _askPop({title:'Delete this video?',text:v.t+'\n\nOnly the link here is removed. The video itself stays where it is.',yes:'Delete',danger:true})) _howToSave(L=>L.filter(x=>x.id!==id)); }
+function _howToUp(id){ _howToSave(L=>{ const i=L.findIndex(x=>x.id===id); if(i<0) return L; for(let j=i-1;j>=0;j--) if((L[j].c||'app')===(L[i].c||'app')){ const [x]=L.splice(i,1); L.splice(j,0,x); break; } return L; }); }
 function renderInfoTab(){
   const el=document.getElementById('infoTabBody'); if(!el) return;
   const eq=STATE.equipment||[];
@@ -16884,7 +16960,7 @@ function _androidSetupPrompt(){
 function _statsSelfOnly(){ return !['admin','dispatch'].includes((typeof SESSION!=='undefined'&&SESSION&&SESSION.role)||''); }
 function setMoreTab(tab,el) {
   if(tab==='history' && _statsSelfOnly()){ tab='stats'; el=document.querySelector("#more-sub-tabs [onclick*=\"'stats'\"]"); }
-  ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info'].forEach(t=>{
+  ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info','howto'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
   document.getElementById('page-more').classList.toggle('sched-open',tab==='schedule'); if(tab!=='schedule') window._schedFrom=null;
@@ -16896,6 +16972,8 @@ function setMoreTab(tab,el) {
   if(tab==='vehicles') renderVehicles();
   if(tab==='numbers')  renderNumbers();
   if(tab==='info')     renderInfoTab();
+  if(tab==='howto')    renderHowTo();
+  _howToLoad();
   if(tab==='history')  renderMoreHistory();
   if(tab==='equipment') renderMoreEquipment();
   if(tab==='settings'){
