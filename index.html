@@ -1590,10 +1590,10 @@ textarea.input{min-height:80px;resize:vertical;}
         </div>
       </div>
       <div id="eqStatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;">
-        <div class="stat-card stat-red" style="padding:8px 4px;text-align:center;"><div class="stat-num" id="eq-out" style="font-size:20px;">0</div><div class="stat-label">Out</div></div>
-        <div class="stat-card stat-green" style="padding:8px 4px;text-align:center;"><div class="stat-num" id="eq-in" style="font-size:20px;">0</div><div class="stat-label">In</div></div>
-        <div class="stat-card stat-amber" style="padding:8px 4px;text-align:center;"><div class="stat-num" id="eq-issues" style="font-size:20px;">0</div><div class="stat-label">Issues</div></div>
-        <div class="stat-card stat-blue" style="padding:8px 4px;text-align:center;"><div class="stat-num" id="eq-total" style="font-size:20px;">0</div><div class="stat-label">Total</div></div>
+        <div class="stat-card stat-red" role="button" onclick="openEqFilter('out')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-out" style="font-size:20px;">0</div><div class="stat-label">Out</div></div>
+        <div class="stat-card stat-green" role="button" onclick="openEqFilter('in')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-in" style="font-size:20px;">0</div><div class="stat-label">In</div></div>
+        <div class="stat-card stat-amber" role="button" onclick="openEqFilter('issues')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-issues" style="font-size:20px;">0</div><div class="stat-label">Issues</div></div>
+        <div class="stat-card stat-blue" role="button" onclick="openEqFilter('all')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-total" style="font-size:20px;">0</div><div class="stat-label">Total</div></div>
       </div>
       <div class="sub-tabs" id="eqSubTabs">
         <button class="sub-tab active eq-staff-sub" onclick="setEqTab('dashboard',this)">Dashboard</button>
@@ -1611,7 +1611,6 @@ textarea.input{min-height:80px;resize:vertical;}
       <!-- DASHBOARD -->
       <div id="eq-dashboard" style="margin-top:6px;">
         <div id="eq-glance-wrap" style="margin-bottom:12px;"><div class="section-label">At a Glance</div><div id="eq-glance-list" style="display:flex;flex-direction:column;gap:6px;"></div></div>
-        <div id="eq-out-wrap" style="display:none;margin-bottom:10px;"><div class="section-label">Currently Out</div><div id="eq-out-list"></div></div>
         <div class="eq-acc open" style="margin-bottom:10px;">
           <button class="eq-acc-head" onclick="_toggleEqAcc(this)">
             <span>🕒 Recent Activity</span>
@@ -3936,10 +3935,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230041';
-const APP_BUILD = 'Build 2026-12-23 00:41';
+const APP_BUILD_ID = '202612230050';
+const APP_BUILD = 'Build 2026-12-23 00:50';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['Dispatch schedule: a one-time change to an overnight shift now stays in place after midnight, until 7 AM.'] },
+  { date:'2026-12-23', notes:['Equipment: tap the Out, In, Issues or Total box to open that list. Everything that is out is now in one place, in Inventory, with how many days it has been out.'] },
   { date:'2026-12-23', notes:['Dispatchers: two people can now edit the same call at once without undoing each other. If you both change the same thing, the app asks which one to keep.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. Swipe left or right to change tabs. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
@@ -9137,7 +9138,7 @@ function _chatPaint(jump){
   const h=_chatDocs.map(d=>{ const t=new Date(d.at), dl=t.toDateString()===new Date().toDateString()?'Today':t.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'}), me=_chatMine(d);
     const head=dl!==day?'<div style="text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.55);margin:6px 0 10px;">'+(day=dl)+'</div>':'';
     if(d.kind==='ask') return head+_askCard(d,t);
-    return head+'<div style="display:flex;flex-direction:column;align-items:'+(me?'flex-end':'flex-start')+';margin-bottom:11px;"><div style="font-size:11px;color:rgba(255,255,255,.65);margin:0 4px 3px;">'+(me?'':_rcEsc(_chatWho(d))+' · ')+_clock(t)+(me?' · <span role="button" onclick="_chatDel(\''+d.id+'\')" style="text-decoration:underline;cursor:pointer;">delete</span>':'')+'</div><div style="max-width:80%;background:'+(me?'#8a6716':'rgba(255,255,255,.12)')+';border-radius:14px;padding:9px 12px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;'+(d.cover?'border:1.5px solid #f59e0b;':'')+'">'+(d.cover?'<b style="display:block;font-size:12px;color:#fde68a;">🙋 Coverage needed</b>':'')+_rcEsc(d.text)+'</div></div>'; }).join('')||'<div style="text-align:center;color:rgba(255,255,255,.6);font-size:13.5px;padding:26px 0;">No messages yet.</div>';
+    return head+'<div style="display:flex;flex-direction:column;align-items:'+(me?'flex-end':'flex-start')+';margin-bottom:11px;"><div style="font-size:11px;color:rgba(255,255,255,.65);margin:0 4px 3px;">'+(me?'':_rcEsc(_chatWho(d))+' · ')+_clock(t)+(me?' · <span role="button" onclick="_chatDel(\''+d.id+'\')" style="text-decoration:underline;cursor:pointer;">delete</span>':'')+'</div><div style="max-width:80%;background:'+(me?'#8a6716':'rgba(255,255,255,.12)')+';border-radius:14px;padding:9px 12px;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere;'+(d.cover?'border:1.5px solid #f59e0b;':'')+'">'+(d.cover?'<b style="display:block;font-size:12px;color:#fde68a;">Coverage needed</b>':'')+_rcEsc(d.text)+'</div></div>'; }).join('')||'<div style="text-align:center;color:rgba(255,255,255,.6);font-size:13.5px;padding:26px 0;">No messages yet.</div>';
   if(l.dataset.h!==h){ l.innerHTML=h; l.dataset.h=h; } if(low) l.scrollTop=l.scrollHeight;
   if(document.visibilityState==='visible'){ try{ const m=Math.max(0,..._chatDocs.map(d=>d.at)); if(m>(+localStorage.getItem(_chatSeenKey())||0)){ localStorage.setItem(_chatSeenKey(),String(m)); _chatBars(); } }catch(e){} }
 }
@@ -9150,7 +9151,7 @@ async function _chatSend(cover){
   catch(e){ console.warn('chat send',e); showToast('⚠️ Not sent — check your connection and try again'); return; } finally{ delete i.dataset.busy; }
   // Coverage request → every dispatcher + admin. Everyday message → only whoever is on duty.
   const units=(cover?_needUnits():_onDutyDispatchUnits()).filter(u=>_normUnit(u)!==_normUnit(SESSION.unit)).map(String);
-  if(units.length) try{ sendPush({target:'units',units,title:cover?'🙋 Coverage needed · '+_chatWho({name:m.name,unit:m.unit}):'💬 '+_chatWho({name:m.name,unit:m.unit}),body:text,url:'/cobc-dispatch/?page=dispatch'}); }catch(e){}
+  if(units.length) try{ sendPush({target:'units',units,title:cover?'Coverage needed · '+_chatWho({name:m.name,unit:m.unit}):'💬 '+_chatWho({name:m.name,unit:m.unit}),body:text,url:'/cobc-dispatch/?page=dispatch'}); }catch(e){}
   if(cover) showToast('✅ All dispatchers and admins were alerted');
 }
 function _needUnits(){
@@ -19666,13 +19667,19 @@ function _schedDateLabel(dayIdx){
   const d=new Date(weekStart); d.setDate(d.getDate()+dayIdx);
   return d.toLocaleDateString('en-US',{weekday:'short',month:'numeric',day:'numeric'});
 }
-// Drop past-date fill-ins so they never linger.
+// Drop past-date fill-ins so they never linger. A schedule day runs 7 AM to 7 AM, so until 7 AM last
+// night's fill-ins are still in use. Only the old dates are removed from the shared copy: saving this
+// phone's whole list could wipe out a change someone else just made (Dec 23 2026).
+let _prunedDates={};
 function _pruneSchedOverrides(){
   if(!STATE.schedOverrides) return;
-  const today=_dateStrOf(new Date()); let changed=false;
-  for(const k of Object.keys(STATE.schedOverrides)){ if(k<today){ delete STATE.schedOverrides[k]; changed=true; } }
+  const today=_dateStrOf(_schedDayNow()), old=Object.keys(STATE.schedOverrides).filter(k=>k<today);
+  if(!old.length) return;
+  old.forEach(k=>delete STATE.schedOverrides[k]); save();
   // Only dispatch/admin may save shifts (rules, Nov 2026) — members just tidy their own copy.
-  if(changed){ save(); if(['admin','dispatch'].includes((SESSION&&SESSION.role)||'')){ try{ Promise.resolve(pushSchedOverridesToFirestore()).catch(()=>{}); }catch(e){} } }
+  const send=old.filter(k=>!_prunedDates[k]); if(!send.length || !['admin','dispatch'].includes((SESSION&&SESSION.role)||'')) return;
+  try{ const F=firebase.firestore, a=[]; send.forEach(k=>{ _prunedDates[k]=1; a.push(new F.FieldPath('overrides',k), F.FieldValue.delete()); });
+    F().collection('config').doc('schedOverrides').update(...a).catch(()=>send.forEach(k=>{ delete _prunedDates[k]; })); }catch(e){}
 }
 // Admin: wipe ALL one-time schedule fill-ins (e.g. to clear test data). Does not
 // touch the recurring weekly template.
@@ -19871,7 +19878,7 @@ function _askPush(d,nudge){
 }
 function _needAlertAll(d){
   const skip=[_normUnit(d.unit),_normUnit(d.to),_normUnit(SESSION.unit)], units=_needUnits().filter(u=>!skip.includes(_normUnit(u))); if(!units.length) return;
-  try{ sendPush({target:'units',units,title:'🙋 Dispatcher needed · '+_askWhen(d),body:d.role+' · '+d.name+' can\'t make it'+(d.note?' · '+d.note:''),url:'/cobc-dispatch/?page=dispatch'}); }catch(e){ console.warn('need alert',e); }
+  try{ sendPush({target:'units',units,title:'Dispatcher needed · '+_askWhen(d),body:d.role+' · '+d.name+' can\'t make it'+(d.note?' · '+d.note:''),url:'/cobc-dispatch/?page=dispatch'}); }catch(e){ console.warn('need alert',e); }
 }
 async function _needBack(ds,si,a,b){
   const me=_myScheduleLabel(), mine=n=>n&&_normUnit(n.by)===_normUnit(SESSION.unit);
@@ -19949,7 +19956,7 @@ function _renderNeeds(){
   const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), list=SPLIT_SHIFTS&&staff?_openNeeds():[];
   // The card: only today's shifts that still need cover, the next 2 (owner, Dec 22 2026). Later days are on the Open tab.
   const today=list.filter(n=>n.ds===_dateStrOf(_schedDayNow())), more=today.length-2;
-  const box=list=>list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">🙋 Dispatcher needed today'+(list.length>1?' ('+list.length+')':'')+'</div>'+list.slice(0,2).map(n=>_needRow(n)).join('')+(more>0?'<button type="button" onclick="if(currentTab!==\'more\') goToDispatchSchedule();_schedGoto(_schedDayNow());setSchedView(\'day\')" style="width:100%;background:none;border:none;border-top:1px solid rgba(245,158,11,.3);color:#fde68a;font-family:inherit;font-size:13px;font-weight:800;padding:9px 0;cursor:pointer;">+ '+more+' more today</button>':'')+'</div>':'';
+  const box=list=>list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">Dispatcher needed today'+(list.length>1?' ('+list.length+')':'')+'</div>'+list.slice(0,2).map(n=>_needRow(n)).join('')+(more>0?'<button type="button" onclick="if(currentTab!==\'more\') goToDispatchSchedule();_schedGoto(_schedDayNow());setSchedView(\'day\')" style="width:100%;background:none;border:none;border-top:1px solid rgba(245,158,11,.3);color:#fde68a;font-family:inherit;font-size:13px;font-weight:800;padding:9px 0;cursor:pointer;">+ '+more+' more today</button>':'')+'</div>':'';
   const html=box(today);
   ['schedNeeds','dispNeedsBar'].forEach(id=>{ const e=document.getElementById(id); if(e && e.dataset.h!==html){ e.innerHTML=html; e.dataset.h=html; } });
 }
@@ -22365,6 +22372,22 @@ function deleteMemberEq(unit){
 }
 function addMemberFromEq(){const unit=(document.getElementById('newMemberUnitEq')?.value||'').trim().toUpperCase();const first=(document.getElementById('newMemberFirstEq')?.value||'').trim();const last=(document.getElementById('newMemberLastEq')?.value||'').trim();const phone=(document.getElementById('newMemberPhoneEq')?.value||'').trim();const role=(document.getElementById('newMemberRoleEq')?.value||'Member').trim();if(!unit||!first||!last){showToast('Unit, first and last required');return;}let norm=unit;if(/^\d+$/.test(unit))norm='BC-'+unit.padStart(2,'0');else if(/^BC\d+$/i.test(unit))norm='BC-'+unit.replace(/^BC/i,'').padStart(2,'0');sheetPOST({action:'addMember',memberId:norm,firstName:first,lastName:last,phone,role}).then(r=>{ if(r&&r.success&&r.newPin) _showNewPin(norm,r.newPin);if(r&&r.success){['newMemberUnitEq','newMemberFirstEq','newMemberLastEq','newMemberPhoneEq'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});showToast('Member added');loadMembersFromSheet();}else{showToast('Error: '+(r&&r.error||'Failed'));}}).catch(e=>{showToast('Error');console.error(e);});}
 
+// The count boxes on top open the Inventory list on that filter (Dec 23 2026; replaced the "Currently Out" cards).
+function openEqFilter(f){
+  const s=document.getElementById('eqSearch'); if(s) s.value='';
+  eqCurCat='all'; eqCurLoc='all'; try{ renderEqCatChips(); renderEqLocChips(); }catch(e){}
+  setEqTab('inventory', document.getElementById('eqInvTab'));
+  setEqFilter(f, [...document.querySelectorAll('#eqFilters .chip')].find(c=>c.textContent.trim().toLowerCase()===f));
+}
+// Out 2+ days: how long, and who to call (CNC = the member who has it, otherwise the caller).
+function _eqOutLong(e){
+  const since=e.lastUpdated?new Date(e.lastUpdated).getTime():0, days=since?Math.floor((Date.now()-since)/864e5):0;
+  if(e.status!=='out' || days<2) return '';
+  let ph='';
+  if(e.isCNC){ const u=_normU(e.checkedOutBy), m=u&&(STATE.members||[]).find(x=>_normU(x.unit)===u); ph=(m&&m.phone)||''; }
+  else if(e.callNum){ const c=(_allCalls()||[]).find(x=>String(x.callNum)===String(e.callNum)); ph=(c&&(c.phone||c.callerPhone))||''; }
+  return `<div style="font-size:12px;font-weight:800;color:#fca5a5;margin-top:4px;">⏰ Out ${days} days${ph?` · <a href="tel:${escapeHTML(ph)}" style="color:#e6c463;text-decoration:none;white-space:nowrap;">📞 ${escapeHTML(formatPhone(ph)||ph)}</a>`:''}</div>`;
+}
 function setEqFilter(f,el) {
   eqFilter=f;
   document.querySelectorAll('#eqFilters .chip').forEach(c=>c.classList.remove('active'));
@@ -22524,64 +22547,7 @@ function renderEquipmentDashboard() {
     }
   }
 
-  // Out items
-  const outItems=STATE.equipment.filter(e=>(e.status||'').toUpperCase()==='OUT')
-    .sort((a,b)=>{ const ta=a.lastUpdated?new Date(a.lastUpdated).getTime():Infinity, tb=b.lastUpdated?new Date(b.lastUpdated).getTime():Infinity; return ta-tb; }); // oldest out first (longest-out at top)
-  const ow=document.getElementById('eq-out-wrap');
-  if(ow) ow.style.display='block'; // always show so dashboard isn't empty
-  const ol=document.getElementById('eq-out-list');
-  if(ol){
-    if(outItems.length){
-      ol.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;';
-      ol.innerHTML=outItems.map(e=>{
-        let _callPhone='';
-        if(e.callNum){ const _c=(_allCalls()||[]).find(x=>String(x.callNum)===String(e.callNum)); _callPhone=_c?(_c.phone||_c.callerPhone||''):''; }
-        const _callTag=e.callNum?`Call #${e.callNum}`+(_callPhone?` <a href="tel:${_callPhone}" onclick="event.stopPropagation();" style="color:#e6c463;font-weight:800;text-decoration:none;white-space:nowrap;">📞</a>`:''):'';
-        const _meta=[`<b style="color:#fff;font-weight:800;">${e.location}</b>`, e.checkedOutBy?fmtEqHolder(e):'', _callTag].filter(Boolean).join(' · ');
-        // Overdue: out longer than 2 days → surface who to call.
-        // CNC → the member who signed it out; CC/moved-to-another-call → the call's phone.
-        const _outSince = e.lastUpdated ? new Date(e.lastUpdated).getTime() : 0;
-        const _overdue = _outSince && (Date.now()-_outSince > 2*24*60*60*1000);
-        let _overdueBanner='';
-        if(_overdue){
-          let _phone='', _who='';
-          if(e.isCNC){
-            const _u=String(e.checkedOutBy||'').replace(/^BC-?/i,'');
-            const _m=(STATE.members||[]).find(x=>String(x.unit).replace(/^BC-?/i,'')===_u);
-            _phone=_m?(_m.phone||''):''; _who='BC-'+_u;
-          } else {
-            _phone=_callPhone; _who=e.callNum?('Call #'+e.callNum):'';
-          }
-          const _days=Math.floor((Date.now()-_outSince)/(24*60*60*1000));
-          const _phoneLine = _phone
-            ? `<a href="tel:${_phone}" onclick="event.stopPropagation();" style="display:inline-flex;align-items:center;gap:5px;margin-top:3px;background:rgba(255,255,255,.16);border-radius:7px;padding:4px 9px;color:#fff;font-weight:800;font-size:12px;text-decoration:none;">📞 ${formatPhone(_phone)||_phone}</a>${_who?`<div style="font-size:10px;opacity:.8;margin-top:2px;">${_who}</div>`:''}`
-            : `<div style="font-size:10.5px;font-weight:600;margin-top:2px;opacity:.9;">No phone on file${_who?` · ${_who}`:''}</div>`;
-          _overdueBanner=`<div style="margin-top:7px;background:rgba(220,38,38,.28);border:1px solid rgba(248,113,113,.6);border-radius:9px;padding:7px 9px;color:#fecaca;"><div style="font-size:10.5px;font-weight:800;letter-spacing:.2px;display:flex;align-items:center;gap:4px;">⏰ OUT ${_days} DAYS</div>${_phoneLine}</div>`;
-        }
-        return `
-        <div style="background:linear-gradient(160deg,rgba(212,169,58,.16),rgba(18,16,12,.62));-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(230,196,99,.34);border-top:3px solid var(--gold,#d4a93a);border-radius:12px;padding:10px 11px;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer;min-width:0;" onclick="openCheckout(${e.row||0})">
-          ${(e.isCNC && /^in vehicle/i.test(e.cncNote||''))?`
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span class="badge badge-red" style="font-size:10px;">OUT</span>
-            <span style="font-size:10px;color:rgba(255,255,255,.6);">${fmtEqTime(e.lastUpdated)}</span>
-          </div>
-          <div style="margin-top:4px;"><span class="badge badge-amber" style="font-size:10px;white-space:nowrap;">IN VEHICLE ${(e.cncNote||'').replace(/^in vehicle:\s*/i,'')}</span></div>`:`
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
-            <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><span class="badge badge-red" style="font-size:10px;">OUT</span>${e.isCNC?`<span class="badge badge-amber" style="font-size:10px;white-space:nowrap;">CNC</span>`:''}</div>
-            <span style="font-size:10px;color:rgba(255,255,255,.6);text-align:right;flex:1;min-width:0;line-height:1.25;">${fmtEqTime(e.lastUpdated)}</span>
-          </div>`}
-          <div style="font-size:13.5px;font-weight:700;color:#fff;margin-top:6px;line-height:1.25;">${e.name}</div>
-          <div style="font-size:11px;color:rgba(255,255,255,.62);margin-top:2px;line-height:1.35;">${_meta}</div>
-          ${e.isCNC?`<div style="font-size:11px;color:var(--gold-light,#e6c463);margin-top:3px;line-height:1.3;">CNC — wrong location — ${(e.cncNote||e.ccnc||'').replace(/^in vehicle:\s*/i,'in vehicle ')}</div>`:''}
-          ${_overdueBanner}
-        </div>`;
-      }).join('');
-    } else {
-      ol.style.cssText='';
-      ol.innerHTML='<div style="background:linear-gradient(160deg,rgba(34,197,94,.20),rgba(8,20,12,.66));-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);border:1px solid rgba(74,222,128,.38);border-left:3px solid var(--green,#16a34a);border-radius:12px;padding:13px 15px;box-shadow:0 6px 18px rgba(0,0,0,.35);display:flex;align-items:center;gap:12px;"><span style="font-size:24px;">✅</span><div><div style="font-size:14px;font-weight:700;color:#fff;">All equipment checked in</div><div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:2px;">Everything is home and accounted for</div></div></div>';
-    }
-  }
-
+  const outItems=STATE.equipment.filter(e=>(e.status||'').toUpperCase()==='OUT');
   // 🎉 Confetti when everything JUST came back in (transition from some-out → all-in)
   if (typeof _prevEqOutCount === 'number' && _prevEqOutCount > 0 && outItems.length === 0) {
     fireConfetti();
@@ -22689,13 +22655,16 @@ function renderInventory() {
   if(eqFilter==='out') items=items.filter(e=>e.status==='out');
   else if(eqFilter==='in') items=items.filter(e=>e.status==='in');
   else if(eqFilter==='cnc') items=items.filter(e=>e.isCNC);
+  else if(eqFilter==='issues') items=items.filter(e=>e.isCNC||['Missing','Damaged'].includes(e.equipStatus));   // the Issues box
   else if(eqFilter==='missing') items=items.filter(e=>e.equipStatus==='Missing');
   else if(eqFilter==='damaged') items=items.filter(e=>e.equipStatus==='Damaged');
   if(eqCurCat!=='all') items=items.filter(e=>_eqPick(eqCurCat,getCat(e.name)));
   if(eqCurLoc!=='all') items=items.filter(e=>_eqPick(eqCurLoc,e.location));
   if(search) items=items.filter(e=>e.name.toLowerCase().includes(search)||e.location.toLowerCase().includes(search));
-  // Sort: OUT first, then CNC, then name
+  // Sort: OUT first, then CNC, then name. The Out list: longest out first.
+  const _outAt=e=>(e.lastUpdated&&new Date(e.lastUpdated).getTime())||Infinity;
   items=[...items].sort((a,b)=>{
+    if(eqFilter==='out' && _outAt(a)!==_outAt(b)) return _outAt(a)-_outAt(b);
     const pa=(a.status==='out'?0:2)+(a.isCNC?0:1);
     const pb=(b.status==='out'?0:2)+(b.isCNC?0:1);
     return pa!==pb?pa-pb:a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
@@ -22727,6 +22696,7 @@ function renderInventory() {
       </div>
       <div style="font-size:12px;color:var(--text3);"><b style="color:#fff;font-weight:800;">${e.location}</b>${_miss?'':((e.checkedOutBy?' · '+fmtEqHolder(e):'')+(e.callNum?' · Call #'+e.callNum:'')+(e.lastUpdated?' · '+fmtEqTime(e.lastUpdated):''))}</div>
       ${_miss?`<div style="font-size:12px;font-weight:700;color:#fecaca;margin-top:4px;">${isOut?'Last signed out by ':'Not signed out — last checked in by '}${e.checkedOutBy?fmtEqHolder(e):'unknown'}${e.callNum?' · Call #'+e.callNum:''}${e.lastUpdated?' · '+fmtEqTime(e.lastUpdated):''}</div>`:''}
+      ${_miss?'':_eqOutLong(e)}
       ${e.isCNC?`<div style="font-size:12px;color:var(--amber);background:#fff3e0;border-radius:6px;padding:4px 8px;margin-top:6px;">CNC — wrong location — ${(e.cncNote||e.ccnc||'').replace(/^in vehicle:\s*/i,'in vehicle ')}</div>`:''}
       ${canEdit?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
         <button style="padding:11px;background:var(--navy);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;" onclick="openCheckout(${e.row||0},'IN')">Check IN</button>
