@@ -2133,16 +2133,9 @@ textarea.input{min-height:80px;resize:vertical;}
 
         <!-- Location -->
         <div class="card" style="margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-            <div style="flex:1;min-width:0;">
-              <div class="card-title">📍 Live Location Sharing</div>
-              <div class="card-desc" id="settings-loc-desc">Share your GPS with dispatch when you're responding to a call.</div>
-            </div>
-            <label class="toggle" style="position:relative;display:inline-block;width:48px;height:26px;flex-shrink:0;">
-              <input id="settings-loc-toggle" type="checkbox" style="opacity:0;width:0;height:0;" onchange="toggleLocationSharing(this.checked)"/>
-              <span style="position:absolute;cursor:pointer;inset:0;background:#cbd5e1;border-radius:26px;transition:.2s;" class="toggle-track"></span>
-            </label>
-          </div>
+          <div class="card-title">📍 Location</div>
+          <div class="card-desc" id="settings-loc-desc">Choose what the app may use your location for. Only while the app is open.</div>
+          <div class="loc-use-rows" style="margin-top:4px;"></div>
           <div id="settings-loc-status" style="margin-top:8px;font-size:12px;color:var(--text3);display:none;"></div>
         </div>
 
@@ -3940,10 +3933,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230102';
-const APP_BUILD = 'Build 2026-12-23 01:02';
+const APP_BUILD_ID = '202612230954';
+const APP_BUILD = 'Build 2026-12-23 09:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['Settings is easier to use: a short list, and each line opens its own page.'] },
+  { date:'2026-12-23', notes:['Settings has a new Location section. Slide each one on or off: your drive time, dispatch seeing you on the map while on a call, and marking you on scene by itself.'] },
   { date:'2026-12-23', notes:['New How To tab in Settings, for short instruction videos. It shows up once there is a video for you to watch.'] },
   { date:'2026-12-23', notes:['Dispatch schedule: a one-time change to an overnight shift now stays in place after midnight, until 7 AM.'] },
   { date:'2026-12-23', notes:['Equipment: tap the Out, In, Issues or Total box to open that list. Everything that is out is now in one place, in Inventory, with how many days it has been out.'] },
@@ -6095,7 +6090,7 @@ function renderCommonCallsMenu(){
   const menu=document.getElementById('commonCallsMenu'); if(!menu) return;
   const list=_commonCalls();
   menu.innerHTML = list.map((c,i)=>`<button type="button" onclick="pickCommonCall(${i})" style="display:block;width:100%;text-align:left;padding:10px 12px;background:transparent;border:none;border-radius:8px;font-size:13.5px;font-weight:600;color:var(--text,#1a1a1a);cursor:pointer;font-family:inherit;">📍 ${escapeHTML(c.label)}</button>`).join('')
-    || '<div style="padding:10px 12px;font-size:12px;color:var(--text3,#999);">No common locations yet — add them in Settings → Common Locations.</div>';
+    || '<div style="padding:10px 12px;font-size:12px;color:var(--text3,#999);">No common locations yet — add them in Settings → Admin tools → Common Locations.</div>';
 }
 function pickCommonCall(i){
   const c=_commonCalls()[i]; if(!c) return;
@@ -9644,7 +9639,7 @@ function renderHome() {
     } else if (perm === 'denied') {
       // Notifications are switched OFF on this phone (by the member or by iOS): one small line
       // at the bottom of Home; the full steps are in Admin → Settings → Push Notifications.
-      notifBanner.innerHTML = '<div onclick="showTab(\'more\');setTimeout(()=>{const b=[...document.querySelectorAll(\'#more-sub-tabs .sub-tab\')].find(x=>/Settings/.test(x.textContent));setMoreTab(\'settings\',b);},120);" style="margin:12px 0 4px;padding:9px 12px;border-radius:10px;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.4);color:#fca5a5;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;">🔕 Call alerts are off on this phone<span style="margin-left:auto;font-weight:800;color:#fff;">Fix in Settings ›</span></div>';
+      notifBanner.innerHTML = '<div onclick="showTab(\'more\');setTimeout(()=>{const b=[...document.querySelectorAll(\'#more-sub-tabs .sub-tab\')].find(x=>/Settings/.test(x.textContent));setMoreTab(\'settings\',b);_setOpen(\'alerts\');},120);" style="margin:12px 0 4px;padding:9px 12px;border-radius:10px;background:rgba(220,38,38,.12);border:1px solid rgba(220,38,38,.4);color:#fca5a5;font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;">🔕 Call alerts are off on this phone<span style="margin-left:auto;font-weight:800;color:#fff;">Fix in Settings ›</span></div>';
     } else if ('Notification' in window && !localStorage.getItem('cobc_notif_prompt_dismissed')) {
       notifBanner.innerHTML = '<div class="alert alert-amber" style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><div style="display:flex;align-items:center;gap:8px;cursor:pointer;flex:1;min-width:0;" onclick="enablePushForThisDevice()"><span class="alert-icon">🔔</span><div class="alert-body"><div class="alert-title">Tap to enable push notifications</div><div class="alert-sub">Get alerts when new calls are dispatched</div></div></div><button onclick="event.stopPropagation();localStorage.setItem(\'cobc_notif_prompt_dismissed\',\'1\');this.closest(\'.alert\').remove();" style="flex-shrink:0;background:rgba(0,0,0,.12);border:none;border-radius:50%;width:24px;height:24px;font-size:15px;line-height:1;cursor:pointer;color:inherit;">×</button></div>';
     } else {
@@ -10545,6 +10540,7 @@ function _setLoc(pos){
 }
 function _freshLoc(maxAge){
   maxAge=maxAge||45000;
+  if(!_locUse('drive')) return Promise.resolve(null);   // they said No to drive times
   if(_myLoc && !_locStale && Date.now()-_myLoc.ts<maxAge) return Promise.resolve(_myLoc);
   if(_locAsk) return _locAsk;
   const usable=()=>_myLoc && Date.now()-_myLoc.ts<600000 ? Object.assign({old:Date.now()-_myLoc.ts>120000},_myLoc) : null;
@@ -10702,9 +10698,60 @@ function _locPref(){ try{ return JSON.parse(localStorage.getItem('cobc_loc')||'n
 function _locSet(s, days){ try{ localStorage.setItem('cobc_loc', JSON.stringify({ s, until: days ? Date.now()+days*86400000 : 0 })); }catch(e){} try{ _locBanner(); }catch(e){} }
 function _locWaiting(){ const p=_locPref(); return p.s==='later' && p.until>Date.now(); }
 function _locDenied(err){ if(err && err.code===1){ _locSet('off'); } }
+// What the member lets the app use location for (owner, Dec 23 2026). This phone only.
+const _LOC_USES=[
+  ['drive','Show my drive time to calls','The "Your ETA" pill on each call, and your suggested ETA.'],
+  ['share','Let dispatch see me on the map','Only while you are on a call. It stops when the call ends.'],
+  ['scene','Mark me on scene by itself','When you reach the call, so you don\'t have to tap.']];
+function _locSettings(){ try{ return JSON.parse(localStorage.getItem('cobc_settings')||'{}')||{}; }catch(e){ return {}; } }
+function _locUse(k){ const s=_locSettings(); return k==='share' ? s.locationSharing!==false : (s.locUse||{})[k]!==false; }
+function _locUseRows(){
+  return _LOC_USES.map(([k,t,d],i)=>{ const on=_locUse(k); return `<div data-locuse="${k}" style="display:flex;align-items:center;gap:12px;padding:11px 0;${i?'border-top:1px solid rgba(255,255,255,.12);':''}"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;color:#fff;">${t}</div><div style="font-size:12px;color:rgba(255,255,255,.65);line-height:1.4;margin-top:2px;">${d}</div></div><button type="button" role="switch" aria-checked="${on}" aria-label="${t}" onclick="_locUseSet('${k}',${!on})" style="position:relative;width:48px;height:28px;flex-shrink:0;border:none;border-radius:28px;padding:0;cursor:pointer;background:${on?'#16a34a':'#64748b'};"><span style="position:absolute;top:3px;left:${on?23:3}px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4);"></span></button></div>`; }).join('');
+}
+function _locUsePaint(){ document.querySelectorAll('.loc-use-rows').forEach(e=>{ e.innerHTML=_locUseRows(); }); }
+function _locUseSet(k,v){
+  if(_locUse(k)===v){ saveSetting('locChosen',true); return; }
+  if(k==='share') saveSetting('locationSharing',v); else saveSetting('locUse',{...(_locSettings().locUse||{}),[k]:v});
+  saveSetting('locChosen',true); _locUsePaint();
+  if(k==='drive'){
+    if(!v){ if(_etaWatchId!==null){ try{ navigator.geolocation.clearWatch(_etaWatchId); }catch(e){} _etaWatchId=null; } _hideMyEtas(); }
+    else { _autoEtaWait=false; try{ startAutoETA(); fillCardETAs(); }catch(e){} }
+  } else {
+    if(k==='share' && !v) Object.keys(_locationWatchers||{}).forEach(id=>stopLocationSharing(id));   // takes my dot off dispatch's map right away
+    try{ syncLocationWatchers(); }catch(e){}
+  }
+  try{ _locBanner(); }catch(e){}
+  if(v && _locPref().s!=='yes' && navigator.geolocation) navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, err=>{ _locDenied(err); try{ renderSettingsTab(); showToast('Location is off on this phone. Turn it on in the phone settings.'); }catch(e){} }, { timeout:10000 });
+  try{ renderSettingsTab(); }catch(e){}
+}
+function _hideMyEtas(){
+  document.querySelectorAll('[id^="card-etawrap-"],[id^="card-eta-"],[id^="detail-eta-"]').forEach(e=>{ e.style.display='none'; });
+  document.querySelectorAll('.cc-brow.cc-has-eta').forEach(e=>e.classList.remove('cc-has-eta'));
+}
+// Right after the phone allows location: the member picks what it may be used for. Asked once; later in Settings.
+function _locChoices(){
+  if(_locSettings().locChosen || document.getElementById('locChoices') || !SESSION) return;
+  if(!_locSettings().locPending){   // everything starts OFF; they turn on what they want (owner, Dec 23 2026). Members who allowed location before this keep theirs.
+    saveSetting('locPending',true); saveSetting('locationSharing',false); saveSetting('locUse',{drive:false,scene:false});
+    if(_etaWatchId!==null){ try{ navigator.geolocation.clearWatch(_etaWatchId); }catch(e){} _etaWatchId=null; }
+    _hideMyEtas(); try{ syncLocationWatchers(); }catch(e){}
+  }
+  if(document.querySelector('.a2hs-sheet') || _locSheetOpen()){ setTimeout(_locChoices,4000); return; }
+  const el=document.createElement('div'); el.id='locChoices';
+  el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99990;display:flex;align-items:flex-end;justify-content:center;';
+  el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
+    <div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">📍 Choose which location features you want to share</div>
+    <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.45;margin:5px 0 8px;">All are off until you turn them on. Used only while the app is open. You can change this any time in Settings.</div>
+    <div class="loc-use-rows">${_locUseRows()}</div>
+    <button class="metal-gold" id="locChoicesOk" style="width:100%;margin-top:14px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Save</button></div>`;
+  el.querySelector('#locChoicesOk').onclick=()=>{ saveSetting('locChosen',true); el.remove(); try{ renderSettingsTab(); }catch(e){} };
+  document.body.appendChild(el);
+}
 function _locSheetOpen(){ return !!document.getElementById('locIntro'); }
 function _locIntro(){
   if(!navigator.geolocation || _locSheetOpen() || !SESSION) return;
+  if(_locSettings().locPending && !_locSettings().locChosen){ _locChoices(); return; }   // closed the app before choosing: ask again
+  if(!_locUse('drive')) return;
   const p=_locPref(); if(p.s==='yes' || p.s==='off' || (p.s==='later' && p.until>Date.now())) return;
   // Already allowed on this phone (e.g. Android, or iPhone remembered): no need to explain.
   const go=()=>{
@@ -10713,23 +10760,23 @@ function _locIntro(){
     el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99990;display:flex;align-items:flex-end;justify-content:center;';
     el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 22px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
       <div style="width:40px;height:4px;background:rgba(255,255,255,.2);border-radius:2px;margin:0 auto 16px;"></div>
-      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><div style="font-size:28px;">📍</div><div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">Show your drive time to calls?</div></div>
-      <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;">COBC uses your location only while the app is open, to show how far you are from a call and to suggest your ETA.</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;"><div style="font-size:28px;">📍</div><div style="font-size:18px;font-weight:800;color:var(--gold-light,#e6c463);">Use your location?</div></div>
+      <div style="font-size:14px;color:rgba(255,255,255,.75);line-height:1.5;">It can show your drive time to calls and let dispatch see you on the way. You choose what to share on the next screen. Only while the app is open.</div>
       <button class="metal-gold" id="locIntroYes" style="width:100%;margin-top:18px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Turn on</button>
       <button id="locIntroNo" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:none;color:rgba(255,255,255,.55);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Not now</button></div>`;
     const close=()=>{ if(el.parentNode) el.parentNode.removeChild(el); };
     el.querySelector('#locIntroYes').onclick=()=>{ close(); _locSet('yes');
-      navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, err=>_locDenied(err), { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
+      navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); _locChoices(); }, err=>_locDenied(err), { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
     el.querySelector('#locIntroNo').onclick=()=>{ close(); _locSet('later', 3); };
     document.body.appendChild(el);
   };
-  try{ if(navigator.permissions && navigator.permissions.query){ navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted'){ _locSet('yes'); startAutoETA(); } else if(r.state==='denied'){ _locSet('off'); } else go(); }).catch(go); return; } }catch(e){}
+  try{ if(navigator.permissions && navigator.permissions.query){ navigator.permissions.query({name:'geolocation'}).then(r=>{ if(r.state==='granted'){ _locSet('yes'); _locChoices(); startAutoETA(); } else if(r.state==='denied'){ _locSet('off'); } else go(); }).catch(go); return; } }catch(e){}
   go();
 }
 // "Location is off" banner on Open Calls (only after iPhone said Don't Allow). Later = 3 days, ✕ = 30 days.
 function _locBanner(){
   const b=document.getElementById('locOffBanner'); if(!b) return;
-  const p=_locPref(), show=p.s==='off' && !(p.until>Date.now());
+  const p=_locPref(), show=p.s==='off' && !(p.until>Date.now()) && _locUse('drive');
   if(!show){ b.style.display='none'; b.innerHTML=''; return; }
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
   b.style.cssText='display:block;margin:0 0 10px;background:linear-gradient(135deg,rgba(220,38,38,.22),rgba(20,10,8,.7));border:1px solid rgba(248,113,113,.45);border-radius:12px;padding:9px 11px;color:#fff;font-size:12.5px;';
@@ -10748,7 +10795,7 @@ function _locBanner(){
   b.querySelector('#locTry').onclick=()=>{ navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, ()=>{ try{ showToast('Location is still off. Follow the steps, then open COBC again.'); }catch(e){} }, { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
 }
 function startAutoETA() {
-  if (!navigator.geolocation) return;
+  if (!navigator.geolocation || !_locUse('drive')) return;
   if (_locPref().s!=='yes') { _autoEtaWait = true; return; }   // they haven't said yes on our explanation yet
   if (!_etaCallsNow()) { _autoEtaWait = true; return; }
   _autoEtaWait = false;
@@ -11012,6 +11059,7 @@ function _callEtaFetch(call, pt){
 }
 const _callEtaDone = {};
 async function fillCardETAs() {
+  if (!_locUse('drive')) { _hideMyEtas(); return; }
   if (_autoEtaWait) { if (_etaCallsNow() && _locPref().s==='yes') startAutoETA(); return; }
   if (!_myLoc) {
     if (!_etaCallsNow() || _locPref().s!=='yes') return;
@@ -11098,6 +11146,7 @@ async function fillDetailETA(call) {
   if (call && call.id) _etaWanted[call.id] = true;
   const box = document.getElementById('detail-eta-'+call.id);
   if (!box || !call || !call.address) return;
+  if (!_locUse('drive')) { box.style.display='none'; return; }
   if (call.status==='done' || call.status==='cancelled') return;
   if (!_myLoc && !navigator.geolocation) return;
   try {
@@ -14880,7 +14929,7 @@ function _locationSharingEnabled(){
 // or that I'm no longer on. Safe to call repeatedly — it's invoked on every
 // Firestore snapshot merge and when the location-sharing setting changes.
 function syncLocationWatchers(){
-  if (!_locationSharingEnabled()){
+  if (!_locationSharingEnabled() && !_locUse('scene')){
     Object.keys(_locationWatchers).forEach(stopLocationSharing);
     return;
   }
@@ -14965,7 +15014,7 @@ async function _writeLiveLocation(callId, lat, lng){
     const _le = _liveEtaLast[callId];
     if (dest && _le && (now-_le.ts) < 180000 && _haversineMi(_le.lat,_le.lng,lat,lng) < 1) {
       liveEtaMin = Math.max(1, _le.mins - Math.floor((now-_le.ts)/60000)); // count down between lookups
-    } else if (dest) {
+    } else if (dest && _locationSharingEnabled()) {
       liveEtaMin = await _enRouteDriveMins({ lat, lng }, dest, (STATE.calls||[]).find(c => String(c.id) === String(callId)));
       if (liveEtaMin) _liveEtaLast[callId] = { mins: liveEtaMin, ts: now, lat, lng };
     }
@@ -14978,7 +15027,7 @@ async function _writeLiveLocation(callId, lat, lng){
   try {
     const d = _locDestCache[callId];
     const meR = (call.responders||[]).find(r => _normU(r.unit) === _normU(SESSION.unit));
-    if (d && meR && !_isOnScene(meR) && !(_autoSceneUndone[callId])) {
+    if (d && meR && _locUse('scene') && !_isOnScene(meR) && !(_autoSceneUndone[callId])) {
       const near = _haversineMi(d.lat, d.lng, lat, lng) * 1609.34 <= 150;
       _autoSceneHits[callId] = near ? (_autoSceneHits[callId]||0) + 1 : 0;
       if (_autoSceneHits[callId] >= 2) {
@@ -14989,6 +15038,7 @@ async function _writeLiveLocation(callId, lat, lng){
     }
   } catch(eS){}
 
+  if (!_locationSharingEnabled()) return;   // only checking for on scene: nothing is sent to dispatch
   const payload = { lat, lng, locationAt: now, name: SESSION.name };
   if (liveEtaMin != null){ payload.liveEtaMin = liveEtaMin; payload.liveEtaAt = now; }
 
@@ -15023,6 +15073,7 @@ function maybePromptLiveShare(){
   if (_liveSharePromptOpen) return;
   if (!SESSION || !SESSION.unit) return;
   if (_locationSharingEnabled()) return;           // already sharing — nothing to ask
+  if (_locSettings().locChosen || _locSettings().locPending) return;            // they said No: don't ask again on every call
   if (!navigator.geolocation) return;
   const myUnit = String(SESSION.unit).replace(/^BC-?/i,'');
   const prompted = _promptedSet();
@@ -16936,7 +16987,7 @@ function _goToSettingsCard(id){
   try{ showTab('more'); }catch(e){}
   setTimeout(()=>{
     try{ const st=[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings')); setMoreTab('settings',st); }catch(e){}
-    setTimeout(()=>{ const c=document.getElementById(id); if(c){ c.style.display=''; const d=c.querySelector('details'); if(d) d.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },250);
+    setTimeout(()=>{ const c=document.getElementById(id); if(c){ const g=c.closest('.set-group'); if(g) _setOpen(g.id.slice(5)); c.style.display=''; const d=c.querySelector('details'); if(d) d.open=true; c.scrollIntoView({behavior:'smooth',block:'start'}); } },250);
   },200);
 }
 function _androidSetupPrompt(){
@@ -16963,6 +17014,7 @@ function setMoreTab(tab,el) {
   ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info','howto'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
+  document.getElementById('page-more').classList.remove('set-open');
   document.getElementById('page-more').classList.toggle('sched-open',tab==='schedule'); if(tab!=='schedule') window._schedFrom=null;
   document.querySelectorAll('#page-more .sub-tab').forEach(x=>x.classList.remove('active'));
   if(el) el.classList.add('active');
@@ -16977,7 +17029,9 @@ function setMoreTab(tab,el) {
   if(tab==='history')  renderMoreHistory();
   if(tab==='equipment') renderMoreEquipment();
   if(tab==='settings'){
+    _setBuild();
     renderSettingsTab();
+    _setOpen(); setTimeout(_setPaintMenu,800);   // some cards decide a moment later whether they show
     // Common Locations manager now lives inside the admin-only Admin Tools block above.
     if(document.getElementById('settingsCommonCalls') && (SESSION&&SESSION.role)==='admin'){ try{ renderCommonCallsSettings(); }catch(e){} }
     // Admin-only tools (Test Mode, Audit Log, Backup) now live at the top of Settings.
@@ -17221,7 +17275,66 @@ async function _renderIosSounds(){
     paint('iosSoundCall','alert',r.alert); paint('iosSoundUrgent','urgent',r.urgent);
   }catch(e){ card.style.display='none'; }
 }
+// Settings as a short list (owner, Dec 23 2026): each line opens its own page. The cards themselves are the
+// same ones, only moved into groups when Settings first opens, so everything inside them works as before.
+const _SET_GROUPS=[
+  ['alerts','🔔','Alerts',()=>{ const on=_notifPerm()==='granted' && !!localStorage.getItem('cobc_fcm_token_'+((SESSION&&SESSION.unit)||'')); return on?'On. Choose which calls, or test them':'!Off on this phone. Tap to fix'; }],
+  ['location','📍','Location',()=>{ const n=_LOC_USES.filter(u=>_locUse(u[0])).length; return _locPref().s==='off'&&n ? '!Off in your phone settings' : n===_LOC_USES.length?'All on':n?n+' of '+_LOC_USES.length+' on':'All off'; }],
+  ['security','🔐','Sign-in & security',()=>'PIN, Face ID or fingerprint, app lock'],
+  ['look','🔤','Text size & look',()=>'Bigger text, light or dark'],
+  ['tools','🎧','Dispatcher tools',()=>'Shifts in my calendar, Zello radio'],
+  ['help','🛠','Help & app info',()=>"Fix App, what's new, version"],
+  ['admin','🛡️','Admin tools',()=>'Operations, members, system']];
+function _setBuild(){
+  const box=document.getElementById('more-settings'); if(!box || document.getElementById('setMenu')) return;
+  const $=id=>document.getElementById(id), card=e=>e&&e.closest('#more-settings .card');
+  const menu=document.createElement('div'); menu.id='setMenu'; menu.innerHTML='<div class="card" id="setMenuList" style="margin-bottom:10px;padding:2px 14px;"></div>';
+  const signOutCard=card($('settings-signout-desc')), about=card($('settings-build-date'));
+  const parts={
+    alerts:[card($('settings-notif-btn')),$('settings-alertcheck'),$('settings-notif-types'),$('settings-ios-sound'),$('settings-ios-buzz'),$('settings-and-buzz')],
+    location:[card($('settings-loc-desc'))], security:[$('settings-security-card')],
+    look:[card(box.querySelector('.eq-ts-opt')),card($('cdThemeSeg'))],
+    tools:[$('settings-cal'),$('zelloStatusCard')],
+    help:[card(box.querySelector('[onclick^="forceGetLatestVersion"]')),card($('settings-changelog')),about],
+    admin:[$('settingsAdminTools')]};
+  [...box.children].forEach(e=>{ if(e.classList.contains('section-label')) e.remove(); });
+  box.prepend(menu);
+  ['settingsCmWatch','settingsMpStart','settings-install-card'].map($).filter(Boolean).reverse().forEach(e=>menu.prepend(e));   // these only show when they are needed, so they stay on top
+  if(signOutCard) menu.append(signOutCard);
+  _SET_GROUPS.forEach(([k,i,t])=>{
+    const g=document.createElement('div'); g.id='setg-'+k; g.className='set-group'; g.style.display='none';
+    g.innerHTML='<button type="button" class="set-back" onclick="_setOpen()">‹ Settings</button><div class="set-title">'+i+' '+t.replace('&','&amp;')+'</div>';
+    parts[k].filter(Boolean).forEach(e=>g.append(e)); box.append(g);
+  });
+  // Admin tools: same cards, sorted under three headings
+  const at=$('settingsAdminTools');
+  if(at){
+    const kid=e=>{ while(e && e.parentNode!==at) e=e.parentNode; return e; }, byBtn=q=>kid(at.querySelector(q));
+    const secs=[['Operations',[byBtn('[onclick="openCommandModeAdmin()"]'),kid($('mpSettingsStatus')),kid($('isSwitchBtn'))]],
+      ['Members and locations',[kid($('alertsStatusBody')),kid($('presenceBody')),kid($('openSlotTo')),$('settingsCommonCalls')]],
+      ['System',[kid($('testModeToggleState')),kid($('auditLogBody')),kid($('backupBody'))]]];
+    const lab=at.querySelector(':scope > .section-label'); if(lab) lab.remove();
+    const used=new Set(secs.flatMap(x=>x[1])), rest=[...at.children].filter(e=>!used.has(e)); secs[0][1].push(...rest);   // command logs and anything added later
+    secs.forEach(([t,els])=>{ const l=document.createElement('div'); l.className='section-label'; l.textContent=t; at.append(l); els.filter(Boolean).forEach(e=>at.append(e)); });
+  }
+}
+function _setPaintMenu(){
+  const L=document.getElementById('setMenuList'); if(!L) return;
+  const adm=(SESSION&&SESSION.role)==='admin';
+  const show=k=>k==='admin'?adm : k==='tools'?['settings-cal','zelloStatusCard'].some(id=>{ const e=document.getElementById(id); return e&&e.style.display!=='none'; }) : true;
+  L.innerHTML=_SET_GROUPS.filter(g=>show(g[0])).map(([k,i,t,d],n)=>{ let x=''; try{ x=d(); }catch(e){} const bad=x[0]==='!'; if(bad) x=x.slice(1);
+    return `<button type="button" class="set-row" data-set="${k}" onclick="_setOpen('${k}')" style="${n?'':'border-top:none;'}"><span class="set-ic">${i}</span><span style="flex:1;min-width:0;"><span class="set-rt">${t.replace('&','&amp;')}</span><span class="set-rd" style="${bad?'color:#fca5a5;font-weight:700;':''}">${x}</span></span><span class="set-go">›</span></button>`; }).join('');
+}
+function _setOpen(k){
+  _setBuild();
+  document.getElementById('setMenu').style.display=k?'none':'';
+  _SET_GROUPS.forEach(g=>{ document.getElementById('setg-'+g[0]).style.display=g[0]===k?'':'none'; });
+  document.getElementById('page-more').classList.toggle('set-open',!!k);
+  if(!k) _setPaintMenu();
+  try{ document.getElementById('page-more').scrollTop=0; window.scrollTo(0,0); const m=document.getElementById('page-more').closest('.main,main'); if(m) m.scrollTop=0; }catch(e){}
+}
 function renderSettingsTab() {
+  setTimeout(()=>{ try{ _setPaintMenu(); }catch(e){} },0);
   try{ _renderIosSounds(); }catch(e){}
   try{ _acPaintLast(); }catch(e){}
   try{ _paintCdThemeSeg(); }catch(e){}
@@ -17258,36 +17371,13 @@ function renderSettingsTab() {
     }
   }
   // Location toggle state
-  const locToggle = document.getElementById('settings-loc-toggle');
   const locStatus = document.getElementById('settings-loc-status');
-  if(locToggle) {
-    const locEnabled = settings.locationSharing !== false; // default on
-    locToggle.checked = locEnabled;
-    // Update toggle visual
-    const track = locToggle.nextElementSibling;
-    if(track) track.style.background = locEnabled ? 'var(--green)' : '#cbd5e1';
-    if(locStatus) {
-      if(!locEnabled) {
-        locStatus.style.display = '';
-        locStatus.textContent = '⚠️ Location sharing is off — dispatch cannot see your ETA.';
-        locStatus.style.color = 'var(--amber)';
-      } else {
-        // Check OS permission
-        if(navigator.permissions) {
-          navigator.permissions.query({name:'geolocation'}).then(p => {
-            if(p.state === 'denied') {
-              locStatus.style.display = '';
-              locStatus.textContent = '⚠️ Location blocked by system settings — go to iPhone Settings → Safari → Location.';
-              locStatus.style.color = 'var(--red)';
-            } else {
-              locStatus.style.display = 'none';
-            }
-          }).catch(()=>{ locStatus.style.display='none'; });
-        } else {
-          locStatus.style.display = 'none';
-        }
-      }
-    }
+  _locUsePaint();
+  if(locStatus) {
+    locStatus.style.display = 'none';
+    try{ if(_LOC_USES.some(u=>_locUse(u[0])) && navigator.permissions) navigator.permissions.query({name:'geolocation'}).then(p => {
+      if(p.state === 'denied') { locStatus.style.display = ''; locStatus.textContent = '⚠️ Location is off for COBC in your phone settings, so none of these work yet.'; locStatus.style.color = 'var(--amber)'; }
+    }).catch(()=>{}); }catch(e){}
   }
   // Sign-out user
   const sob = document.getElementById('settings-signout-desc');
@@ -17315,28 +17405,6 @@ function saveSetting(key, value) {
   const s = JSON.parse(localStorage.getItem('cobc_settings')||'{}');
   s[key] = value;
   localStorage.setItem('cobc_settings', JSON.stringify(s));
-}
-
-function toggleLocationSharing(enabled) {
-  saveSetting('locationSharing', enabled);
-  // Update toggle track colour immediately
-  const track = document.getElementById('settings-loc-toggle')?.nextElementSibling;
-  if(track) track.style.background = enabled ? 'var(--green)' : '#cbd5e1';
-  if(enabled) {
-    // Request OS permission if not yet granted, then start watchers
-    if(navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        () => { syncLocationWatchers && syncLocationWatchers(); renderSettingsTab(); showToast('✅ Location sharing on'); },
-        () => { renderSettingsTab(); showToast('Allow location in system settings'); },
-        { timeout: 8000 }
-      );
-    }
-  } else {
-    // Stop all active location watchers immediately
-    Object.keys(_locationWatchers||{}).forEach(callId => stopLocationSharing && stopLocationSharing(callId));
-    renderSettingsTab();
-    showToast('📍 Location sharing off');
-  }
 }
 
 function togglePushNotifications() {
@@ -26906,6 +26974,15 @@ function fmtMemberBadgeD(memberStr) {
 #schedViewSwitch button{border:none;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:800;background:transparent;color:rgba(255,255,255,.75);cursor:pointer;font-family:inherit;}
 #schedViewSwitch button.on{background:linear-gradient(180deg,rgba(255,243,204,.95),rgba(212,169,58,.9));color:#3a2c05;}
 #page-more.sched-open>.section-header,#page-more.sched-open #adminMgmtBtnWrap,#page-more.sched-open #more-sub-tabs{display:none!important;}
+#page-more.set-open>.section-header,#page-more.set-open #adminMgmtBtnWrap,#page-more.set-open #more-sub-tabs{display:none!important;}
+#setg-location .card>.card-title,#setg-security .card>.card-title{display:none;}
+.set-row{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;background:none;border:none;border-top:1px solid rgba(255,255,255,.12);color:#fff;text-align:left;font-family:inherit;cursor:pointer;}
+.set-ic{font-size:19px;width:26px;text-align:center;flex-shrink:0;}
+.set-rt{display:block;font-size:15px;font-weight:700;}
+.set-rd{display:block;font-size:12px;color:rgba(255,255,255,.62);margin-top:1px;}
+.set-go{font-size:22px;color:rgba(255,255,255,.45);flex-shrink:0;}
+.set-back{background:none;border:none;color:var(--gold-light,#e6c463);font-size:15px;font-weight:700;padding:8px 12px 8px 0;font-family:inherit;cursor:pointer;}
+.set-title{font-size:19px;font-weight:800;color:#fff;margin:0 0 10px;}
 .sw-grid{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;}
 .sw-grid th{font-size:10.5px;font-weight:800;color:rgba(255,255,255,.75);padding:3px 0;}
 .sw-grid th.today{color:#e6c463;}
