@@ -3935,11 +3935,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222342';
-const APP_BUILD = 'Build 2026-12-22 23:42';
+const APP_BUILD_ID = '202612222348';
+const APP_BUILD = 'Build 2026-12-22 23:48';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
+  { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. Swipe left or right to change tabs. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
@@ -20449,6 +20449,31 @@ function setSchedView(v){
   schedView=v; try{ localStorage.setItem('cobc_sched_view',v); }catch(e){}
   renderSchedule();
 }
+// Schedule tabs slide with a finger (owner, Dec 22 2026): drag along the tab bar, or swipe the page left / right.
+(function(){
+  const init=()=>{
+    const pg=document.getElementById('page-more'), bar=document.getElementById('schedViewSwitch');   // the whole page, so the empty space under a short list works too if(!pg||!bar) return;
+    const tabs=()=>[...bar.children].filter(b=>b.style.display!=='none'), cur=()=>tabs().findIndex(b=>b.classList.contains('on'));
+    const go=(i,slide)=>{ const T=tabs(), c=cur(); if(!T[i]||i===c) return;
+      setSchedView(T[i].dataset.v); if(navigator.vibrate) try{ navigator.vibrate(8); }catch(e){}
+      if(slide) pg.scrollTop=0;
+      if(slide&&!matchMedia('(prefers-reduced-motion: reduce)').matches) ['schedNavBlock','schedDayView','schedWeekView','schedMonthView','schedOpenView','schedMineView'].forEach(id=>{ const e=document.getElementById(id); if(e&&e.style.display!=='none'&&e.animate) e.animate([{transform:'translateX('+(i>c?40:-40)+'px)',opacity:.3},{transform:'none',opacity:1}],{duration:160,easing:'ease-out'}); }); };
+    let s=null;
+    pg.addEventListener('touchstart',e=>{ const q=e.touches[0]; s=null;
+      if(!pg.classList.contains('sched-open')||e.touches.length>1||e.target.closest('input,select,textarea')) return;
+      const onBar=bar.contains(e.target);
+      if(!onBar&&(q.clientX<24||q.clientX>innerWidth-24)) return;   // the phone's own back swipe starts at the edge
+      s={x:q.clientX,y:q.clientY,at:Date.now(),bar:onBar}; },{passive:true});
+    pg.addEventListener('touchmove',e=>{ if(!s) return; if(e.touches.length>1){ s=null; return; }
+      if(!s.bar) return; const x=e.touches[0].clientX; if(Math.abs(x-s.x)<8) return;
+      go(tabs().findIndex(b=>{ const k=b.getBoundingClientRect(); return x>=k.left&&x<=k.right; }),false); },{passive:true});
+    pg.addEventListener('touchend',e=>{ const a=s; s=null; if(!a||a.bar) return; const q=e.changedTouches[0], dx=q.clientX-a.x, dy=q.clientY-a.y;
+      if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-a.at>700) return;
+      go(cur()+(dx<0?1:-1),true); },{passive:true});
+    pg.addEventListener('touchcancel',()=>{ s=null; },{passive:true});
+  };
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
+})();
 function _schedSlotOn(date, si){
   const row=DISPATCH_SCHEDULE[si]; if(!row) return {p:'OPEN',s:'OPEN'};
   const ds=_dateStrOf(date);
