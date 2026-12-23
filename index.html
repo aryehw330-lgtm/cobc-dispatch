@@ -2632,6 +2632,14 @@ textarea.input{min-height:80px;resize:vertical;}
         <div id="adminStatsSections"></div>
       </div>
       <div id="more-schedule" style="display:none;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;"><button type="button" id="schedBackBtn" class="btn-sm btn-ghost" style="font-size:14px;padding:8px 14px;flex-shrink:0;" onclick="_schedBack()">← Back</button><div style="font-size:19px;font-weight:800;color:#fff;">Dispatch Schedule</div></div>
+        <!-- Schedule views: Day (cards) · Week (table) · Month (calendar) · Open (uncovered shifts) -->
+        <div id="schedViewSwitch" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:4px;margin-bottom:12px;">
+          <button type="button" data-v="day" onclick="setSchedView('day')">Day</button>
+          <button type="button" data-v="week" onclick="setSchedView('week')">Week</button>
+          <button type="button" data-v="month" onclick="setSchedView('month')">Month</button>
+          <button type="button" data-v="open" onclick="setSchedView('open')">Open</button>
+        </div>
         <!-- On-Duty Now banner -->
         <div id="schedOnDutyNow" style="background:linear-gradient(160deg,rgba(212,169,58,.24),rgba(18,15,9,.7));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(230,196,99,.42);border-radius:var(--radius);padding:14px;margin-bottom:12px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);">
           <div style="font-size:12px;font-weight:700;color:var(--gold-light,#e6c463);text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px;text-shadow:0 1px 2px rgba(0,0,0,.4);display:flex;align-items:center;gap:8px;flex-wrap:wrap;">Now On Duty<span id="schedNowTime" style="font-weight:600;color:rgba(255,255,255,.7);text-transform:none;letter-spacing:0;"></span></div>
@@ -2642,38 +2650,24 @@ textarea.input{min-height:80px;resize:vertical;}
           <div class="card-label">Next Shift</div>
           <div id="schedNextContent"></div>
         </div>
-        <!-- Schedule views: Day (cards) · Week (table) · Month (calendar) · Open (uncovered shifts) -->
-        <div id="schedMine"></div>
-        <div id="schedViewSwitch" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:4px;margin-bottom:12px;">
-          <button type="button" data-v="day" onclick="setSchedView('day')">Day</button>
-          <button type="button" data-v="week" onclick="setSchedView('week')">Week</button>
-          <button type="button" data-v="month" onclick="setSchedView('month')">Month</button>
-          <button type="button" data-v="open" onclick="setSchedView('open')">Open</button>
-        </div>
         <div id="schedChatBar"></div>
         <div id="schedNeeds"></div>
+        <div id="schedMine"></div>
         <div id="schedMonthView" style="display:none;"></div>
         <div id="schedOpenView" style="display:none;"></div>
         <div id="schedNavBlock">
-        <!-- Full weekly schedule -->
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-          <div class="section-label" id="schedViewLabel">Weekly Schedule</div>
-          <div style="position:relative;display:inline-flex;flex-shrink:0;">
-            <button type="button" class="btn-sm btn-ghost" style="font-size:11px;padding:4px 12px;display:inline-flex;align-items:center;gap:5px;" onclick="openSchedCalendar()">📅 Jump to date</button>
-          </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;">
+          <button class="btn-sm btn-ghost" aria-label="Previous week" style="font-size:15px;padding:7px 13px;" onclick="schedNavWeek(-1)">←</button>
+          <button type="button" class="btn-sm btn-ghost" aria-label="Jump to date" style="flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:7px 6px;" onclick="openSchedCalendar()"><span>📅</span><span id="schedWeekLabel" style="font-size:13.5px;font-weight:800;color:#fff;white-space:nowrap;"></span></button>
+          <button class="btn-sm btn-ghost" aria-label="Next week" style="font-size:15px;padding:7px 13px;" onclick="schedNavWeek(1)">→</button>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-          <button class="btn-sm btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="schedNavWeek(-1)">← Prev</button>
-          <div id="schedWeekLabel" style="font-size:14px;font-weight:800;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);"></div>
-          <button class="btn-sm btn-ghost" style="font-size:13px;padding:6px 12px;" onclick="schedNavWeek(1)">Next →</button>
-        </div>
-        <div style="text-align:center;margin-bottom:10px;">
-          <button id="schedThisWeekBtn" class="btn-sm btn-ghost" style="font-size:11px;padding:4px 12px;display:none;" onclick="schedNavWeek(0)">↺ This Week</button>
+        <div style="text-align:center;">
+          <button id="schedThisWeekBtn" class="btn-sm btn-ghost" style="font-size:12px;padding:5px 12px;display:none;margin-bottom:10px;" onclick="schedNavWeek(0)">↺ This Week</button>
         </div>
         </div>
         <div id="schedWeekView" style="display:none;"></div>
         <div id="schedDayView">
-        <div class="filter-chips" id="schedDayChips" style="margin-bottom:12px;"></div>
+        <div class="filter-chips" id="schedDayChips" style="overflow:visible;padding:0;display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px;"></div>
         <div id="schedDayContent"></div>
         </div>
       </div>
@@ -3940,11 +3934,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222144';
-const APP_BUILD = 'Build 2026-12-22 21:44';
+const APP_BUILD_ID = '202612222240';
+const APP_BUILD = 'Build 2026-12-22 22:40';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-22', notes:['Dispatch schedule: My shifts at the top shows your own shifts, with an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
+  { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. My next shift has an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
@@ -8943,7 +8937,10 @@ function _goToMoreSub(sub, label){
   window._moreNext=sub; showTab('more');
 }
 function goToNumbers() { _goToMoreSub('numbers','Numbers'); }
-function goToDispatchSchedule() { _goToMoreSub('schedule','Schedule'); }
+function goToDispatchSchedule() { window._schedFrom=currentTab; _goToMoreSub('schedule','Schedule'); }
+// The schedule fills the page (owner, Dec 22 2026): the Settings buttons are hidden and Back returns to where you came from.
+function _settingsTab(){ setMoreTab('settings',[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings'))); }
+function _schedBack(){ const f=window._schedFrom; if(f&&f!=='more') showTab(f); else _settingsTab(); window._schedFrom=null; }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // §UI  Tab navigation, modals, toasts, swipe
@@ -8953,6 +8950,7 @@ function goToDispatchSchedule() { _goToMoreSub('schedule','Schedule'); }
 // to refresh a page is unchanged.
 function tapTab(tab){
   if(tab===currentTab){
+    if(tab==='more' && document.getElementById('page-more').classList.contains('sched-open')) _settingsTab();
     try{ const pg=document.querySelector('.pages'); if(pg&&pg.scrollTo) pg.scrollTo({top:0,behavior:'smooth'}); window.scrollTo({top:0,behavior:'smooth'}); }catch(e){}
     return;
   }
@@ -16844,6 +16842,7 @@ function setMoreTab(tab,el) {
   ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
+  document.getElementById('page-more').classList.toggle('sched-open',tab==='schedule'); if(tab!=='schedule') window._schedFrom=null;
   document.querySelectorAll('#page-more .sub-tab').forEach(x=>x.classList.remove('active'));
   if(el) el.classList.add('active');
   if(tab==='stats'){ _ensureAdminStatsLayout(); initStats(); }
@@ -20418,16 +20417,11 @@ function renderSchedule() {
       : cov==='open' ? '-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);background:rgba(239,68,68,.16);border-color:rgba(239,68,68,.4);'
       : '';
     const isActive = schedCurDay===i;
-    // Fully covered days always show green (even when selected). Open days show red
-    // glassy when NOT selected, or the active/yellow color + a small red reminder dot
-    // when selected. Past/partial days use the default look.
-    const bgOverride = isActive ? '' : chipBg;
-    const activeDot = (isActive && !isPast && cov==='full') ? '<span style="position:absolute;bottom:11px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--green);"></span>'
-      : (isActive && !isPast && cov==='open') ? '<span style="position:absolute;bottom:11px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--red);"></span>' : '';
-    return `<div class="chip${isActive?' active':''}" style="position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:6px 10px;min-width:54px;${bgOverride}" onclick="schedCurDay=${i};renderSchedule();">
-      ${activeDot}
+    const bgOverride = isActive ? '' : chipBg, nOpen = isPast ? 0 : _dayOpenCount(date);   // shifts with no dispatcher, written on the day (owner, Dec 22 2026)
+    return `<div class="chip${isActive?' active':''}" style="position:relative;display:flex;flex-direction:column;align-items:center;line-height:1.2;padding:6px 0;min-width:0;min-height:50px;${bgOverride}" onclick="schedCurDay=${i};renderSchedule();">
       <div style="font-size:11px;font-weight:700;">${d}${isToday?' ★':''}</div>
       <div style="font-size:10px;opacity:.7;margin-top:1px;">${dateStr}</div>
+      ${nOpen?`<div style="font-size:9.5px;font-weight:900;margin-top:2px;white-space:nowrap;color:#fca5a5;">${nOpen} open</div>`:''}
     </div>`;
   }).join('');
 
@@ -20479,9 +20473,8 @@ function _renderMine(){
     for(let k=0;k<14;k++){ const d=new Date(t0); d.setDate(d.getDate()+k); const ds=_dateStrOf(d);
       DISPATCH_SCHEDULE.forEach((row,si)=>_partsOf(ds,si).forEach(x=>{ if((_isMe(x.p)||_isMe(x.s))&&!_partOver(ds,si,x)) out.push({ds,si,x,on:_shiftTimes(row,d).start.getTime()+x.a*60000<=now}); })); }
     const row=o=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(o.ds,o.si)+' · '+_rangeTxt(o.si,o.x.a,o.x.b)+'</div><div style="font-size:12px;color:rgba(255,255,255,.7);">'+(_isMe(o.x.p)?'Primary':'Secondary')+(o.on?' · <b style="color:#4ade80;">on now</b>':'')+'</div></div><button type="button" onclick="_needSheet(\''+o.ds+'\','+o.si+')" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">I can\'t make it</button></div>';
-    if(out.length||SESSION.role==='dispatch') html='<div style="background:rgba(230,196,99,.1);border:1px solid rgba(230,196,99,.4);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#e6c463;margin-bottom:6px;">📅 My shifts'+(out.length?' ('+out.length+')':'')+'</div>'
-      +(out.length?(_mineAll?out:out.slice(0,3)).map(row).join('')+(out.length>3?'<button type="button" onclick="_mineAll=!_mineAll;_renderMine()" style="width:100%;background:none;border:none;border-top:1px solid rgba(255,255,255,.12);color:#e6c463;font-family:inherit;font-size:13px;font-weight:800;padding:10px;cursor:pointer;">'+(_mineAll?'Show less':'Show all '+out.length)+'</button>':'')
-        :'<div style="font-size:13px;color:rgba(255,255,255,.7);padding-bottom:8px;">You have no shifts in the next 2 weeks.</div>')+'</div>';
+    if(out.length) html='<div style="background:rgba(230,196,99,.1);border:1px solid rgba(230,196,99,.4);border-radius:12px;padding:8px 12px 2px;margin-bottom:12px;"><div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#e6c463;margin-bottom:4px;"><span>📅 My '+(out.length>1&&_mineAll?'shifts':'next shift')+'</span>'+(out.length>1?'<button type="button" id="mineAllBtn" onclick="_mineAll=!_mineAll;_renderMine()" style="background:none;border:none;color:#e6c463;font-family:inherit;font-size:13px;font-weight:800;padding:6px 0 6px 14px;cursor:pointer;">'+(_mineAll?'Show less':'Show all '+out.length)+'</button>':'')+'</div>'
+      +(_mineAll?out:out.slice(0,1)).map(row).join('')+'</div>';
   }
   if(el.dataset.h!==html){ el.innerHTML=html; el.dataset.h=html; }
 }
@@ -20495,7 +20488,7 @@ function _schedApplyView(){
   show('schedWeekView', v==='week');
   show('schedMonthView', v==='month');
   show('schedOpenView', v==='open');
-  const lbl=document.getElementById('schedViewLabel'); if(lbl) lbl.textContent=v==='week'?'Week at a glance':'Weekly Schedule';
+  show('schedOnDutyNow', !(v==='day'&&_schedDateFor(schedCurDay)===_dateStrOf(_schedDayNow())));   // the NOW shift is right there
   if(v==='week') renderSchedWeekGrid();
   if(v==='month') renderSchedMonthView();
   if(v==='open') renderSchedOpenView();
@@ -20590,8 +20583,9 @@ function renderScheduleDay() {
   const _md=d=>SCHED_DAYS[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate();
   const _nextDate=new Date(_dayDate); _nextDate.setDate(_nextDate.getDate()+1);
   const el=document.getElementById('schedDayContent');
-  el.innerHTML=DISPATCH_SCHEDULE.map((row,si)=>{
-    const _dateStr=_schedDateFor(schedCurDay);
+  const staff=['admin','dispatch'].includes(SESSION.role), adm=SESSION.role==='admin';
+  const cards=DISPATCH_SCHEDULE.map((row,si)=>{
+    const _dateStr=_schedDateFor(schedCurDay), past=_isShiftPastForDate(row,_dayDate);
     const _ov=(STATE.schedOverrides&&STATE.schedOverrides[_dateStr]&&STATE.schedOverrides[_dateStr][si])||null;
     const slot=_ov?{p:_ov.p,s:_ov.s}:row.slots[schedCurDay];
     const isTemp=!!_ov&&!_keepOnly(_ov);
@@ -20600,7 +20594,8 @@ function renderScheduleDay() {
     const isNow=isToday&&si===curHourShift;
     const isOpen=slot.p==='OPEN';
     const isChiefs=slot.p==='CHIEFS';
-    const phone=isOpen||isChiefs?null:getDispatcherPhone(slot.p);
+    const mine=!_split&&_isMe(slot.p), swap=mine&&_need;   // my own shift: "I can't make it" sits where Take would be
+    const phone=isOpen||isChiefs||mine?null:getDispatcherPhone(slot.p);
     const accent=isNow?'#e6c463':isOpen?'#f59e0b':isChiefs?'#94a3b8':'#4ade80';
     const bg=isNow
       ? 'linear-gradient(160deg,rgba(230,196,99,.32),rgba(18,15,9,.7))'
@@ -20612,18 +20607,21 @@ function renderScheduleDay() {
           <div style="font-size:15px;font-weight:800;color:var(--gold-light,#e6c463);font-family:'DM Mono',monospace;margin-bottom:4px;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.4);">
             ${_shiftName(si)}${isNow?' <span style="background:var(--gold-light,#e6c463);color:#1a1407;border-radius:5px;padding:2px 8px;font-size:11px;font-weight:800;">NOW</span>':''}
           </div>
-          <div style="font-size:12.5px;font-weight:700;color:rgba(255,255,255,.62);margin:-2px 0 5px;">${(()=>{ const _sh=parseInt(String(row.shift).split(':')[0],10), _eh=parseInt(String(row.shift).split('-')[1],10); if(_sh<7) return _md(_nextDate)+' early morning'; if(_eh<=_sh) return _md(_dayDate)+' night → '+_md(_nextDate); return _md(_dayDate); })()}</div>
+          ${(q=>q?`<div style="font-size:12.5px;font-weight:700;color:rgba(255,255,255,.62);margin:-2px 0 5px;">${q}</div>`:'')((()=>{ const _sh=parseInt(String(row.shift).split(':')[0],10), _eh=parseInt(String(row.shift).split('-')[1],10); if(_sh<7) return _md(_nextDate)+' early morning'; if(_eh<=_sh) return _md(_dayDate)+' night → '+_md(_nextDate); return ''; })())}
           ${_split?_dayParts(_dateStr,si):`<div style="font-size:18px;font-weight:800;color:${nameColor};text-shadow:0 1px 2px rgba(0,0,0,.4);">${isOpen?'OPEN':isChiefs?'Chiefs':slot.p}</div>`}
           ${isTemp?`<div style="font-size:11px;font-weight:700;color:#fbbf24;margin-top:3px;">● Fill-in for ${_schedDateLabel(schedCurDay)}${_canClearFill(_dateStr,si)?` · <span onclick="event.stopPropagation();clearSlotOverride(${si},${schedCurDay})" style="text-decoration:underline;cursor:pointer;">remove</span>`:''}</div>`:''}
           ${isChiefs||_split?'':(!slot.s||slot.s==='OPEN')?`<div style="font-size:13px;color:#fbbf24;font-weight:700;margin-top:3px;">Secondary: OPEN</div>`:`<div style="font-size:13px;color:rgba(255,255,255,.7);margin-top:3px;">Secondary: ${slot.s===slot.p?'same as primary':slot.s}</div>`}
         </div>
-        ${!_split&&['admin','dispatch'].includes(SESSION.role)?`<button onclick="takeScheduleSlot(${si},${schedCurDay})" style="background:linear-gradient(180deg,#5fe09a,#16a34a);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);">Take</button>`:''}
-        ${['admin','dispatch'].includes(SESSION.role)?`<button onclick="openScheduleEdit(${si},${schedCurDay})" style="background:rgba(230,196,99,.18);border:1px solid rgba(230,196,99,.4);color:var(--gold-light,#e6c463);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️</button>`:''}
+        ${swap?`<button onclick="_needSheet('${_dateStr}',${si})" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:8px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;">I can't make it</button>`:!_split&&!mine&&!past&&staff?`<button onclick="takeScheduleSlot(${si},${schedCurDay})" style="background:linear-gradient(180deg,#5fe09a,#16a34a);color:#fff;border:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);">Take</button>`:''}
+        ${adm||(staff&&!past)?`<button onclick="openScheduleEdit(${si},${schedCurDay})" style="background:rgba(230,196,99,.18);border:1px solid rgba(230,196,99,.4);color:var(--gold-light,#e6c463);border-radius:8px;padding:8px 12px;font-size:14px;font-weight:700;cursor:pointer;flex-shrink:0;">✏️</button>`:''}
         ${phone&&!_split?`<a href="tel:${phone.replace(/\D/g,'')}" style="background:linear-gradient(180deg,#5fe09a,#16a34a);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:14px;font-weight:700;text-decoration:none;flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.3);">📞</a>`:''}
       </div>
-      ${_need?`<button onclick="_needSheet('${_dateStr}',${si})" style="width:100%;margin-top:10px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:9px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;">🙋 I can't make it</button>`:''}
+      ${_need&&!swap?`<button onclick="_needSheet('${_dateStr}',${si})" style="width:100%;margin-top:10px;background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:9px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer;">🙋 I can't make it</button>`:''}
     </div>`;
-  }).join('');
+  });
+  // Today: what is on now comes first; finished shifts fold into one line (owner, Dec 22 2026).
+  const done=isToday?DISPATCH_SCHEDULE.filter(row=>_isShiftPastForDate(row,_dayDate)).length:0;
+  el.innerHTML=(done?`<details${window._pastShown?' open':''} ontoggle="window._pastShown=this.open" style="margin-bottom:9px;"><summary style="cursor:pointer;font-size:13px;font-weight:700;color:rgba(255,255,255,.7);padding:9px 12px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);margin-bottom:9px;">${done} earlier shift${done===1?'':'s'} today</summary><div style="opacity:.6;">${cards.slice(0,done).join('')}</div></details>`:'')+cards.slice(done).join('');
 }
 
 
@@ -26744,6 +26742,7 @@ function fmtMemberBadgeD(memberStr) {
 #callDetailContent >.detail-actions { font-size: 13px !important }
 #schedViewSwitch button{border:none;border-radius:9px;padding:9px 4px;font-size:13px;font-weight:800;background:transparent;color:rgba(255,255,255,.75);cursor:pointer;font-family:inherit;}
 #schedViewSwitch button.on{background:linear-gradient(180deg,rgba(255,243,204,.95),rgba(212,169,58,.9));color:#3a2c05;}
+#page-more.sched-open>.section-header,#page-more.sched-open #adminMgmtBtnWrap,#page-more.sched-open #more-sub-tabs{display:none!important;}
 .sw-grid{width:100%;border-collapse:separate;border-spacing:2px;table-layout:fixed;}
 .sw-grid th{font-size:10.5px;font-weight:800;color:rgba(255,255,255,.75);padding:3px 0;}
 .sw-grid th.today{color:#e6c463;}
