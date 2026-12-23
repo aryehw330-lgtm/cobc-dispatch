@@ -3934,8 +3934,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222317';
-const APP_BUILD = 'Build 2026-12-22 23:17';
+const APP_BUILD_ID = '202612222328';
+const APP_BUILD = 'Build 2026-12-22 23:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. My next shift has an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
@@ -19770,10 +19770,14 @@ function _takeSheet(ds,si,a,b){
   if(!['admin','dispatch'].includes(SESSION.role)){ showToast('Admin or Dispatch only'); return; }
   const len=_shiftLen(si), ps=_partsOf(ds,si).filter(x=>!_partOver(ds,si,x));
   if(a==null){ const o=ps.length>1&&(ps.find(x=>x.p==='OPEN')||ps.find(x=>x.s==='OPEN')); a=o?o.a:0; b=o?o.b:len; }
-  const now=ps.map(x=>'<div>'+_rangeTxt(si,x.a,x.b)+': <b>'+_rcEsc(x.p==='OPEN'?'OPEN':x.p)+'</b>'+(x.s&&x.s!=='OPEN'?' · Secondary '+_rcEsc(x.s):'')+'</div>').join('');
+  // Who is on it already, Primary and Secondary, easy to see (owner, Dec 22 2026).
+  const who=v=>!v||v==='OPEN'?'<b style="color:#fbbf24;">OPEN</b>':'<b style="color:#fff;">'+_rcEsc(v==='CHIEFS'?'Chiefs':v)+'</b>', multi=ps.length>1;
+  const now='<div id="takeWho" style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 14px;margin:8px 0 14px;font-size:15px;line-height:1.55;color:rgba(255,255,255,.75);"><div style="font-size:12px;font-weight:800;color:#e6c463;">Who\'s on '+_shiftName(si)+'</div>'
+    +ps.map(x=>'<div'+(multi?' style="padding-top:5px;"':'')+'>'+(multi?'<div style="font-size:12.5px;font-weight:700;">'+_rangeTxt(si,x.a,x.b)+'</div>':'')+'<div>Primary: '+who(x.p)+'</div><div>Secondary: '+who(x.s)+'</div></div>').join('')+'</div>';
+  const sub=k=>{ const v=!multi&&ps[0]?ps[0][k]:''; return (v&&v!=='OPEN'&&v!=='CHIEFS'&&!_isMe(v)?'Replaces '+_rcEsc(v)+' for these hours, this':'This')+' date only.'; };
   const go=m=>'_takeGo(\''+ds+'\','+si+',\''+m+'\')';
-  _partSheet('takeSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">Take a shift · '+_needDay(ds,si)+'</div><div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:12px;line-height:1.5;">'+now+'</div><div style="font-size:12px;font-weight:700;margin-bottom:6px;color:rgba(255,255,255,.75);">Which hours can you do?</div>'
-    +_fromTo(si,a,b,0,len)+_ptBtn('Take as Primary','This date only.',go('p'),true)+_ptBtn('Take as Secondary','This date only.',go('s'))+_ptCancel('takeSheet'));
+  _partSheet('takeSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">Take a shift · '+_needDay(ds,si)+'</div>'+now+'<div style="font-size:12px;font-weight:700;margin-bottom:6px;color:rgba(255,255,255,.75);">Which hours can you do?</div>'
+    +_fromTo(si,a,b,0,len)+_ptBtn('Take as Primary',sub('p'),go('p'),true)+_ptBtn('Take as Secondary',sub('s'),go('s'))+_ptCancel('takeSheet'));
 }
 async function _takeGo(ds,si,k){
   const r=_readRange(); if(!r) return;
