@@ -3936,10 +3936,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612230016';
-const APP_BUILD = 'Build 2026-12-23 00:16';
+const APP_BUILD_ID = '202612230029';
+const APP_BUILD = 'Build 2026-12-23 00:29';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['Dispatchers: two people can now edit the same call at once without undoing each other. If you both change the same thing, the app asks which one to keep.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. Swipe left or right to change tabs. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
@@ -14289,6 +14290,7 @@ function deleteCall(id) {
 function openCallEdit(id) {
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
+  window._editOrig=JSON.parse(JSON.stringify(call));   // what this screen opened with (see _applyCallEdit)
   document.getElementById('editCallId').value=id;
   // Parse stored type into the base dropdown value + qty/other write-in
   (function(){
@@ -14406,10 +14408,29 @@ function onEditEzSpareSizeChange(preselectUnitId) {
   }
   if(preselectUnitId) unitSel.value = preselectUnitId;
 }
+// Two dispatchers can edit one call at once: only what was changed on THIS screen is put on the
+// live call, so an old value sitting in an untouched box can't undo someone else's edit (Dec 23 2026).
+const _EDIT_GROUPS=[['address','address','town'],['call type','type','noSpareAction','ezSpareSize','ezSpareUnit','ezSpareFitment'],['car','carMake','carModel','carYear','carColor'],
+  ['caller name','caller'],['phone number','phone'],['priority','priority'],['notes','notes'],['call number','callNum']];
+function _applyCallEdit(live, orig, mine){
+  const v=(o,k)=>{ const x=o[k]; return x==null||x===''?'':typeof x==='object'?JSON.stringify(x):String(x); };
+  _EDIT_GROUPS.forEach(([name,...keys])=>{
+    const diff=(a,b)=>keys.some(k=>v(a,k)!==v(b,k));
+    if(!diff(orig,mine)) return;                              // not touched on this screen
+    if(diff(orig,live) && diff(live,mine)){                   // someone else changed the same thing meanwhile
+      const theirs=name==='call type'?cleanLabel(String(live.type||'').startsWith('other:')?live.type.slice(6):CALL_TYPE_LABELS[live.type]||live.type||''):keys.map(k=>v(live,k)).filter(Boolean).join(', ');
+      if(!confirm('Someone else just changed the '+name+' to:\n'+(theirs||'(blank)')+'\n\nOK = use yours\nCancel = keep theirs')) return;
+    }
+    keys.forEach(k=>{ if(mine[k]===undefined) delete live[k]; else live[k]=mine[k]; });
+  });
+  return live;
+}
 function saveCallEdit() {
   const id=document.getElementById('editCallId').value;
-  const call=STATE.calls.find(c=>c.id===id);
-  if(!call) return;
+  const _live=STATE.calls.find(c=>c.id===id);
+  if(!_live) return;
+  const _orig=(window._editOrig&&window._editOrig.id===id)?window._editOrig:JSON.parse(JSON.stringify(_live));
+  let call=JSON.parse(JSON.stringify(_orig));
   call.type=document.getElementById('editCallType').value;
   // Embed quantity / other write-in to match new-call storage format
   if(call.type==='other'){
@@ -14424,7 +14445,7 @@ function saveCallEdit() {
   call.town=editTownSel==='Other'?(document.getElementById('editCallTownText')?.value?.trim()||'Other'):editTownSel;
   call.caller=document.getElementById('editCallCaller').value.trim();
   call.phone=document.getElementById('editCallPhone').value.trim();
-  const _wasUrgent=(call.priority==='urgent'||call.priority==='high');
+  const _wasUrgent=(_live.priority==='urgent'||_live.priority==='high');
   call.priority=document.getElementById('editCallPriority').value;
   call.notes=document.getElementById('editCallNotes').value.trim();
   // Editable call number (admin/dispatch may renumber). Blank keeps the existing one;
@@ -14437,7 +14458,7 @@ function saveCallEdit() {
       if(String(newNum)!==String(call.callNum||'')){
         const clash=STATE.calls.find(c=>c.id!==id && String(c.callNum||'')===String(newNum));
         if(clash){ showToast('Call #'+newNum+' is already used by another call'); return; }
-        call.callNum=newNum;
+        call.callNum=newNum; if(String(_live.callNum||'')===String(_orig.callNum||'')) _live.callNum=newNum;
         // Reconcile the persistent counter so a CORRECTION carries forward. Without this,
         // an accidental high number (e.g. an extra zero → 1230) that bumped the stored
         // counter would keep the next call at 1231 even after you fix this one back down.
@@ -14479,6 +14500,7 @@ function saveCallEdit() {
     call.ezSpareFitment = null;
   }
   window._pendingEditEzFitment = null;
+  call=_applyCallEdit(_live,_orig,call);
   call.updatedAt = Date.now(); // bump so other devices' merge detects the change and re-renders
   save(); hideModal('callEditModal');
   renderCalls(); renderHome(); showToast('Call updated'); firestoreUpsertCall(call);
