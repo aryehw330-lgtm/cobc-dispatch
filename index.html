@@ -2633,12 +2633,13 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
       <div id="more-schedule" style="display:none;">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;"><button type="button" id="schedBackBtn" class="btn-sm btn-ghost" style="font-size:14px;padding:8px 14px;flex-shrink:0;" onclick="_schedBack()">← Back</button><div style="font-size:19px;font-weight:800;color:#fff;">Dispatch Schedule</div></div>
-        <!-- Schedule views: Day (cards) · Week (table) · Month (calendar) · Open (uncovered shifts) -->
+        <!-- Schedule views: Day (cards) · Week (table) · Month (calendar) · Open (uncovered shifts) · My shifts (dispatch + admin) -->
         <div id="schedViewSwitch" style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:4px;margin-bottom:12px;">
           <button type="button" data-v="day" onclick="setSchedView('day')">Day</button>
           <button type="button" data-v="week" onclick="setSchedView('week')">Week</button>
           <button type="button" data-v="month" onclick="setSchedView('month')">Month</button>
           <button type="button" data-v="open" onclick="setSchedView('open')">Open</button>
+          <button type="button" data-v="mine" onclick="setSchedView('mine')" style="white-space:nowrap;">My shifts</button>
         </div>
         <!-- On-Duty Now banner -->
         <div id="schedOnDutyNow" style="background:linear-gradient(160deg,rgba(212,169,58,.24),rgba(18,15,9,.7));-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(230,196,99,.42);border-radius:var(--radius);padding:14px;margin-bottom:12px;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);">
@@ -2652,9 +2653,9 @@ textarea.input{min-height:80px;resize:vertical;}
         </div>
         <div id="schedChatBar"></div>
         <div id="schedNeeds"></div>
-        <div id="schedMine"></div>
         <div id="schedMonthView" style="display:none;"></div>
         <div id="schedOpenView" style="display:none;"></div>
+        <div id="schedMineView" style="display:none;"></div>
         <div id="schedNavBlock">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:10px;">
           <button class="btn-sm btn-ghost" aria-label="Previous week" style="font-size:15px;padding:7px 13px;" onclick="schedNavWeek(-1)">←</button>
@@ -3934,11 +3935,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222328';
-const APP_BUILD = 'Build 2026-12-22 23:28';
+const APP_BUILD_ID = '202612222342';
+const APP_BUILD = 'Build 2026-12-22 23:42';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. My next shift has an I can\'t make it button. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
+  { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: a permanent change now starts on the date you are looking at. Earlier dates and shifts people already took stay as they are.'] },
   { date:'2026-12-22', notes:['Dispatch schedule: only an admin can put someone on a shift, for one date or every week. Dispatchers can still take a shift, cover, or say they can\'t make it.'] },
   { date:'2026-12-22', notes:['Dispatchers: a shift can now be split to the exact minute. Tap “🙋 I can\'t make it” on your shift, pick the times you need covered, and keep the rest. All dispatchers and admins are alerted, and anyone can take all or part of it. It changes that one date only, never the weekly schedule.'] },
@@ -20473,23 +20474,46 @@ function _schedWho(name){
   const m=String(name).match(/BC\s*-?\s*(\d+)\s*(.*)/i);
   return m?{bc:m[1],nm:(m[2]||'').trim().split(/\s+/).pop()}:{bc:String(name).split(/\s+/)[0],nm:''};
 }
-// My shifts: the signed-in dispatcher's own shifts, next 2 weeks (owner, Dec 22 2026).
-let _mineAll=false;
-function _renderMine(){
-  const el=document.getElementById('schedMine'); if(!el) return; let html='';
-  if(['admin','dispatch'].includes((SESSION&&SESSION.role)||'')){
-    const out=[], t0=_schedDayNow(), now=Date.now();
-    for(let k=0;k<14;k++){ const d=new Date(t0); d.setDate(d.getDate()+k); const ds=_dateStrOf(d);
-      DISPATCH_SCHEDULE.forEach((row,si)=>_partsOf(ds,si).forEach(x=>{ if((_isMe(x.p)||_isMe(x.s))&&!_partOver(ds,si,x)) out.push({ds,si,x,on:_shiftTimes(row,d).start.getTime()+x.a*60000<=now}); })); }
-    const row=o=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(o.ds,o.si)+' · '+_rangeTxt(o.si,o.x.a,o.x.b)+'</div><div style="font-size:12px;color:rgba(255,255,255,.7);">'+(_isMe(o.x.p)?'Primary':'Secondary')+(o.on?' · <b style="color:#4ade80;">on now</b>':'')+'</div></div><button type="button" onclick="_needSheet(\''+o.ds+'\','+o.si+')" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:8px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">I can\'t make it</button></div>';
-    if(out.length) html='<div style="background:rgba(230,196,99,.1);border:1px solid rgba(230,196,99,.4);border-radius:12px;padding:8px 12px 2px;margin-bottom:12px;"><div style="display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:800;color:#e6c463;margin-bottom:4px;"><span>📅 My '+(out.length>1&&_mineAll?'shifts':'next shift')+'</span>'+(out.length>1?'<button type="button" id="mineAllBtn" onclick="_mineAll=!_mineAll;_renderMine()" style="background:none;border:none;color:#e6c463;font-family:inherit;font-size:13px;font-weight:800;padding:6px 0 6px 14px;cursor:pointer;">'+(_mineAll?'Show less':'Show all '+out.length)+'</button>':'')+'</div>'
-      +(_mineAll?out:out.slice(0,1)).map(row).join('')+'</div>';
+// My shifts tab (owner, Dec 22 2026): next shift, what is coming up, and the permanent weekly shifts. Each date says
+// Permanent or One time. Coming up = 2 weeks, plus any one-time shift later than that.
+function _myShifts(){
+  const out=[], t0=_schedDayNow(), now=Date.now(), last=new Date(t0); last.setDate(last.getDate()+13);
+  const add=(ds,late)=>DISPATCH_SCHEDULE.forEach((row,si)=>{
+    const ov=_ovOf(ds,si), rec=(ov&&ov.keep)||row.slots[_dayOf(ds).getDay()]||{}, got=[];
+    _partsOf(ds,si).forEach(x=>{ const k=_isMe(x.p)?'p':_isMe(x.s)?'s':''; if(!k||_partOver(ds,si,x)) return;
+      const l=got[got.length-1]; if(l&&l.k===k&&l.b===x.a) l.b=x.b; else got.push({ds,si,k,a:x.a,b:x.b,perm:_isMe(rec[k])}); });
+    got.forEach(g=>{ if(late&&g.perm) return; const s=_shiftTimes(row,_dayOf(ds)).start.getTime(); g.at=s+g.a*60000; g.on=g.at<=now; out.push(g); });
+  });
+  for(let n=0;n<14;n++){ const d=new Date(t0); d.setDate(d.getDate()+n); add(_dateStrOf(d)); }
+  Object.keys(STATE.schedOverrides||{}).filter(ds=>ds>_dateStrOf(last)).forEach(ds=>add(ds,true));
+  return out.sort((x,y)=>x.at-y.at);
+}
+function renderSchedMineView(){
+  const el=document.getElementById('schedMineView'); if(!el) return;
+  const all=_myShifts(), perm=[];
+  for(let d=0;d<7;d++) DISPATCH_SCHEDULE.forEach((row,si)=>{ const s=row.slots[d]||{}, k=_isMe(s.p)?'p':_isMe(s.s)?'s':''; if(k) perm.push({d,si,k}); });
+  const pill=(txt,c)=>'<span style="display:inline-block;font-size:12px;font-weight:800;color:'+c+';border:1px solid '+c+';border-radius:99px;padding:2px 9px;margin:5px 6px 0 0;">'+txt+'</span>';
+  const role=k=>k==='p'?pill('Primary','#e6c463'):pill('Secondary','#93c5fd'), kind=o=>o.perm?pill('Permanent','#4ade80'):pill('One time','#fbbf24');
+  const cant=o=>'<button type="button" onclick="_needSheet(\''+o.ds+'\','+o.si+')" style="background:rgba(245,158,11,.16);border:1px solid rgba(245,158,11,.5);color:#fde68a;border-radius:9px;padding:9px 10px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;flex-shrink:0;">I can\'t make it</button>';
+  const moon=si=>_early(si)?'<div style="font-size:12.5px;font-weight:800;color:#e6c463;">🌙 Overnight</div>':'', part=o=>o.b-o.a<_shiftLen(o.si)?'<div style="font-size:12.5px;color:rgba(255,255,255,.7);">Part of the '+_shiftName(o.si)+' shift</div>':'';
+  const head=x=>'<div style="font-size:15px;font-weight:900;color:#fff;margin:18px 0 4px;">'+x+'</div>';
+  const box=(o,top,big)=>'<div class="mineRow" style="display:flex;align-items:center;gap:10px;border-radius:12px;margin-bottom:6px;padding:'+(big?'14px':'10px 12px')+';'+(big?'background:rgba(230,196,99,.14);border:1.5px solid rgba(230,196,99,.6);':'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15);')+'"><div style="flex:1;min-width:0;">'+top
+    +'<div style="font-size:'+(big?20:15)+'px;font-weight:900;color:#fff;">'+_rangeTxt(o.si,o.a,o.b)+'</div>'+moon(o.si)+part(o)+role(o.k)+kind(o)+'</div>'+cant(o)+'</div>';
+  let h='';
+  if(!all.length) h+='<div class="card" style="text-align:center;padding:20px;"><div style="font-weight:800;">You have no shifts in the next 2 weeks</div><button type="button" class="btn-sm btn-ghost" style="margin-top:12px;" onclick="setSchedView(\'open\')">See open shifts</button></div>';
+  else{
+    const n=all[0], day=o=>{ const w=_needDay(o.ds,o.si); return /tonight|today/i.test(w)?w.replace('Overnight tonight','Tonight'):SCHED_DAYS_FULL[_dayOf(o.ds).getDay()]+' '+_dayName(o.ds).split(' ')[1]; };
+    h+='<div style="font-size:15px;font-weight:900;color:#fff;margin:4px 0 6px;">'+(n.on?'On now':'Next shift')+'</div>'+box(n,'<div style="font-size:14px;font-weight:800;color:#e6c463;">'+day(n)+'</div>',true);
+    let ds='';
+    if(all.length>1) h+=head('Coming up')+all.slice(1).map(o=>{ const d=o.ds===ds?'':'<div style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#e6c463;margin:10px 0 5px;">'+SCHED_DAYS_FULL[_dayOf(o.ds).getDay()]+' '+_dayName(o.ds).split(' ')[1]+'</div>'; ds=o.ds; return d+box(o,''); }).join('');
   }
-  if(el.dataset.h!==html){ el.innerHTML=html; el.dataset.h=html; }
+  h+=head('My permanent shifts')+(perm.length?'<div style="border-radius:12px;padding:2px 14px;background:rgba(74,222,128,.07);border:1px solid rgba(74,222,128,.35);">'+perm.map((q,i)=>'<div class="permRow" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;'+(i?'border-top:1px solid rgba(255,255,255,.12);':'')+'"><div style="min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">Every '+SCHED_DAYS_FULL[q.d]+(_early(q.si)?' overnight':'')+'</div><div style="font-size:13.5px;color:rgba(255,255,255,.75);">'+_shiftName(q.si)+'</div></div><div style="flex-shrink:0;">'+role(q.k)+'</div></div>').join('')+'</div>'
+    :'<div style="font-size:13.5px;color:rgba(255,255,255,.7);">None. To get one, contact an admin.</div>');
+  if(el.dataset.h!==h){ el.innerHTML=h; el.dataset.h=h; }
 }
 function _schedApplyView(){
-  try{ _renderMine(); }catch(e){ console.warn('my shifts',e); }
-  const v=schedView;
+  const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), v=schedView==='mine'&&!staff?'day':schedView, sw=document.getElementById('schedViewSwitch');
+  sw.style.gridTemplateColumns=staff?'1fr 1fr 1fr 1fr 1.5fr':'repeat(4,1fr)'; sw.lastElementChild.style.display=staff?'':'none';
   document.querySelectorAll('#schedViewSwitch button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
   const show=(id,on)=>{ const e=document.getElementById(id); if(e) e.style.display=on?'':'none'; };
   show('schedNavBlock', v==='day'||v==='week');
@@ -20497,10 +20521,12 @@ function _schedApplyView(){
   show('schedWeekView', v==='week');
   show('schedMonthView', v==='month');
   show('schedOpenView', v==='open');
-  show('schedOnDutyNow', !(v==='day'&&_schedDateFor(schedCurDay)===_dateStrOf(_schedDayNow())));   // the NOW shift is right there
+  show('schedMineView', v==='mine');
+  show('schedOnDutyNow', v!=='mine'&&!(v==='day'&&_schedDateFor(schedCurDay)===_dateStrOf(_schedDayNow())));   // the NOW shift is right there
   if(v==='week') renderSchedWeekGrid();
   if(v==='month') renderSchedMonthView();
   if(v==='open') renderSchedOpenView();
+  if(v==='mine') renderSchedMineView();
 }
 function renderSchedWeekGrid(){
   const el=document.getElementById('schedWeekView'); if(!el) return;
