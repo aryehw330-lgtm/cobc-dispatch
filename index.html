@@ -2137,7 +2137,7 @@ textarea.input{min-height:80px;resize:vertical;}
           <div class="card-title">📍 Location</div>
           <div class="card-desc" id="settings-loc-desc">Choose what the app may use your location for. Only while the app is open.</div>
           <div class="loc-use-rows" style="margin-top:4px;"></div>
-          <div id="locRule" style="margin-top:6px;padding:10px 12px;background:rgba(34,197,94,.12);border:1px solid rgba(134,239,172,.35);border-radius:10px;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.88);"><b>🔒 Your privacy</b><br>• Being on a call does <b>not</b> share your location, even if you tapped Respond. If a dispatcher wants to see you on the map, you get a request and answer <b>Share</b> or <b>Don't share</b>, for that call only.<br>• A green bar shows the whole time dispatch can see you, with a <b>Stop</b> button.<br>• It ends when you arrive, when the call closes, or after 2 hours.</div>
+          <div id="locRule" style="margin-top:6px;padding:10px 12px;background:rgba(34,197,94,.12);border:1px solid rgba(134,239,172,.35);border-radius:10px;font-size:12.5px;line-height:1.5;color:rgba(255,255,255,.88);"><b>🔒 Your privacy</b><br>• Being on a call does <b>not</b> share your location, even if you tapped Respond. If a dispatcher wants to see you on the map, you get a request and answer <b>Share</b> or <b>Don't share</b>, for that call only.<br>• A green bar shows the whole time dispatch can see you.<br>• It turns off by itself after 30 minutes or when the call closes. To stop sooner, tap <b>Stop</b> on the green bar.</div>
           <div id="settings-loc-status" style="margin-top:8px;font-size:12px;color:var(--text3);display:none;"></div>
         </div>
 
@@ -3935,12 +3935,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612231025';
-const APP_BUILD = 'Build 2026-12-23 10:25';
+const APP_BUILD_ID = '202612231049';
+const APP_BUILD = 'Build 2026-12-23 10:49';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-23', notes:['Dispatchers: the Live Map shows responders who approved, and has Ask buttons to request it.', 'Call History now matches the look of the rest of the app.'] },
-  { date:'2026-12-23', notes:['Location privacy: being on a call no longer shares your location. If a dispatcher wants to see you on the map, you get a request and choose Share or Don\'t share. A green bar shows while dispatch can see you, with a Stop button, and it ends when you arrive.'] },
+  { date:'2026-12-23', notes:['Location privacy: being on a call no longer shares your location. If a dispatcher wants to see you on the map, you get a request and choose Share or Don\'t share. A green bar shows while dispatch can see you, with a Stop button. It turns off by itself after 30 minutes or when the call closes.'] },
   { date:'2026-12-23', notes:['Settings is easier to use: every button and line opens its own page, with a Back button.'] },
   { date:'2026-12-23', notes:['Settings has a new Location section. Slide each one on or off: your drive time, letting dispatch ask to see you on a call, and marking you on scene by itself.'] },
   { date:'2026-12-23', notes:['New How To tab in Settings, for short instruction videos. It shows up once there is a video for you to watch.'] },
@@ -14940,7 +14940,7 @@ function _locationSharingEnabled(){
 // (calls/{id}/locs/{unit}): a location = sharing, ans:'no' = said no or tapped Stop, ans:'off' = turned off on their phone.
 const _locKey = u => String(_normU(u)).replace(/[^A-Za-z0-9_-]/g,'');
 function _locAnswer(callId,ans){ try{ firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(String(SESSION.unit).replace(/^BC-?/i,'')).set({ans,ansAt:Date.now()}).catch(()=>{}); }catch(e){} }
-function _locAskOf(call,unit){ const a=call&&call.locAsk&&call.locAsk[_locKey(unit)]; return a && Date.now()-a.at<_LOC_MAX_MS ? a : null; }
+function _locAskOf(call,unit){ const a=call&&call.locAsk&&call.locAsk[_locKey(unit)]; return a && Date.now()-a.at<_LOC_SHARE_MS ? a : null; }
 // Where each responder stands, for the Live Map: live | no | off | asked | none
 function _locState(call,rsp){
   const v=_locsFor(call)[String(rsp.unit||'').replace(/^BC-?/i,'')]||{};
@@ -14990,7 +14990,8 @@ function _locAskSheet(callId){
     ov.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{ _locAskSend(callId, b.dataset.ask==='*'?null:b.dataset.ask); paint(); }); };
   paint(); document.body.appendChild(ov);
 }
-const _LOC_MAX_MS = 2*3600*1000;   // a call somebody forgot to close stops sharing after 2 hours
+const _LOC_SHARE_MS = 30*60000;    // a yes lasts 30 minutes; after that dispatch has to ask again (owner, Dec 23 2026)
+const _LOC_MAX_MS = 2*3600*1000;   // how long a no, and "mark me on scene by itself", count for a call
 function _locOks(){ try{ return JSON.parse(localStorage.getItem('cobc_loc_calls')||'{}')||{}; }catch(e){ return {}; } }
 function _locOkSet(callId,v){
   const o=_locOks(), old=Date.now()-2*86400000; Object.keys(o).forEach(k=>{ if(!(o[k].t>old)) delete o[k]; });
@@ -15003,7 +15004,7 @@ function _locSceneOk(call){   // "Mark me on scene by itself": on a call they ch
 }
 function _locOkFor(callId){ const x=_locOks()[callId]; return x && x.u===_normU(SESSION&&SESSION.unit) ? x : null; }   // null = not asked yet
 function _locMaySend(call){
-  const x=call&&_locationSharingEnabled()&&_locOkFor(call.id); if(!x||!x.v||Date.now()-x.t>_LOC_MAX_MS) return false;
+  const x=call&&_locationSharingEnabled()&&_locOkFor(call.id); if(!x||!x.v||Date.now()-x.t>_LOC_SHARE_MS) return false;
   const me=(call.responders||[]).find(r=>_normU(r.unit)===_normU(SESSION.unit)); return !!me && !_isOnScene(me);   // arrived = done sharing
 }
 function _locStopCall(callId){ _locOkSet(callId,false); stopLocationSharing(callId); _locAnswer(callId,'no'); _locLiveBar(); showToast('📍 Stopped. Dispatch can no longer see you.'); }
@@ -15131,6 +15132,7 @@ async function _writeLiveLocation(callId, lat, lng){
     }
   } catch(eS){}
 
+  if (_locationWatchers[callId] && !_locMaySend(call) && ((window._liveLocs[callId]||{})[myUnit]||{}).lat){ stopLocationSharing(callId); syncLocationWatchers(); return; }   // 30 minutes are up
   if (!_locationWatchers[callId] || !_locMaySend(call)) return;   // slider off, or they tapped Stop / arrived meanwhile
   const payload = { lat, lng, locationAt: now, name: SESSION.name };
   if (liveEtaMin != null){ payload.liveEtaMin = liveEtaMin; payload.liveEtaAt = now; }
@@ -15175,7 +15177,7 @@ function maybePromptLiveShare(){
   el.innerHTML=`<div style="background:#fff;border-radius:20px;padding:24px 20px;max-width:340px;width:100%;text-align:center;">
     <div style="font-size:40px;margin-bottom:8px;">📍</div>
     <div style="font-size:18px;font-weight:800;color:var(--text);margin-bottom:6px;">Let dispatch see you on the way?</div>
-    <div style="font-size:14px;color:var(--text3);line-height:1.4;margin-bottom:20px;">Dispatch is asking for <b>${typeLabel}</b> at ${fmtLoc(call)}. Your location is <b>not</b> shared unless you say so. Only for this call, and it stops when you arrive.</div>
+    <div style="font-size:14px;color:var(--text3);line-height:1.4;margin-bottom:20px;">Dispatch is asking for <b>${typeLabel}</b> at ${fmtLoc(call)}. Your location is <b>not</b> shared unless you say so. It turns off after 30 minutes, when the call closes, or when you tap Stop.</div>
     <div style="display:flex;flex-direction:column;gap:9px;">
       <button id="__ls_yes" style="padding:14px;background:#25d366;color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">Share for this call</button>
       <button id="__ls_no" style="padding:13px;background:var(--border2);color:var(--text2);border:none;border-radius:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Don't share</button>
@@ -15184,7 +15186,9 @@ function maybePromptLiveShare(){
   const close=()=>{ _liveSharePromptOpen=false; if(el.parentNode) document.body.removeChild(el); };
   el.querySelector('#__ls_no').addEventListener('click', ()=>{ _locOkSet(call.id,false); _locAnswer(call.id,'no'); close(); });
   el.querySelector('#__ls_yes').addEventListener('click', ()=>{
-    _locOkSet(call.id,true); close(); syncLocationWatchers();   // starts now; a slow GPS fix is simply tried again every 30 s
+    _locOkSet(call.id,true); close();
+    { const w=_locationWatchers[call.id]; if(w){ clearInterval(w.id); delete _locationWatchers[call.id]; } }   // already running for "mark me on scene": restart, so the dot goes out now
+    syncLocationWatchers();   // starts now; a slow GPS fix is simply tried again every 30 s
     navigator.geolocation.getCurrentPosition(()=>{}, err=>{ if(err&&err.code===1){ _locDenied(err); stopLocationSharing(call.id); _locAnswer(call.id,'off'); _locLiveBar(); showToast('Location is off on this phone. Turn it on in the phone settings.'); } }, { maximumAge:60000, timeout:15000 });
   });
   document.body.appendChild(el);
