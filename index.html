@@ -3935,8 +3935,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612222348';
-const APP_BUILD = 'Build 2026-12-22 23:48';
+const APP_BUILD_ID = '202612222359';
+const APP_BUILD = 'Build 2026-12-22 23:59';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-22', notes:['Dispatch schedule: it opens on its own page with the current shift first. The new My shifts tab shows your next shift, what is coming up, and your permanent shifts. Swipe left or right to change tabs. The Open tab shows shifts with no dispatcher first. Days with nobody on a shift say how many are open. Times are now written like 9–11 PM, and the Week tab is easier to read.'] },
@@ -19901,10 +19901,13 @@ function _openNeeds(){
     Object.keys(o).map(Number).filter(si=>DISPATCH_SCHEDULE[si]).sort((a,b)=>a-b).forEach(si=>_partsOf(ds,si).forEach(x=>{ if((x.np||x.ns)&&!_partOver(ds,si,x)) out.push({ds,si,x}); })); }
   return out;
 }
+const _needRow=(n,noDay)=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+(noDay?'':_needDay(n.ds,n.si)+' · ')+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+_partBtns(n.ds,n.si,n.x,true)+'</div>';
 function _renderNeeds(){
   const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), list=SPLIT_SHIFTS&&staff?_openNeeds():[];
-  const row=n=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+_needDay(n.ds,n.si)+' · '+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+_partBtns(n.ds,n.si,n.x,true)+'</div>';
-  const html=list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">🙋 Dispatcher needed ('+list.length+')</div>'+list.map(row).join('')+'</div>':'';
+  // The card: only today's shifts that still need cover, the next 2 (owner, Dec 22 2026). Later days are on the Open tab.
+  const today=list.filter(n=>n.ds===_dateStrOf(_schedDayNow())), more=today.length-2;
+  const box=list=>list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">🙋 Dispatcher needed today'+(list.length>1?' ('+list.length+')':'')+'</div>'+list.slice(0,2).map(n=>_needRow(n)).join('')+(more>0?'<button type="button" onclick="if(currentTab!==\'more\') goToDispatchSchedule();_schedGoto(_schedDayNow());setSchedView(\'day\')" style="width:100%;background:none;border:none;border-top:1px solid rgba(245,158,11,.3);color:#fde68a;font-family:inherit;font-size:13px;font-weight:800;padding:9px 0;cursor:pointer;">+ '+more+' more today</button>':'')+'</div>':'';
+  const html=box(today);
   ['schedNeeds','dispNeedsBar'].forEach(id=>{ const e=document.getElementById(id); if(e && e.dataset.h!==html){ e.innerHTML=html; e.dataset.h=html; } });
 }
 // "Take" a slot: ask whether it's a temporary fill-in (this date only) or a
@@ -20463,14 +20466,16 @@ function setSchedView(v){
       if(!pg.classList.contains('sched-open')||e.touches.length>1||e.target.closest('input,select,textarea')) return;
       const onBar=bar.contains(e.target);
       if(!onBar&&(q.clientX<24||q.clientX>innerWidth-24)) return;   // the phone's own back swipe starts at the edge
-      s={x:q.clientX,y:q.clientY,at:Date.now(),bar:onBar}; },{passive:true});
-    pg.addEventListener('touchmove',e=>{ if(!s) return; if(e.touches.length>1){ s=null; return; }
+      s={x:q.clientX,y:q.clientY,at:Date.now(),bar:onBar};
+      // On the touched element itself: a refresh can replace it mid-swipe, and then its events no longer reach the page.
+      const el=e.target, off=()=>{ el.removeEventListener('touchmove',move); el.removeEventListener('touchend',end); el.removeEventListener('touchcancel',stop); }, end=z=>{ off(); done(z); }, stop=()=>{ off(); s=null; };
+      el.addEventListener('touchmove',move,{passive:true}); el.addEventListener('touchend',end,{passive:true}); el.addEventListener('touchcancel',stop,{passive:true}); },{passive:true});
+    const move=e=>{ if(!s) return; if(e.touches.length>1){ s=null; return; }
       if(!s.bar) return; const x=e.touches[0].clientX; if(Math.abs(x-s.x)<8) return;
-      go(tabs().findIndex(b=>{ const k=b.getBoundingClientRect(); return x>=k.left&&x<=k.right; }),false); },{passive:true});
-    pg.addEventListener('touchend',e=>{ const a=s; s=null; if(!a||a.bar) return; const q=e.changedTouches[0], dx=q.clientX-a.x, dy=q.clientY-a.y;
-      if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-a.at>700) return;
-      go(cur()+(dx<0?1:-1),true); },{passive:true});
-    pg.addEventListener('touchcancel',()=>{ s=null; },{passive:true});
+      go(tabs().findIndex(b=>{ const k=b.getBoundingClientRect(); return x>=k.left&&x<=k.right; }),false); };
+    const done=e=>{ const a=s; s=null; if(!a||a.bar) return; const q=e.changedTouches[0], dx=q.clientX-a.x, dy=q.clientY-a.y;
+      if(Math.abs(dx)<60||Math.abs(dx)<2*Math.abs(dy)||Date.now()-a.at>1500) return;
+      go(cur()+(dx<0?1:-1),true); };
   };
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init); else init();
 })();
@@ -20615,11 +20620,17 @@ function renderSchedOpenView(){
     const d=new Date(today); d.setDate(d.getDate()+k);
     DISPATCH_SCHEDULE.forEach((row,si)=>{
       if(_isShiftPastForDate(row,d)) return;
+      const ps=_partsOf(_dateStrOf(d),si); if(canTake&&ps.length===1&&(ps[0].np||ps[0].ns)) return;   // listed under Can't make their shift
       const s=_schedSlotOn(d,si);
-      if(s.parts){ const st=_shiftTimes(row,d).start.getTime(); s.parts.forEach(x=>{ if(st+x.b*60000>Date.now() && (x.p==='OPEN'||(x.p!=='CHIEFS'&&(!x.s||x.s==='OPEN')))) out.push({d,si,row:{shift:_rangeTxt(si,x.a,x.b)},s:{p:x.p,s:x.s},x}); }); return; }
+      if(s.parts){ const st=_shiftTimes(row,d).start.getTime(); s.parts.forEach(x=>{ if(canTake&&(x.np||x.ns)) return; if(st+x.b*60000>Date.now() && (x.p==='OPEN'||(x.p!=='CHIEFS'&&(!x.s||x.s==='OPEN')))) out.push({d,si,row:{shift:_rangeTxt(si,x.a,x.b)},s:{p:x.p,s:x.s},x}); }); return; }
       if(s.p==='OPEN' || (s.p!=='CHIEFS' && (!s.s || s.s==='OPEN'))) out.push({d,si,row,s});
     });
   }
+  // Someone was on it and can't make it: its own section on top, by date. Today's are in the card above (owner, Dec 22 2026).
+  const td=_dateStrOf(today), all=canTake?_openNeeds():[], asks=all.filter(n=>n.ds!==td); let ad='';
+  const askSec=asks.length?'<div id="openAsks" style="background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:16px;"><div style="font-size:15px;font-weight:900;color:#fde68a;margin-bottom:4px;">🙋 Can\'t make their shift ('+asks.length+')</div>'
+    +asks.map(n=>{ const h=n.ds===ad?'':'<div style="font-size:12px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#e6c463;margin:8px 0 4px;">'+SCHED_DAYS_FULL[_dayOf(n.ds).getDay()]+' '+_dayName(n.ds).split(' ')[1]+'</div>'; ad=n.ds; return h+_needRow(n,true); }).join('')+'</div>':'';
+  if(!out.length&&all.length){ el.innerHTML=askSec; return; }
   if(!out.length){ el.innerHTML='<div class="card" style="text-align:center;padding:22px;"><div style="font-size:28px;">✅</div><div style="font-weight:800;margin-top:6px;">Every shift is covered for the next 2 weeks</div></div>'; return; }
   const row=o=>{
     const who=o.s.p==='OPEN'?(!o.s.s||o.s.s==='OPEN'?'Nobody on this shift':'Only a Secondary: '+_rcEsc(o.s.s)):'Primary: '+_rcEsc(o.s.p), none=o.s.p==='OPEN', dt='new Date('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')';
@@ -20629,9 +20640,9 @@ function renderSchedOpenView(){
       +'<button class="btn-sm btn-ghost" onclick="schedOpenDay('+o.d.getFullYear()+','+o.d.getMonth()+','+o.d.getDate()+')">View</button></div>'; };
   const list=a=>{ let last='', h=''; a.forEach(o=>{ const dl=o.d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'}); if(dl!==last){ h+='<div class="section-label" style="margin:12px 0 6px;">'+dl+'</div>'; last=dl; } h+=row(o); }); return h; };
   const none=out.filter(o=>o.s.p==='OPEN'), sec=out.filter(o=>o.s.p!=='OPEN');   // nobody at all first; Secondary-only in a closed list (owner, Dec 22 2026)
-  let h='<div style="font-size:12px;color:rgba(255,255,255,.7);margin-bottom:8px;">Next 2 weeks</div>'
+  let h=askSec+'<div style="font-size:12px;color:rgba(255,255,255,.7);margin-bottom:8px;">Next 2 weeks</div>'
     +(none.length?'<div style="font-size:16px;font-weight:900;color:#fca5a5;">🚨 No dispatcher ('+none.length+')</div>'+list(none)
-      :'<div class="card" style="text-align:center;padding:16px;font-weight:800;">✅ Every shift has a dispatcher</div>');
+      :all.length?'':'<div class="card" style="text-align:center;padding:16px;font-weight:800;">✅ Every shift has a dispatcher</div>');
   if(sec.length) h+='<details id="schedOpenSec"'+(window._openSecShown?' open':'')+' ontoggle="window._openSecShown=this.open" style="margin-top:14px;"><summary style="cursor:pointer;font-size:15px;font-weight:800;color:#fde68a;padding:12px;border-radius:12px;background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);">Needs a Secondary ('+sec.length+')</summary>'+list(sec)+'</details>';
   el.innerHTML=h;
 }
