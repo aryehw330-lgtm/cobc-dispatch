@@ -3946,10 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612240130';
-const APP_BUILD = 'Build 2026-12-24 01:30';
+const APP_BUILD_ID = '202612241212';
+const APP_BUILD = 'Build 2026-12-24 12:12';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['WhatsApp call messages: shorter Google Maps link, and the town no longer shows twice.'] },
   { date:'2026-12-24', notes:['Saved drafts that nobody touched for 24 hours are deleted by themselves.'] },
   { date:'2026-12-24', notes:['Addresses never show USA anymore, also when Google is slow to answer.'] },
   { date:'2026-12-24', notes:['Equipment sign in/out: when you are on a call, that call is filled in by itself. Tap "Different call?" for the others.'] },
@@ -5959,9 +5960,23 @@ function fmtLoc(call){
   // Only skip appending when the town is the TRAILING component of the address
   // (last comma-segment). A street that merely contains the town name mid-string
   // (e.g. "191 West Englewood Avenue" in Englewood) still gets the town appended.
-  const lastSeg=addr.split(',').pop().trim().toLowerCase();
-  if(lastSeg===town.toLowerCase()) return addr;
+  // The state/ZIP after the town doesn't count ("241 Chestnut Street, Englewood, NJ" already has it).
+  const segs=addr.split(',').map(x=>x.trim().toLowerCase());
+  while(segs.length>1 && /^(nj|ny|ct|pa)?\.?\s*(\d{5}(-\d{4})?)?$/.test(segs[segs.length-1])) segs.pop();
+  if(segs[segs.length-1]===town.toLowerCase()) return addr;
   return addr+', '+town;
+}
+// Short Google Maps link for WhatsApp (owner, Dec 24 2026): 241+Chestnut+St+Englewood+NJ instead of
+// 241%20Chestnut%20Street%2C%20... Exact pins stay as lat,lng.
+function _shortMapUrl(call){
+  const pin=String((call&&call.address)||'').match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
+  if(pin) return 'https://www.google.com/maps?q='+pin[1]+','+pin[2];
+  let q=fmtLoc(call); if(!q) return '';
+  if(!/\b(NJ|NY|CT|PA)\b\.?,?(\s+\d{5}(-\d{4})?)?(\s*,.*)?$/i.test(q)) q+=' NJ';
+  const ab={street:'St',avenue:'Ave',road:'Rd',drive:'Dr',boulevard:'Blvd',lane:'Ln',place:'Pl',court:'Ct',terrace:'Ter',parkway:'Pkwy',highway:'Hwy'};
+  // Only the street type (last word before a comma) is shortened, so "Court Street" or "Avenue Road" stay right.
+  q=q.replace(/\b(street|avenue|road|drive|boulevard|lane|place|court|terrace|parkway|highway)(?=\s*,)/gi,w=>ab[w.toLowerCase()]);
+  return 'https://www.google.com/maps?q='+q.replace(/[,]+/g,' ').split(/\s+/).filter(Boolean).map(encodeURIComponent).join('+');
 }
 // Card-only address: drop the ZIP code to save space (notifications/maps keep it)
 // Card address: show the FULL location — business name + street + town + state + ZIP as
@@ -12288,7 +12303,7 @@ function _waNewCallText(call, typeLabel, urgent){
   // Location
   m += `📍 ${fmtLoc(call)}\n`;
   // Clickable Google Maps link under the address — GPS pin when we have it, otherwise the address
-  try{ if(call.address||call.town){ const nt=String(navQuery(call.address,call.town)||'').trim(); const isLL=/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(nt); m += `https://www.google.com/maps?q=${isLL?nt:encodeURIComponent(nt)}\n`; } }catch(e){}
+  try{ const ml=_shortMapUrl(call); if(ml) m += ml+'\n'; }catch(e){}
   m += `\n`;
   // Caller
   if (call.caller||call.phone) m += `👤 ${[call.caller,call.phone].filter(Boolean).join(' · ')}\n\n`;
@@ -12347,11 +12362,7 @@ function buildDispatchWhatsApp(call) {
   // Common Calls/i911 carry an exact "— 📍 lat,lng" suffix — use those coordinates
   // directly for the map link so members land on the precise spot, not a text-geocode
   // of the friendly name (which can be off, especially for gas stations/highway spots).
-  const _navTarget=(typeof navQuery==='function')?navQuery(call.address,call.town):'';
-  const _isCoords=/^-?\d+(\.\d+)?,-?\d+(\.\d+)?$/.test(String(_navTarget||'').trim());
-  const mapLink=_isCoords
-    ? `https://maps.google.com/?q=${_navTarget.trim()}`
-    : `https://maps.google.com/?q=${encodeURIComponent(call.address+' '+call.town+' NJ')}`;
+  const mapLink=_shortMapUrl(call);
   const time=new Date(call.createdAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
 
   let msg = call.priority==='urgent' ? `🚨 *URGENT*\n\n` : '';
