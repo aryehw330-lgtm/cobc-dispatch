@@ -3935,10 +3935,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612232253';
-const APP_BUILD = 'Build 2026-12-23 22:53';
+const APP_BUILD_ID = '202612232324';
+const APP_BUILD = 'Build 2026-12-23 23:24';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['When a vehicle is not in a safe location, the call card now shows a bright yellow warning, and the new-call alert and reminders say so too.'] },
   { date:'2026-12-23', notes:['Dispatchers: once someone is on a call, the Any Units button becomes "Ask for One More", a friendly request for another member to back up.'] },
   { date:'2026-12-23', notes:['When someone comes off a call, the WhatsApp group is told, with who is still on it.'] },
   { date:'2026-12-23', notes:['Dispatchers: the Live Map shows responders who approved, and has Ask buttons to request it.', 'Call History now matches the look of the rest of the app.'] },
@@ -5142,6 +5143,8 @@ function _nApproved(call, units, others){ const n=u=>String(u||'').replace(/^BC-
 function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
 // New-call alert (owner, Dec 18 2026): "New Call: Flat W/O Spare", message = the address. No call number in the title.
 const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
+function _nUnsafe(call){ return (call&&call.safeLocation==='no')?'⚠️ Not in a safe location':''; }
+function _nNewBody(call){ return [fmtLoc(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
 function _reqWord(n){ const W=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']; n=Number(n)||2; if(n<=10) return W[n-1]; const t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
@@ -10412,6 +10415,8 @@ function _callCardHTMLInner(call, mini=false) {
   const isBoostCard = (call.type==='jump_start');
   // Card layout "idea 2" (owner, Dec 11 2026): 📍 address big; ℹ️ call type · car in a smaller shaded strip; 📝 note (2 lines max).
   const typeLabelDisp = `<span class="cc-tl">${typeLabel}</span>${carInfo?` <span class="cc-car"><span class="cc-dot">· </span>${carInfo}</span>`:''}`;
+  // Not in a safe location: a bright yellow bar under the type / car, while the call is still going (owner, Dec 23 2026)
+  const unsafeBar = (call.safeLocation==='no' && !['done','cancelled'].includes(call.status)) ? `<div class="cc-unsafe" style="flex:1 1 100%;box-sizing:border-box;margin:7px -10px 0 -3px;padding:7px 10px;border-radius:10px;background:#ffe100;border:1px solid #fff39a;color:#111;font-size:14px;font-weight:800;line-height:1.25;text-shadow:none;"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:7px;"><path d="M12 2 23 21.5H1z" fill="#111"/><path d="M12 9v6" stroke="#ffe100" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="18.3" r="1.4" fill="#ffe100"/></svg>Not in a safe location</div>` : '';
   const carInfoLine = '';   // the car now always sits next to the call type
   const floodBadge = (call.floodNeeds&&call.floodNeeds.length) ? `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-top:5px;">${call.floodNeeds.map(n=>`<span style="font-size:12px;font-weight:800;color:#fff;background:rgba(37,99,235,.85);border:1px solid rgba(255,255,255,.25);padding:2px 9px;border-radius:8px;text-shadow:0 1px 2px rgba(0,0,0,.4);">${n}</span>`).join('')}</div>` : '';
 
@@ -10468,6 +10473,7 @@ function _callCardHTMLInner(call, mini=false) {
           <div style="flex:1;min-width:0;">
             <div class="call-card-addr" onclick="event.stopPropagation();openAddressPreviewById('${call.id}')" style="cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:2px;">${fmtLocCardHTML(call)}</div>
             <div class="call-card-type cc-strip" style="color:${isUrgent?'var(--red)':townColor};"><span class="cc-ic">ℹ️</span><span>${typeLabelDisp}</span>${isDraft?' <span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}</div>
+            ${unsafeBar}
             ${carInfoLine?`<div class="call-card-vehicle" style="font-size:13.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);margin-top:2px;">${carInfoLine}</div>`:''}
             ${ezFitBadge}
             ${floodBadge}
@@ -10511,6 +10517,7 @@ function _callCardHTMLInner(call, mini=false) {
         <div class="call-card-addr" onclick="event.stopPropagation();openAddressPreviewById('${call.id}')" style="cursor:pointer;text-decoration:underline;text-decoration-color:rgba(255,255,255,.35);text-underline-offset:2px;">${fmtLocCardHTML(call)}</div>
         <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap;">
           <div class="call-card-type cc-strip" style="color:${townColor};flex:1 1 100%;"><span class="cc-ic">ℹ️</span><span>${typeLabelDisp}</span></div>
+          ${unsafeBar.replace('margin:7px','margin:-3px')}
           ${isDraft?'<span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}
           ${isDispatch&&pending>0?`<span class="pending-badge">${pending} pending</span>`:''}
         </div>
@@ -12236,7 +12243,7 @@ setTimeout(() => {
       sendPush({
       target: 'all',
       title: _nNewTitle(call),
-      body: fmtLoc(call),
+      body: _nNewBody(call),
       url: '/cobc-dispatch/',
       urgent: priority === 'high' || priority === 'urgent' ? 'true' : 'false',
       callId: call.id,
@@ -14270,7 +14277,7 @@ async function publishCall(id) {
   setTimeout(()=>sendPush({
     target:'all',
     title:_nNewTitle(call),
-    body:fmtLoc(call),
+    body:_nNewBody(call),
     urgent:(call.type==='missing_person'||call.priority==='high'||call.priority==='urgent')?'true':'false',
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
@@ -15873,7 +15880,7 @@ function resendCallAlert(id, btn) {
     if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='👥 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
     window._oneMoreAt=window._oneMoreAt||{}; if(Date.now()-(_oneMoreAt[id]||0)<10000) return; _oneMoreAt[id]=Date.now();
     sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | One More Needed`,
-      body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
+      body:[_nType(call), fmtLoc(call), _nUnsafe(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
       waChat: WA_GROUP_ID, waText:`*Anyone available to back up call #${call.callNum||''}?*\nOn call: ${_waJoinUnits(_going)}` });
     showToast('👥 Sent: asking for one more member');
     return;
@@ -15890,7 +15897,7 @@ function resendCallAlert(id, btn) {
   const _send=n=>sendPush({
     target:'all',
     title:`${_urgT}Call #${call.callNum||''} | ${_reqWord(n)} Request`,
-    body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })()].filter(Boolean).join('\n'),
+    body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })(), _nUnsafe(call)].filter(Boolean).join('\n'),
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
