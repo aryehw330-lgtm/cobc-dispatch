@@ -228,9 +228,18 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
    left the app squeezed into the top half until it was swiped closed. Re-measure on every return + every 2 s. */
 (function(){
   function typing(){var a=document.activeElement;return !!(a&&(/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)||a.isContentEditable));}
-  var T0=Date.now();
+  var T0=Date.now(), base=Math.max(window.innerHeight||0,document.documentElement.clientHeight||0), kbOn=false;
+  /* Keyboard up: the tabs step aside. In a search box on a page, the box also moves to the top so the results have room. */
+  function kbd(on){ var c=document.documentElement.classList, a=document.activeElement, sb=on&&a&&a.closest&&a.closest('.page .search-bar'); c.toggle('kb-open',on); c.toggle('kb-search',!!sb);
+    if(on&&!kbOn&&sb) setTimeout(function(){ try{ if(document.activeElement!==a) return; var pg=sb.closest('.page'), vv=window.visualViewport, tb=document.querySelector('.topbar'), top=Math.max(vv.offsetTop+(vv.offsetTop>20?66:0), tb?tb.getBoundingClientRect().bottom:0)+8;
+      pg.scrollTop+=sb.getBoundingClientRect().top-top; }catch(e){} },260);
+    kbOn=on; }
   function setH(){var vv=window.visualViewport,ih=window.innerHeight||0,ch=document.documentElement.clientHeight||0;
-    var h=(typing()&&vv)?vv.height:Math.max(ih,ch,vv?vv.height:0);
+    /* While typing iPhone also slides the whole app up (offsetTop), so the app must reach that much further down, or the tabs float
+       in the middle of the screen with a black gap over the keyboard (owner's equipment search, Dec 24 2026). */
+    var ty=typing(), h=(ty&&vv)?vv.height+Math.max(0,vv.offsetTop||0):Math.max(ih,ch,vv?vv.height:0);
+    if(!ty) base=Math.max(ih,ch,vv?vv.height:0);
+    kbd(!!(ty&&vv&&window.innerWidth<window.innerHeight*1.6&&base-vv.height>150));
     /* iOS 26 home-screen bug: the app gets a screen one status-bar short (black band under it). At launch iPhone first reports the
        FULL height for a moment, then the short one, so the tabs drew cut off and jumped up. Remember this phone's gap from the last
        launch and use it during the first 1.5 s; after that trust the real size (forgets it by itself if iOS gets fixed). (owner, Dec 11 2026) */
@@ -248,7 +257,7 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
   setH();
   window.addEventListener('resize',setH);
   window.addEventListener('orientationchange',function(){setTimeout(burst,300);});
-  if(window.visualViewport)window.visualViewport.addEventListener('resize',setH);
+  if(window.visualViewport){ window.visualViewport.addEventListener('resize',setH); window.visualViewport.addEventListener('scroll',setH); }
   document.addEventListener('visibilitychange',burst);
   window.addEventListener('pageshow',burst);
   window.addEventListener('focus',burst);
@@ -306,6 +315,8 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
 #page-equipment.eq-ts-lg,#app.eq-ts-lg .pages{zoom:1.14;}
 #page-equipment.eq-ts-xl,#app.eq-ts-xl .pages{zoom:1.30;}
 html.short-vp .tabbar{padding-bottom:8px!important;}
+html.kb-open .tabbar{display:none!important;}
+html.kb-search .page{padding-bottom:75vh!important;}   /* room to keep the search box on top while the list gets short */
 .tabbar{background:linear-gradient(180deg,#141414,#000);display:flex;align-items:stretch;border-top:1px solid rgba(212,169,58,.3);padding-bottom:max(8px,env(safe-area-inset-bottom));flex-shrink:0;position:relative;z-index:200;overflow:visible;touch-action:none;}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px;margin:6px 4px 2px;border-radius:16px;border:none;background:none;cursor:pointer;color:rgba(255,255,255,.78);font-size:11px;letter-spacing:.2px;position:relative;transition:transform .18s cubic-bezier(.2,.7,.2,1),background .2s;letter-spacing:.2px;font-weight:600;font-family:'DM Sans',sans-serif;letter-spacing:.2px;transition:color .15s;min-height:52px;position:relative;}
 .tab.active{color:var(--gold-light);font-weight:800;text-shadow:0 1px 6px rgba(212,169,58,.55);background:linear-gradient(180deg,rgba(255,243,204,.28),rgba(212,169,58,.16) 55%,rgba(120,90,10,.22));box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -3px 6px rgba(0,0,0,.3),0 4px 12px rgba(212,169,58,.28),0 1px 0 rgba(230,196,99,.4);transform:translateY(-3px) scale(1.04);}
@@ -2991,7 +3002,7 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
       <div style="display:flex;align-items:center;gap:8px;">
         <button onclick="clearNewCallForm()" title="Clear all fields" style="background:var(--border2);border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);font-family:inherit;display:flex;align-items:center;gap:5px;">↻ Clear Call</button>
-        <button onclick="_cancelNewCall()" style="background:var(--border2);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);">x</button>
+        <button onclick="hideModal('newCallModal')" style="background:var(--border2);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);">x</button>
       </div>
     </div>
 
@@ -3215,7 +3226,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="modeDraftBtn" class="send-mode-btn"><input type="checkbox" id="callDontPublish" onchange="updateDispatchBtn()" style="display:none;"/><span class="sm-sw" role="switch" aria-label="Save as Draft" onclick="_toggleDraft()"></span><span class="sm-txt">Draft<span class="sm-sub">save for later</span></span></div>
     </div>
     <!-- Per-call Test switch removed (owner, Dec 9 2026: not needed). -->
-    <button class="btn-full btn-ghost" onclick="_cancelNewCall()" style="margin-top:8px;">Cancel</button>
+    <button class="btn-full btn-ghost" onclick="hideModal('newCallModal')" style="margin-top:8px;">Cancel</button>
   </div>
 </div>
 
@@ -3935,10 +3946,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612240006';
-const APP_BUILD = 'Build 2026-12-24 00:06';
+const APP_BUILD_ID = '202612240122';
+const APP_BUILD = 'Build 2026-12-24 01:22';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['New Call: closing it keeps everything you entered, including the call type. No more Discard question. Use Clear Call to start over.'] },
+  { date:'2026-12-24', notes:['Searching with the keyboard open: the bottom tabs step aside and the results show right under the search box.'] },
+  { date:'2026-12-24', notes:['Equipment sign in/out: open calls and just-finished calls both show, with the address. Calls you were on are in gold.','Taking out an item marked Missing now asks if you really have it, and tells the admins it was found.'] },
   { date:'2026-12-24', notes:['New Call: the area label from the last call (like Out of Bergen area) no longer shows on a new, empty call.'] },
   { date:'2026-12-24', notes:['Call details: the backup box now says plainly that a backup alert was sent, who asked and when.'] },
   { date:'2026-12-23', notes:['Dispatchers: when a member asks to come off a call, you can now say No. They stay on the call and are told.'] },
@@ -9052,24 +9066,13 @@ function showTab(tab) {
 // ──────────────────────────────────────────────
 //  MODALS
 // ──────────────────────────────────────────────
-function showModal(id){if(id==='newCallModal'){ try{ _isWake(); }catch(e){} try{ updateCallZoneBadge(); }catch(e){} }document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
-// Cancel / ✕ on New Call: if anything was typed, ask first so a slip doesn't lose the call (owner, Dec 11 2026)
-function _cancelNewCall(){
-  const m=document.getElementById('newCallModal'); if(!m) return;
-  const typed=[...m.querySelectorAll('input[type=text],input[type=tel],input:not([type]),textarea')].some(el=>el.id!=='newCallNumInput' && el.offsetParent!==null && String(el.value||'').trim());
-  if(!typed){ hideModal('newCallModal'); return; }
-  const old=document.getElementById('ncDiscardAsk'); if(old) old.remove();
-  const o=document.createElement('div'); o.id='ncDiscardAsk';
-  o.style.cssText='position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px;';
-  o.innerHTML='<div style="background:#1c1c1e;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:16px;width:100%;max-width:340px;padding:18px 16px;">'
-    +'<div style="font-size:17px;font-weight:800;margin-bottom:4px;">Discard this call?</div>'
-    +'<div style="font-size:13px;color:rgba(255,255,255,.65);margin-bottom:14px;">What you typed will be lost.</div>'
-    +'<div style="display:flex;gap:10px;"><button id="__ncKeep" style="flex:1;padding:12px;border:none;border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:700;">Keep editing</button>'
-    +'<button id="__ncDiscard" style="flex:1;padding:12px;border:none;border-radius:11px;background:#dc2626;color:#fff;font-size:15px;font-weight:800;">Discard</button></div></div>';
-  document.body.appendChild(o);
-  o.onclick=e=>{ if(e.target===o) o.remove(); };
-  o.querySelector('#__ncKeep').onclick=()=>o.remove();
-  o.querySelector('#__ncDiscard').onclick=()=>{ o.remove(); hideModal('newCallModal'); };
+function showModal(id){let _ncKeep=false;if(id==='newCallModal'){ _ncKeep=!window._ncFresh&&_ncStarted(); window._ncFresh=false; try{ _isWake(); }catch(e){} try{ updateCallZoneBadge(); }catch(e){} }document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(!_ncKeep&&typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(!_ncKeep&&typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
+// ✕ / Cancel / swipe down on New Call only closes it. Everything stays (also the call type and Urgent) until the call is sent or
+// "Clear Call" is tapped, so a dispatcher can leave and come back. No "Discard?" question (owner, Dec 24 2026).
+function _ncStarted(){
+  const m=document.getElementById('newCallModal'); if(!m) return false;
+  return !!(document.getElementById('callType')||{}).value || (document.getElementById('callPriority')||{}).value==='urgent'
+    || [...m.querySelectorAll('input[type=text],input[type=tel],input:not([type]),textarea')].some(el=>el.id!=='newCallNumInput' && String(el.value||'').trim());
 }
 function hideModal(id){document.getElementById(id).classList.add('hidden');if(id==='callDetailModal'){window._openDetailId=null;try{_sweepCallLocs();}catch(e){}}}
 document.querySelectorAll('.modal-overlay').forEach(o=>{
@@ -12201,6 +12204,7 @@ async function _createCallInner() {
   if(!call.isTest) _rcSaveFromCall(call);
   if(_silent) logCallEvent(call, 'completed', {outcome:'CC', silent:true, responders:(call.responders||[]).length, by:(call.responders||[]).map(r=>r.unit).join(','), durationMin:0});
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
+  window._ncFresh=true;   // sent: the next New Call starts empty
   hideModal('newCallModal');
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ updateCallZoneBadge(); }catch(e){}   // address is empty now: take down the last call's area label (owner, Dec 24 2026)
@@ -23084,41 +23088,35 @@ function _currentCallNumForUnit(unit){
   return live[0].callNum!=null ? String(live[0].callNum) : '';
 }
 // Tap-to-pick call numbers under the equipment Call Number box.
-// Shows EVERY live (open/active) call, this unit's own first; any number can still be typed (owner, Dec 23 2026).
-// Nothing live → calls finished in the last 12 hours (equipment usually comes back after the call closed). One approved call is auto-filled (above); the matching
-// button is highlighted so the member sees which call it picked.
-let _callPicksUnit={};
+// Every open call plus the ones that finished in the last 12 hours, each with its street so you can confirm it. Calls this unit
+// is/was on come first, in gold. Any number can still be typed (owner, Dec 24 2026).
+let _callPicksUnit={}, _recentMine={at:0,list:[]};
+const RECENT_CALLS_URL='https://us-east1-cobc-dispatch'+(IS_TEST_APP?'-test':'')+'.cloudfunctions.net/recentCalls';
+// Members' phones can't read finished calls, so the server hands them only the ones they were on.
+async function _loadRecentMine(){
+  if(isDispatchRole()||Date.now()-_recentMine.at<60000) return; _recentMine.at=Date.now();
+  try{ const t=await firebase.auth().currentUser.getIdToken(); const j=await (await fetch(RECENT_CALLS_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authToken:t})})).json();
+    if(j&&j.ok){ _recentMine.list=j.calls||[]; if(document.getElementById('coModalCallPicks')) _renderCallPicks('coModalCall','coModalCallPicks'); } }catch(e){ _recentMine.at=0; }
+}
 function _renderCallPicks(fieldId, boxId, unit){
   const box=document.getElementById(boxId), field=document.getElementById(fieldId);
   if(!box||!field) return;
-  if(unit!==undefined) _callPicksUnit[boxId]=unit; else unit=_callPicksUnit[boxId];
-  const u=String(unit||'').replace(/^BC-?/i,'').trim();
-  const _n=x=>String(x||'').replace(/^BC-?/i,'').trim();
-  const live=(STATE.calls||[]).filter(c=>(c.status==='open'||c.status==='active')&&c.callNum!=null&&c.callNum!=='')
-    .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  const isMine=c=>!!u&&((c.responders||[]).some(r=>_n(r.unit)===u)||(c.pendingResponders||[]).some(r=>_n(r.unit)===u));
-  const mineFirst=a=>[...a.filter(isMine),...a.filter(c=>!isMine(c))];
-  const recent=live.length?[]:(STATE.calls||[]).filter(c=>c.status==='done'&&c.callNum!=null&&c.callNum!==''&&Date.now()-(c.completedAt||c.createdAt||0)<12*3600000)
-    .sort((a,b)=>(b.completedAt||b.createdAt||0)-(a.completedAt||a.createdAt||0));
-  const list=live.length?mineFirst(live).slice(0,8):mineFirst(recent).slice(0,4);
-  if(!list.length){ box.innerHTML=''; return; }
-  const cur=String(field.value||'').trim();
-  const esc=s=>String(s||'').replace(/[<>&"']/g,'');
-  box.innerHTML='<div style="font-size:11px;font-weight:700;color:var(--text3);margin:6px 0 4px;">'+(live.length?'Open calls':'Just finished')+' — tap one, or type any number:'+'</div>'
-    +'<div style="display:flex;flex-wrap:wrap;gap:6px;">'+list.map(c=>{
-      const num=String(c.callNum), on=cur===num;
-      const lbl=cleanLabel(c.type&&c.type.startsWith('other:')?c.type.replace('other:',''):(CALL_TYPE_LABELS[c.type]||c.type||''));
-      return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(num)+'\')" style="border:1.5px solid '+(on?'var(--blue)':'var(--border)')+';background:'+(on?'var(--blue)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">'
-        +(on?'\u2713 ':'')+'#'+esc(num)+(isMine(c)?' (yours)':'')+' \u00b7 '+esc(lbl)+(_shortAddr(c.address)?' \u00b7 '+esc(_shortAddr(c.address)):'')+(c.town?' \u00b7 '+esc(c.town):'')+'</button>';
-    }).join('')+'</div>';
-}
-// House number + start of the street ("1006 Haddon Place, Teaneck" -> "1006 Hadd…"):
-// enough to tell two calls on the same street apart without a full address.
-function _shortAddr(a){
-  var first=String(a||'').split(',')[0].trim(); if(!first) return '';
-  var m=first.match(/^#?(\d+[a-z]?(?:-\d+[a-z]?)?)\s+(.+)$/i);
-  if(m){ var st=m[2].trim(); return m[1]+' '+(st.length>4?st.slice(0,4)+'\u2026':st); }
-  return first.length>10?first.slice(0,10).trim()+'\u2026':first;
+  if(unit!==undefined){ _callPicksUnit[boxId]=unit; _loadRecentMine(); } else unit=_callPicksUnit[boxId];
+  const u=_normUnit(unit), has=a=>(a||[]).some(r=>_normUnit(r.unit)===u), all=(STATE.calls||[]).filter(c=>c.callNum!=null&&c.callNum!=='');
+  const row=(c,done)=>({num:String(c.callNum),type:c.type,street:String(c.address||'').split(',')[0].trim(),town:c.town||'',at:Number(done?(c.completedAt||c.createdAt):c.createdAt)||0,mine:!!u&&(has(c.responders)||(!done&&has(c.pendingResponders)))});
+  const order=a=>a.sort((x,y)=>(y.mine-x.mine)||(y.at-x.at));
+  const live=order(all.filter(c=>c.status==='open'||c.status==='active').map(c=>row(c,false))).slice(0,8);
+  let done=all.filter(c=>c.status==='done').map(c=>row(c,true));
+  if(!isDispatchRole()) _recentMine.list.forEach(c=>{ if(!done.some(d=>d.num===c.num)&&!live.some(d=>d.num===c.num)) done.push(c); });
+  done=order(done.filter(c=>Date.now()-c.at<12*3600000)).slice(0,4);
+  if(!live.length&&!done.length){ box.innerHTML=''; return; }
+  const cur=String(field.value||'').trim(), esc=s=>String(s||'').replace(/[<>&"']/g,'');
+  const head=t=>'<div style="font-size:11px;font-weight:700;color:var(--text3);margin:8px 0 4px;">'+t+'</div>';
+  const btn=c=>{ const on=cur===c.num, t=String(c.type||''), lbl=cleanLabel(t.startsWith('other:')?t.replace('other:',''):(CALL_TYPE_LABELS[t]||t)), where=[c.street,c.town].filter(Boolean).join(', ');
+    return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(c.num)+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid var(--blue)':c.mine?'2px solid #d4a93a':'1.5px solid var(--border)')+';background:'+(on?'var(--blue)':c.mine?'rgba(212,169,58,.16)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">'
+      +(on?'✓ ':'')+'#'+esc(c.num)+' · '+esc(lbl)+(c.mine?' <span style="font-size:11px;font-weight:800;'+(on?'':'background:#d4a93a;color:#1a1300;')+'border-radius:6px;padding:1px 6px;margin-left:3px;">Your call</span>':'')
+      +(where?'<div style="font-size:11.5px;font-weight:500;opacity:.8;margin-top:1px;">'+esc(where)+'</div>':'')+'</button>'; };
+  box.innerHTML=(live.length?head('Open calls: tap one, or type any number')+live.map(btn).join(''):'')+(done.length?head('Just finished')+done.map(btn).join(''):'');
 }
 function _pickCallNum(fieldId, boxId, num){
   const f=document.getElementById(fieldId); if(!f) return;
@@ -23389,6 +23387,28 @@ function coTryAddScanned(data){
 // ═══════════════════════════════════════════════════════════════════════════
 // §CHECKOUT  Equipment checkout modal, optimistic UI
 // ═══════════════════════════════════════════════════════════════════════════
+// Taking out something marked Missing: ask first, tell the admins, and it stays Missing until an admin / the equipment team marks it OK (owner, Dec 24 2026).
+let _missOk='';
+function _missKey(){ return coModalItems.map(i=>i.row).sort().join(','); }
+function _askMissing(items){
+  const old=document.getElementById('missAsk'); if(old) old.remove();
+  const me=String((SESSION&&SESSION.unit)||'').replace(/^BC-?/i,'').trim(), who=(document.getElementById('coModalForUnit')?.value||'').trim(), other=who&&who!==me, many=items.length>1;
+  const o=document.createElement('div'); o.id='missAsk';
+  o.style.cssText='position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;';
+  o.innerHTML='<div style="background:#1c1c1e;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:16px;width:100%;max-width:340px;padding:18px 16px;">'
+    +'<div style="font-size:17px;font-weight:800;margin-bottom:6px;">⚠️ '+escapeHTML(items.map(i=>i.name).join(', '))+(many?' are':' is')+' marked Missing</div>'
+    +'<div style="font-size:15px;margin-bottom:14px;">'+(other?'Does BC-'+escapeHTML(who)+' have '+(many?'them':'it')+'?':'Do you have '+(many?'them':'it')+' with you?')+'</div>'
+    +'<button id="missYes" style="width:100%;padding:13px;border:none;border-radius:11px;background:#16a34a;color:#fff;font-size:15px;font-weight:800;margin-bottom:9px;font-family:inherit;">Yes, '+(other?(many?'they were found':'it was found'):(many?'I found them':'I found it'))+'</button>'
+    +'<button id="missNo" style="width:100%;padding:13px;border:none;border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:15px;font-weight:700;font-family:inherit;">No, wrong item</button></div>';
+  document.body.appendChild(o);
+  o.querySelector('#missYes').onclick=()=>{ o.remove(); _missOk=_missKey(); submitCO('OUT'); _missOk=''; };
+  o.querySelector('#missNo').onclick=()=>{ o.remove(); coModalItems=coModalItems.filter(i=>!items.includes(i)); renderCOModalList(); showToast((many?'Those items were':items[0].name+' was')+' taken off the list. Nothing was signed out.'); };
+}
+function _missingFound(items, member, loggedBy, call){
+  const me=String((SESSION&&SESSION.unit)||'').replace(/^BC-?/i,'').trim(), units=_adminUnits().filter(u=>_normUnit(u)!==_normUnit(me)).map(String); if(!units.length) return;
+  const what=items.map(i=>i.name).join(', ');
+  try{ sendPush({target:'units',units,title:'Missing item found: '+what,body:'BC-'+member+' has it'+(call?' · Call #'+call:'')+(loggedBy?' · Signed out by BC-'+loggedBy:'')+' · Tap to check it and mark it OK',url:'/cobc-dispatch/?page=equipment'}); }catch(e){}
+}
 async function submitCO(action){
   const call=(document.getElementById('coModalCall')?.value||'').trim();
   const _rawStatus=(document.getElementById('coModalCCNC')?.value||'').trim();
@@ -23430,6 +23450,9 @@ async function submitCO(action){
     (action==='IN'  && it.status==='in')
   ));
   if (_conflict) { showEqConflictWarning(_conflict, action); return; }
+  const _miss = action==='OUT' ? coModalItems.filter(it=>it.equipStatus==='Missing') : [];
+  if (_miss.length && !/admin|dispatch|equipment/.test(_myRoleStr())) { showToast('⚠️ '+_miss[0].name+' is marked Missing. Please contact an admin.'); return; }   // same as the QR page
+  if (_miss.length && _missOk!==_missKey()) { _askMissing(_miss); return; }
 
   // ── COBC 4 shift enforcement ────────────────────────────────────────────────
   const hasCobc4Item = coModalItems.some(it => isCarItem(it.name));
@@ -23495,6 +23518,7 @@ async function submitCO(action){
   renderEquipmentDashboard&&renderEquipmentDashboard();
   save();
   try{ _logEquipEvent(itemsSnapshot, action, memberDisplay, call, ccnc, cncNote, loggedBy); }catch(le){}
+  if(_miss.length) _missingFound(_miss, member, loggedBy, call);
   try { localStorage.setItem(EQ_CACHE_KEY, JSON.stringify({equipment:STATE.equipment, locations:STATE.locations, savedAt:Date.now()})); } catch(e) {}
   // If signing COBC 4 IN, optimistically mark any active shift as done so the
   // banner clears immediately — don’t wait for the sheet write to come back.
