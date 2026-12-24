@@ -3935,10 +3935,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612231049';
-const APP_BUILD = 'Build 2026-12-23 10:49';
+const APP_BUILD_ID = '202612232253';
+const APP_BUILD = 'Build 2026-12-23 22:53';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-23', notes:['Dispatchers: once someone is on a call, the Any Units button becomes "Ask for One More", a friendly request for another member to back up.'] },
+  { date:'2026-12-23', notes:['When someone comes off a call, the WhatsApp group is told, with who is still on it.'] },
   { date:'2026-12-23', notes:['Dispatchers: the Live Map shows responders who approved, and has Ask buttons to request it.', 'Call History now matches the look of the rest of the app.'] },
   { date:'2026-12-23', notes:['Location privacy: being on a call no longer shares your location. If a dispatcher wants to see you on the map, you get a request and choose Share or Don\'t share. A green bar shows while dispatch can see you, with a Stop button. It turns off by itself after 30 minutes or when the call closes.'] },
   { date:'2026-12-23', notes:['Settings is easier to use: every button and line opens its own page, with a Back button.'] },
@@ -5180,6 +5182,17 @@ function _waMsgRespondersJoined(call, newUnits, observerOnly){
 }
 function _waMsgResponderUpdate(call, newResponder) {
   return _waMsgRespondersJoined(call, [newResponder.unit], !!newResponder.observerOnly);
+}
+
+// WhatsApp line when a member comes off a call (owner's wording, Dec 23 2026):
+//   *BC-38 is off call #426*  + Still on call: BC-14 and BC-23   (nobody left: Any units available?)
+function _waMsgOff(call, unit){
+  const on=[...new Set((call.responders||[]).map(r=>String((r&&r.unit)||'').replace(/^BC-?/i,'').trim()).filter(u=>u && !_isInterstateUnit(u)))];
+  return `*${_bcName(unit)} is off ${call.callNum?`call #${call.callNum}`:'the call'}*\n`+(on.length?`Still on call: ${_waJoinUnits(on.map(u=>'BC-'+u))}`:'Any units available?');
+}
+function _onCallNames(call){ return [...new Set(((call&&call.responders)||[]).filter(r=>r&&!r.observerOnly).map(r=>String(r.unit||'').replace(/^BC-?/i,'').trim()).filter(u=>u && !_isInterstateUnit(u)))].map(u=>'BC-'+u); }
+function _waOff(call, unit){   // only while the call is still going, and only for our own members
+  try{ if(!call || !['open','active'].includes(call.status) || _isInterstateUnit(unit)) return; const message=_waMsgOff(call,unit); setTimeout(()=>{ try{ sendWA({ target:'all', message }); }catch(e){} },300); }catch(e){}
 }
 
 // "🆘 BACKUP NEEDED"
@@ -12643,7 +12656,7 @@ function requestWithdraw(id){
 function approveWithdraw(callId, unit){
   if(!['admin','dispatch'].includes(SESSION.role)){ showToast('Dispatch/Admin only'); return; }
   const call=STATE.calls.find(c=>c.id===callId); if(!call) return;
-  const u=String(unit||'').replace(/^BC-?/i,'').trim();
+  const u=String(unit||'').replace(/^BC-?/i,'').trim(), _was=(call.responders||[]).length;
   call.responders=(call.responders||[]).filter(r=>String(r.unit||'').replace(/^BC-?/i,'').trim()!==u);
   if(!call.responders.length && !(call.pendingResponders||[]).length) call.status='open';
   logCallEvent(call,'responder_removed',{responder:unit,removedBy:SESSION.unit,viaWithdrawal:true});
@@ -12651,6 +12664,7 @@ function approveWithdraw(callId, unit){
   try{ renderCallDetail(callId); }catch(e){}
   renderCalls(); renderHome();
   showToast('✅ BC-'+u+' removed from call');
+  if(call.responders.length<_was) _waOff(call,u);
   setTimeout(()=>{ try{ sendPush({target:'unit',unit:u,title:`✓ You're off Call #${call.callNum||''}`,body:'Dispatch approved your request.',url:'/cobc-dispatch/'}); }catch(e){} },0);
 }
 function removeApprovedResponder(callId, unit) {
@@ -12675,8 +12689,10 @@ function removeApprovedResponder(callId, unit) {
   overlay.querySelector('#__rr_no').addEventListener('click',close);
   overlay.querySelector('#__rr_yes').addEventListener('click',()=>{
     close();
+    const _was=call.responders.length;
     call.responders=call.responders.filter(r=>String(r.unit)!==String(unit));
     if(!call.responders.length && !call.pendingResponders?.length) call.status='open';
+    if(call.responders.length<_was) _waOff(call,unit);
     logCallEvent(call,'responder_removed',{responder:unit,removedBy:SESSION.unit});
     save(); firestoreUpsertCall(call); renderCalls(); renderHome();
     hideModal('callDetailModal');
@@ -13014,6 +13030,7 @@ function rejectResponder(callId,unit) {
     if(res.overrode){
       // Replaced an approval (higher rank): take them off the call and tell them once.
       call.responders=(call.responders||[]).filter(r=>_normU(r.unit)!==_normU(unit));
+      _waOff(call,unit);
       try{ logCallEvent(call,'responder_rejected',{responder:unit,rejectedBy:SESSION.unit,overrode:res.overrode}); }catch(e){}
       save(); renderCalls(); renderHome();
       showToast('❌ BC-'+_normU(unit)+' rejected — replaced earlier decision ('+res.overrode+')');
@@ -13789,7 +13806,7 @@ function _openCallDetailInner(id) {
   if(isDispatch && _finished) html+=`<button class="btn-sm btn-ghost" onclick="openCreditAdd('${id}')">➕ Add responder (credit)</button>`;
   if(_canActOnCall && call.status==='active') html+=`<button class="btn-sm btn-amber" onclick="openBackupModal('${id}')">🆘 Request Backup</button>`;
   if(isDispatch && call.status!=='done'&&call.status!=='cancelled'&&call.status!=='draft') html+=`<button class="btn-sm btn-green" onclick="openCompleteModal('${id}')">✅ Complete</button>`;
-  if(isDispatch && (call.status==='open' || (call.status==='active' && _onDispatchTab))) html+=`<button class="btn-sm" style="background:#fef3c7;color:var(--amber);font-weight:700;" onclick="resendCallAlert('${id}',this)">📢 Any Units Available Alert</button>`;
+  if(isDispatch && (call.status==='open' || (call.status==='active' && _onDispatchTab))) html+=`<button class="btn-sm" style="background:#fef3c7;color:var(--amber);font-weight:700;" onclick="resendCallAlert('${id}',this)">${_onCallNames(call).length?'👥 Ask for One More':'📢 Any Units Available Alert'}</button>`;
   if(isDispatch && (call.status==='open'||call.status==='active')) html+=`<button class="btn-sm" style="background:linear-gradient(135deg,#047857,#059669);color:#fff;font-weight:700;" onclick="sendCallToInterstate('${id}')">🌐 Send to Interstate</button>`;
   if(isDispatch && call.status!=='draft') html+=`<button class="btn-sm" style="background:#dcfce7;color:#15803d;font-weight:700;" onclick="openGroupWAMessage('${id}')">💬 Group Message</button>`;
   if(call.status!=='done'&&call.status!=='draft'&&call.status!=='cancelled'){
@@ -14068,8 +14085,7 @@ function _cdCleanDispatch(call){
     put(assign,'dd-gold','Assign Unit'); put(anyUnits,'dd-amber','Any Units Available'); put(editB,'dd-edit','Edit Call'); put(complete,'dd-green','Complete');
   } else if(_st==='active'){
     _meScene(); put(onScene,'dd-scene','Mark on scene');
-    put(complete,'dd-green','Complete'); put(backupB,'dd-backup','Request Backup'); put(assign,'dd-gold','Assign Unit'); put(editB,'dd-edit','Edit Call');
-    if(anyUnits) rest.unshift(anyUnits);   // someone is on it → Any Units lives in More
+    put(complete,'dd-green','Complete'); put(backupB,'dd-backup','Request Backup'); put(assign,'dd-gold','Assign Unit'); put(anyUnits,'dd-amber',_onCallNames(call).length?'Ask for One More':'Any Units Available'); put(editB,'dd-edit','Edit Call');   // someone is on it → friendly nudge for a second member (owner, Dec 23 2026)
     { const it=small.findIndex(x=>/sendCallToInterstate/.test(on(x[0]))); if(it>=0) rest.push(small.splice(it,1)[0][0]); }   // Interstate less likely once someone's on it
   } else {
     put(reopenB,'dd-reopen','Re-open'); put(creditB,'dd-reopen','Add responder'); put(editB,'dd-edit','Edit Call');
@@ -15851,6 +15867,17 @@ function resendCallAlert(id, btn) {
   if(!call) { showToast('Call not found'); return; }
   if(!['open','active'].includes(call.status)) { showToast('Only open or active calls'); return; }   // active: from More in Dispatch details (owner, Dec 9 2026)
   const _typeLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
+  // Someone is already going: a friendly nudge for one more, never "any units / been open" (owner, Dec 23 2026)
+  const _going=_onCallNames(call);
+  if(_going.length){
+    if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='👥 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
+    window._oneMoreAt=window._oneMoreAt||{}; if(Date.now()-(_oneMoreAt[id]||0)<10000) return; _oneMoreAt[id]=Date.now();
+    sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | One More Needed`,
+      body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
+      waChat: WA_GROUP_ID, waText:`*Anyone available to back up call #${call.callNum||''}?*\nOn call: ${_waJoinUnits(_going)}` });
+    showToast('👥 Sent: asking for one more member');
+    return;
+  }
   // How long the call has been waiting (since it was created)
   const _waitMin = call.createdAt ? Math.max(0, Math.round((Date.now()-call.createdAt)/60000)) : null;
   const _waitStr = _waitMin==null ? '' : (_waitMin>=60 ? Math.floor(_waitMin/60)+'h '+(_waitMin%60)+'m' : _waitMin+' min');
