@@ -3252,7 +3252,7 @@ textarea.input{min-height:80px;resize:vertical;}
 <div class="modal-overlay hidden" id="respondModal">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title" id="respondModalTitle" style="font-size:18px;font-weight:700;margin-bottom:6px;">✋ Request to Respond</div>
+    <div class="modal-title" id="respondModalTitle" style="font-size:18px;font-weight:700;margin-bottom:6px;">✋ Respond to This Call</div>
     <div id="respondUrgentHint" style="display:none;background:#fef2f2;border:1px solid var(--red);border-radius:8px;padding:10px 14px;margin-bottom:12px;color:var(--red);font-size:13px;font-weight:600;">🚨 This is an URGENT call. You'll be auto-approved — no need to wait for dispatch.</div>
     <div style="font-size:13px;color:var(--text3);margin-bottom:16px;">Your request goes directly to the on-duty dispatcher for approval.</div>
     <input type="hidden" id="respondCallId"/>
@@ -3267,14 +3267,14 @@ textarea.input{min-height:80px;resize:vertical;}
     <div id="respondETASuggest" style="display:none;margin:-6px 0 12px;font-size:12px;font-weight:600;color:#15803d;"></div>
     <input type="hidden" id="respondETA" value="5"/>
     <!-- Bringing a fleet vehicle? — multi-select checkmarks -->
-    <div class="input-label" style="margin-bottom:6px;font-size:11px;">Bringing a vehicle? <span style="font-weight:500;color:var(--text3);">(tap any)</span></div>
+    <div class="input-label" style="margin-bottom:6px;font-size:11px;">Bringing a vehicle? <span style="font-weight:500;color:var(--text3);">(pick one)</span></div>
     <div id="respondVehicleBtns" style="display:flex;gap:5px;margin-bottom:14px;flex-wrap:nowrap;"></div>
     <input type="hidden" id="respondVehicle" value=""/>
     <div class="input-group">
       <label class="input-label">Notes (optional)</label>
       <input class="input" type="text" id="respondNotes" placeholder="Coming from home, need 5 extra min..."/>
     </div>
-    <button id="respondSubmitBtn" class="btn-full btn-green" onclick="confirmRespond()" style="font-size:15px;font-weight:700;padding:16px;margin-bottom:8px;">Send Request to Dispatcher</button>
+    <button id="respondSubmitBtn" class="btn-full btn-green" onclick="confirmRespond()" style="font-size:15px;font-weight:700;padding:16px;margin-bottom:8px;">✋ Request to Respond</button>
     <button class="btn-full btn-ghost" onclick="hideModal('respondModal')">Cancel</button>
   </div>
 </div>
@@ -3311,8 +3311,8 @@ textarea.input{min-height:80px;resize:vertical;}
     <div id="radioSelectedList" style="margin-bottom:10px;min-height:36px;"></div>
     <!-- Vehicles going with them — small, shown once a member is selected -->
     <div id="radioVehicleWrap" style="display:none;margin-bottom:12px;">
-      <div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:5px;">Vehicles going <span style="font-weight:500;">(tap any)</span></div>
-      <div id="radioVehicleBtns" style="display:flex;gap:5px;flex-wrap:nowrap;"></div>
+      <div style="font-size:11px;font-weight:700;color:var(--text3);margin-bottom:5px;">Vehicle <span style="font-weight:500;">(one per person)</span></div>
+      <div id="radioVehicleBtns"></div>
     </div>
     <button class="btn-full btn-primary" style="margin-bottom:8px;" onclick="submitRadioResponders()">Add All + Post to Group</button>
     <button class="btn-full btn-ghost" onclick="hideModal('radioModal')">Cancel</button>
@@ -3935,10 +3935,20 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612232324';
-const APP_BUILD = 'Build 2026-12-23 23:24';
+const APP_BUILD_ID = '202612240006';
+const APP_BUILD = 'Build 2026-12-24 00:06';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['New Call: the area label from the last call (like Out of Bergen area) no longer shows on a new, empty call.'] },
+  { date:'2026-12-24', notes:['Call details: the backup box now says plainly that a backup alert was sent, who asked and when.'] },
+  { date:'2026-12-23', notes:['Dispatchers: when a member asks to come off a call, you can now say No. They stay on the call and are told.'] },
+  { date:'2026-12-23', notes:['If a request to respond is declined and nobody is on the call, the alert no longer says enough members are going.'] },
+  { date:'2026-12-23', notes:['Clearer wording when you respond to a call: the button now says Request to Respond.'] },
+  { date:'2026-12-23', notes:['Call details: the Dispatcher line now shows the unit number with the name. After you ask to respond, the button says you are waiting for approval.'] },
+  { date:'2026-12-23', notes:['Equipment Check In / Out: every open call now shows under Call Number, yours first. If none are open, it shows calls that just finished. You can still type any number.'] },
+  { date:'2026-12-23', notes:['One vehicle per person: picking another truck now switches to it. When assigning several units, each one gets their own choice.'] },
+  { date:'2026-12-23', notes:['Dispatchers: on the Dispatch tab, tap a unit on a call to mark them on scene or remove them, along with Call, Text and WhatsApp.'] },
+  { date:'2026-12-23', notes:['Assigned Units: if the call is still loading, the Add button now loads it and continues, or tells you why it can\'t.'] },
   { date:'2026-12-23', notes:['When a vehicle is not in a safe location, the call card now shows a bright yellow warning, and the new-call alert and reminders say so too.'] },
   { date:'2026-12-23', notes:['Dispatchers: once someone is on a call, the Any Units button becomes "Ask for One More", a friendly request for another member to back up.'] },
   { date:'2026-12-23', notes:['When someone comes off a call, the WhatsApp group is told, with who is still on it.'] },
@@ -5841,6 +5851,7 @@ async function geocodeCallAddressForZone(){
     await loadGoogleMapsAPI();
     const geo=new google.maps.Geocoder();
     geo.geocode({address:addr, region:'us'},(res,st)=>{
+      if((input.value||'').trim()!==addr) return;   // late answer for an address that is gone (call already sent / cleared / changed)
       if(st==='OK'&&res&&res[0]&&res[0].geometry&&res[0].geometry.location){
         _lastCallLatLng={lat:res[0].geometry.location.lat(),lng:res[0].geometry.location.lng(),addr:addr};
         try{updateCallZoneBadge();}catch(e){}
@@ -9041,7 +9052,7 @@ function showTab(tab) {
 // ──────────────────────────────────────────────
 //  MODALS
 // ──────────────────────────────────────────────
-function showModal(id){if(id==='newCallModal'){ try{ _isWake(); }catch(e){} }document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
+function showModal(id){if(id==='newCallModal'){ try{ _isWake(); }catch(e){} try{ updateCallZoneBadge(); }catch(e){} }document.getElementById(id).classList.remove('hidden');if(id==='newCallModal'){try{loadGoogleMapsAPI();}catch(e){}try{var _ne=document.getElementById('newCallNumInput');if(_ne){window._newCallNumOverride=null;_ne.value=_peekNextCallNum();}}catch(e){}if(typeof populateCarMakeSelect==='function')populateCarMakeSelect();if(typeof populateCarYearSelect==='function')populateCarYearSelect('carYear');if(typeof resetCallTypeGrid==='function')resetCallTypeGrid();if(typeof autoPullCallerOnOpen==='function')autoPullCallerOnOpen();if(typeof setUrgentToggle==='function')setUrgentToggle(false);try{_askPrimaryIfNeeded();}catch(e){}}if(id==='scanModal')_openScanner();}
 // Cancel / ✕ on New Call: if anything was typed, ask first so a slip doesn't lose the call (owner, Dec 11 2026)
 function _cancelNewCall(){
   const m=document.getElementById('newCallModal'); if(!m) return;
@@ -9491,6 +9502,7 @@ function renderPendingRespondersBanner(targetEl) {
               <div style="font-size:11px;color:rgba(255,255,255,.7);">(#${call.callNum||''}) at ${fmtLoc(call)}</div>
             </div>
             <button onclick="approveWithdraw('${call.id}','${w.unit}')" style="background:var(--amber);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;">✓ Approve off</button>
+            <button onclick="denyWithdraw('${call.id}','${w.unit}')" aria-label="No, keep them on the call" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:800;cursor:pointer;flex-shrink:0;white-space:nowrap;">✕ No</button>
           </div>`;
         }
         if(item.backup){
@@ -12191,6 +12203,7 @@ async function _createCallInner() {
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
   hideModal('newCallModal');
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
+  try{ updateCallZoneBadge(); }catch(e){}   // address is empty now: take down the last call's area label (owner, Dec 24 2026)
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value='';}
   const _cmo=document.getElementById('carMakeOther'); if(_cmo)_cmo.style.display='none';
@@ -12448,12 +12461,12 @@ function openRespondModal(id) {
   const isUrgent = call && call.priority==='urgent' && SESSION.role!=='observer';
   const autoJoin = isUrgent && URGENT_AUTO_JOIN && call.type!=='missing_person';
   const titleEl = document.getElementById('respondModalTitle');
-  if(titleEl) titleEl.innerHTML = isUrgent ? '🚨 Urgent — Respond Now' : '✋ Request to Respond';
+  if(titleEl) titleEl.innerHTML = isUrgent ? '🚨 Urgent Call' : '✋ Respond to This Call';
   const hintEl = document.getElementById('respondUrgentHint');
   if(hintEl) hintEl.style.display = autoJoin ? 'block' : 'none';
   const submitBtn = document.getElementById('respondSubmitBtn');
   if(submitBtn) {
-    submitBtn.textContent = autoJoin ? '🚨 Confirm Response (Auto-Approved)' : (isUrgent ? '🚨 Send Urgent Request to Dispatcher' : 'Send Request to Dispatcher');
+    submitBtn.textContent = autoJoin ? '🚨 Confirm Response (Auto-Approved)' : '✋ Request to Respond';
     submitBtn.style.background = isUrgent ? 'var(--red)' : '';
   }
   showModal('respondModal');
@@ -12524,7 +12537,7 @@ function renderRespondVehicles(){
 }
 function toggleRespondVehicle(name){
   const i=respondVehicles.indexOf(name);
-  if(i>-1) respondVehicles.splice(i,1); else respondVehicles.push(name);
+  if(i>-1) respondVehicles=[]; else respondVehicles=[name];   // one person, one vehicle (owner, Dec 23 2026)
   renderRespondVehicles();
 }
 
@@ -12673,6 +12686,28 @@ function approveWithdraw(callId, unit){
   showToast('✅ BC-'+u+' removed from call');
   if(call.responders.length<_was) _waOff(call,u);
   setTimeout(()=>{ try{ sendPush({target:'unit',unit:u,title:`✓ You're off Call #${call.callNum||''}`,body:'Dispatch approved your request.',url:'/cobc-dispatch/'}); }catch(e){} },0);
+}
+// Dispatch says no: they stay on the call, the request is cleared, and they are told (owner, Dec 23 2026).
+function denyWithdraw(callId, unit){
+  if(!['admin','dispatch'].includes(SESSION.role)){ showToast('Dispatch/Admin only'); return; }
+  const call=STATE.calls.find(c=>c.id===callId); if(!call) return;
+  const nu=_normU(unit), mine=(call.responders||[]).find(r=>_normU(r.unit)===nu);
+  if(!mine || !mine.withdrawRequested){ showToast('Already handled'); return; }
+  delete mine.withdrawRequested; delete mine.withdrawAt;
+  save(); try{ const dm=document.getElementById('callDetailModal'); if(dm && !dm.classList.contains('hidden')) renderCallDetail(callId); }catch(e){}
+  renderCalls(); renderHome();
+  const ref=firebase.firestore().collection('calls').doc(String(callId));
+  return firebase.firestore().runTransaction(async tx=>{
+    const sn=await tx.get(ref); if(!sn.exists) return false;
+    let hit=false; const out=((sn.data()||{}).responders||[]).map(r=>{ if(!r || _normU(r.unit)!==nu || !r.withdrawRequested) return r; hit=true; const n={...r}; delete n.withdrawRequested; delete n.withdrawAt; return n; });
+    if(hit) tx.update(ref,{ responders:out, updatedAt:Date.now() });
+    return hit;
+  }).then(hit=>{
+    if(!hit){ showToast('Already handled by someone else'); return; }   // another dispatcher was first: no second alert
+    showToast('BC-'+nu+' stays on the call');
+    try{ logCallEvent(call,'withdraw_denied',{responder:unit,by:SESSION.unit}); }catch(e){}
+    sendPush({target:'unit',unit:String(unit).replace(/^BC-?/i,'').trim(),title:`You're still on Call #${call.callNum||''}`,body:'Dispatch needs you on this one. Can’t go? Call the dispatcher.',url:'/cobc-dispatch/',callId:callId});
+  }).catch(e=>{ console.warn('deny withdraw',e); mine.withdrawRequested=true; try{ renderCalls(); renderHome(); }catch(_){} showToast('⚠️ Not saved - check signal and try again'); });
 }
 function removeApprovedResponder(callId, unit) {
   const call=STATE.calls.find(c=>c.id===callId);
@@ -13058,10 +13093,12 @@ function _rejectResponderApply(call, unit, req, _rejAt){
   // Smart rejection message: if member not allowed for this call type → chiefs message, else → capacity message
   const notAllowed = memberHasRestriction(unit) && !isAllowedForUnit(call.type, unit);
   const typeLabel = cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const rejTitle = notAllowed ? `❌ Not approved · Call #${call.callNum||''}` : `Call #${call.callNum||''} is covered`;
+  // "Covered" only when somebody else really is on the call (BC-34, Dec 23 2026)
+  const _others = (call.responders||[]).some(r=>_normU(r.unit)!==_normU(unit));
+  const rejTitle = (notAllowed || !_others) ? `❌ Not approved · Call #${call.callNum||''}` : `Call #${call.callNum||''} is covered`;
   const rejBody  = notAllowed
     ? `You're not approved for ${typeLabel} calls. Questions? Contact the chiefs.`
-    : 'Enough members are going. Thank you for offering!';
+    : _others ? 'Enough members are going. Thank you for offering!' : 'Please do not respond. Questions? Call the dispatcher.';
   // PUSH HOOK #4 — member rejected → that specific member
   sendPush({
     target: 'unit',
@@ -13198,7 +13235,6 @@ let radioSelectedMembers=[];
 
 function openRadioModal(callId) {
   radioSelectedMembers=[];
-  radioVehicles=[];
   document.getElementById('radioCallId').value=callId;
   document.getElementById('radioSearch').value='';
   document.getElementById('radioSearchResults').style.display='none';
@@ -13265,29 +13301,45 @@ function renderRadioSelected() {
     </div>`;}).join('');
 }
 // Small vehicle checkmarks for the Assign-Units modal (which trucks/car are going).
-let radioVehicles=[];
 function renderRadioVehicles(){
   const wrap=document.getElementById('radioVehicleBtns');
   if(!wrap) return;
   const fleet=(STATE.vehicles||[]);
   if(!fleet.length){ wrap.innerHTML='<div style="font-size:11px;color:var(--text3);">No fleet vehicles</div>'; return; }
-  wrap.innerHTML=fleet.map(v=>{
-    const on=radioVehicles.includes(v.name);
+  // One person, one vehicle. Two people may share one; each person has their own row (owner, Dec 23 2026).
+  const ppl=radioSelectedMembers.map((m,i)=>({m,i})).filter(x=>!x.m.virtual);
+  document.getElementById('radioVehicleWrap').style.display=ppl.length?'block':'none';
+  wrap.innerHTML=ppl.map(({m,i:mi})=>`<div style="margin-bottom:6px;">${ppl.length>1?`<div style="font-size:12px;font-weight:700;color:var(--blue);margin-bottom:4px;">${_unitTag(m.unit)}</div>`:''}<div style="display:flex;gap:5px;">`+fleet.map(v=>{
+    const on=m.vehicle===v.name;
     const icon=((v.type||'').toLowerCase()==='car')?'🚗':'🚚';
-    return `<button type="button" onclick="toggleRadioVehicle('${v.name.replace(/'/g,"\\'")}')" style="flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;border-radius:8px;border:1px solid ${on?'var(--green)':'var(--border)'};background:${on?'rgba(34,197,94,.16)':'var(--border2)'};color:${on?'var(--green)':'var(--text2)'};font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${on?'✓ ':''}${icon} ${v.name}</button>`;
-  }).join('');
+    return `<button type="button" onclick="toggleRadioVehicle(${mi},'${v.name.replace(/'/g,"\\'")}')" style="flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;gap:4px;padding:6px 4px;border-radius:8px;border:1px solid ${on?'var(--green)':'var(--border)'};background:${on?'rgba(34,197,94,.16)':'var(--border2)'};color:${on?'var(--green)':'var(--text2)'};font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${on?'✓ ':''}${icon} ${v.name}</button>`;
+  }).join('')+'</div></div>').join('');
 }
-function toggleRadioVehicle(name){
-  const i=radioVehicles.indexOf(name);
-  if(i>-1) radioVehicles.splice(i,1); else radioVehicles.push(name);
+function toggleRadioVehicle(mi,name){
+  const m=radioSelectedMembers[mi]; if(!m) return;
+  m.vehicle=(m.vehicle===name)?'':name;
   renderRadioVehicles();
 }
 
+// The call isn't in this phone's list right now (list still loading / refreshing): get it from the server, 5 s at most.
+async function _fetchMissingCall(id){
+  try{
+    const sn=await Promise.race([firebase.firestore().collection('calls').doc(String(id)).get(), new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),5000))]);
+    const have=(STATE.calls||[]).find(c=>c.id===id); if(have) return have;
+    if(!sn.exists) return null;
+    const c={...sn.data(), id}; (STATE.calls=STATE.calls||[]).push(c); return c;
+  }catch(e){ return (STATE.calls||[]).find(c=>c.id===id)||null; }
+}
 async function submitRadioResponders() {
   const id=document.getElementById('radioCallId').value;
   if(!radioSelectedMembers.length){showToast('Select at least one member');return;}
-  const call=STATE.calls.find(c=>c.id===id);
-  if(!call) return;
+  let call=STATE.calls.find(c=>c.id===id);
+  if(!call){   // used to do nothing at all: the button looked dead (BC-34, Dec 23 2026)
+    showToast('One second, loading the call…');
+    call=await _fetchMissingCall(id);
+    if(!call){ showToast('Could not load this call. Check your signal and tap again.'); return; }
+    if(['done','cancelled'].includes(call.status)){ hideModal('radioModal'); showToast('This call is already closed'); return; }
+  }
   // Restriction check: warn if any selected member is only approved for certain call
   // types and this call isn't one of them (skip for urgent calls — all hands). Mirrors
   // the approve-responder warning so direct 📻 Assign can't silently bypass it.
@@ -13312,7 +13364,7 @@ async function submitRadioResponders() {
   // message (and push) can't fire 2–3× from a double/triple tap or re-invocation.
   window._radioAssignLock = window._radioAssignLock || {};
   const _lockKey = id+':'+radioSelectedMembers.map(m=>_normUnit(m.unit)).sort().join(',');
-  if (window._radioAssignLock[_lockKey] && Date.now()-window._radioAssignLock[_lockKey] < 10000) return;
+  if (window._radioAssignLock[_lockKey] && Date.now()-window._radioAssignLock[_lockKey] < 10000){ showToast('Already adding, one moment…'); return; }
   window._radioAssignLock[_lockKey] = Date.now();
 
   // Only members NOT already responding are genuinely new — used to gate the
@@ -13326,7 +13378,7 @@ async function submitRadioResponders() {
     // Remove from pending if they were there
     call.pendingResponders=(call.pendingResponders||[]).filter(r=>String(r.unit)!==String(m.unit));
     if(!call.responders.find(r=>String(r.unit)===String(m.unit))) {
-      const _entry={unit:m.unit,name:`${m.first||m.firstName||''} ${m.last||m.lastName||''}`.trim(),phone:m.phone||'',eta:m.virtual?'':String(m.eta||5),vehicles:radioVehicles.slice(),via:m.via||'radio',status:'approved',time:Date.now()};
+      const _entry={unit:m.unit,name:`${m.first||m.firstName||''} ${m.last||m.lastName||''}`.trim(),phone:m.phone||'',eta:m.virtual?'':String(m.eta||5),vehicles:(m.vehicle&&!m.virtual)?[m.vehicle]:[],via:m.via||'radio',status:'approved',time:Date.now()};
       if(m.observerOnly) _entry.observerOnly=true;
       if(m.backup) _entry.backup=true; // for the WhatsApp wording only; stats decide primary/backup themselves
       call.responders.push(_entry); _radioAdded.push(_entry);
@@ -13676,7 +13728,7 @@ function _openCallDetailInner(id) {
   html+=`<div class="detail-section">
     <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Address</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
     <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
-    ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${getMemberNameD(call.createdBy)||('BC-'+String(call.createdBy).replace(/^BC-?/i,''))}</span></div>`:''}
+    ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${[_bcName(call.createdBy), getMemberNameD(call.createdBy)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ')}</span></div>`:''}
     ${(()=>{ const _cv=!!(call.caller && _seeCaller), _pv=!!(call.phone && (isDispatchRole() || _seeCaller));
       const _pa=_pv?`<a href="javascript:void(0)" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')" style="color:var(--blue);text-decoration:none;font-weight:700;white-space:nowrap;">${formatPhone(call.phone)}</a>`:'';
       // Owner (Dec 10 2026): caller name and number on ONE row (name on top, number under it).
@@ -13769,7 +13821,7 @@ function _openCallDetailInner(id) {
         </div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
           ${_onDispatchTab&&liveEta!=null?`<span style="font-size:13px;font-weight:800;padding:6px 10px;border-radius:10px;background:${liveEta<=3?'#dcfce7':liveEta<=7?'#fef3c7':'#f1f5f9'};color:${liveEta<=3?'#15803d':liveEta<=7?'#92400e':'#0f172a'};white-space:nowrap;">🚗 ${liveEta}m</span>`:''}
-          ${(isDispatch&&r.withdrawRequested)?`<button onclick="approveWithdraw('${id}','${r.unit}')" style="background:var(--amber);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;min-height:36px;white-space:nowrap;">✓ Approve off</button>`:''}
+          ${(isDispatch&&r.withdrawRequested)?`<button onclick="approveWithdraw('${id}','${r.unit}')" style="background:var(--amber);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;min-height:36px;white-space:nowrap;">✓ Approve off</button><button onclick="denyWithdraw('${id}','${r.unit}')" aria-label="No, keep them on the call" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:800;cursor:pointer;min-height:36px;white-space:nowrap;">✕ No</button>`:''}
           ${phone?`<button class="responder-call-btn" onclick="openResponderContact('${id}','${unitKey}')">📞</button>`:''}
           ${isDispatch?`<button class="resp-rm" onclick="removeApprovedResponder('${id}','${r.unit}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;min-height:36px;">✕</button>`:''}
         </div>
@@ -13782,9 +13834,10 @@ function _openCallDetailInner(id) {
   // Backup requests
   const backups=call.backupRequests||[];
   if(backups.length) {
-    html+=`<div class="section-label">Backup Requests (${backups.length})</div>`;
-    backups.forEach(b=>{
-      html+=`<div class="alert alert-red"><span class="alert-icon">🆘</span><div class="alert-body"><div class="alert-title">${b.type.replace('_',' ').toUpperCase()} · BC ${b.unit}</div>${b.equipment?`<div class="alert-sub">Equipment: ${b.equipment}</div>`:''}${b.notes?`<div class="alert-sub">${b.notes}</div>`:''}</div></div>`;
+    backups.forEach(b=>{   // a calm note, not a red SOS: the alert already went out (owner, Dec 24 2026)
+      const _ts=Number(b.approvedAt||b.time), _t=_ts?new Date(_ts).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
+      const _more=[b.equipment?'Equipment: '+escapeHTML(String(b.equipment)):'', b.notes?escapeHTML(String(b.notes)):''].filter(Boolean).join(' · ');
+      html+=`<div class="cd-backup" style="background:#33280a;border:1px solid #a16207;border-radius:12px;padding:10px 13px;margin-bottom:10px;"><div style="font-size:14px;font-weight:800;color:#fde68a;">📢 Backup alert was sent to members</div><div style="font-size:13px;margin-top:2px;color:#fff;">Asked by ${_bcName(b.unit)}${_t?' · '+_t:''}${_more?'<br>'+_more:''}</div></div>`;
     });
   }
 
@@ -13824,6 +13877,8 @@ function _openCallDetailInner(id) {
       } else {
         html+=`<button class="btn-sm btn-danger" onclick="requestWithdraw('${id}')">✕ Not Responding</button>`;
       }
+    } else if((call.pendingResponders||[]).some(r=>_normU(r.unit)===_normU(SESSION.unit))){   // already asked: no second Respond button (Dec 23 2026)
+      html+=`<button class="btn-sm" style="background:rgba(217,119,6,.15);color:var(--amber);font-weight:700;" disabled>⏳ Waiting for approval</button>`;
     } else {
       html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Respond'}</button>`;
     }
@@ -15793,7 +15848,10 @@ function openResponderContact(callId, unitRaw){
   const name=(r&&r.name)||(m&&((m.firstName||'')+' '+(m.lastName||'')).trim())||('BC-'+String(unitRaw).replace(/^BC-?/i,''));
   const rawPhone=(r&&r.phone)||(m&&m.phone)||'';
   const digits=String(rawPhone).replace(/\D/g,'');
-  if(!digits){ showToast('No phone number on file for '+name); return; }
+  // Dispatch tab only, dispatchers / admins only: put this unit on scene or take them off (owner, Dec 23 2026)
+  const _pg=document.getElementById('page-dispatch'), _dm=document.getElementById('callDetailModal');
+  const canAct=!!(r && isDispatchRole() && ['open','active'].includes(call.status) && _pg && !_pg.classList.contains('hidden') && (!_dm || _dm.classList.contains('hidden')));
+  if(!digits && !canAct){ showToast('No phone number on file for '+name); return; }
   const waDigits = digits.length===10 ? '1'+digits : digits; // assume US if 10 digits
   const el=document.createElement('div');
   el.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:flex-end;justify-content:center;';
@@ -15801,15 +15859,19 @@ function openResponderContact(callId, unitRaw){
     <div style="text-align:center;font-size:16px;font-weight:800;color:var(--text);margin-bottom:2px;">BC-${String(unitRaw).replace(/^BC-?/i,'')} ${name}</div>
     <div style="text-align:center;font-size:13px;color:var(--text3);margin-bottom:14px;">${formatPhone?formatPhone(digits):digits}</div>
     <div style="display:flex;flex-direction:column;gap:8px;">
-      <a href="tel:${digits}" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#f0fdf4;color:var(--green);text-decoration:none;padding:14px;border-radius:12px;font-size:15px;font-weight:700;">📞 Call</a>
+      ${digits?`<a href="tel:${digits}" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#f0fdf4;color:var(--green);text-decoration:none;padding:14px;border-radius:12px;font-size:15px;font-weight:700;">📞 Call</a>
       <a href="sms:${digits}" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#eff6ff;color:var(--blue);text-decoration:none;padding:14px;border-radius:12px;font-size:15px;font-weight:700;">💬 Text</a>
-      <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#dcfce7;color:#15803d;text-decoration:none;padding:14px;border-radius:12px;font-size:15px;font-weight:700;"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg> WhatsApp</a>
-      <button style="background:none;border:none;color:var(--text3);padding:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Cancel</button>
+      <a href="https://wa.me/${waDigits}" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#dcfce7;color:#15803d;text-decoration:none;padding:14px;border-radius:12px;font-size:15px;font-weight:700;"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg> WhatsApp</a>`:''}
+      ${canAct?`<div style="display:flex;gap:8px;">${(!_isOnScene(r)&&!_isInterstateUnit(r.unit))?`<button data-act="scene" style="flex:1;background:#16a34a;color:#fff;border:none;padding:14px 8px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">📍 On Scene</button>`:''}<button data-act="remove" style="flex:1;background:#fef2f2;color:#dc2626;border:1px solid #fecaca;padding:14px 8px;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Remove</button></div>`:''}
+      <button data-act="cancel" style="background:none;border:none;color:var(--text3);padding:12px;font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Cancel</button>
     </div>
   </div>`;
   const close=()=>{ if(el.parentNode) document.body.removeChild(el); };
   el.addEventListener('click',e=>{ if(e.target===el) close(); });
-  el.querySelector('button').addEventListener('click',close);
+  el.querySelector('[data-act="cancel"]').addEventListener('click',close);
+  const _sb=el.querySelector('[data-act="scene"]'), _rb=el.querySelector('[data-act="remove"]');
+  if(_sb) _sb.addEventListener('click',()=>{ close(); _setOnScene(callId,[r.unit],true); showToast('📍 BC-'+_normU(r.unit)+' on scene'); });
+  if(_rb) _rb.addEventListener('click',()=>{ close(); removeApprovedResponder(callId, r.unit); });
   el.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>setTimeout(close,150)));
   document.body.appendChild(el);
 }
@@ -18885,7 +18947,6 @@ function _kuAdd(eta){
   const m=(STATE.members||[]).find(x=>_normUnit(x.unit)===u);
   radioSelectedMembers=[ m ? {...m, eta:n, via:'radio-keyup', backup:backup}
                            : {unit:u, first:'BC-'+u, last:'', eta:n, via:'radio-keyup', backup:backup} ];
-  radioVehicles=[];
   document.getElementById('radioCallId').value=id;
   _kuClose(false);
   try{ submitRadioResponders(); }catch(e){ console.warn('keyup add', e); showToast('Could not add — use Assigned Units'); }
@@ -23023,8 +23084,8 @@ function _currentCallNumForUnit(unit){
   return live[0].callNum!=null ? String(live[0].callNum) : '';
 }
 // Tap-to-pick call numbers under the equipment Call Number box.
-// Shows the live (open/active) calls this unit is on — approved or waiting for approval;
-// if none, every live call. One approved call is auto-filled (above); the matching
+// Shows EVERY live (open/active) call, this unit's own first; any number can still be typed (owner, Dec 23 2026).
+// Nothing live → calls finished in the last 12 hours (equipment usually comes back after the call closed). One approved call is auto-filled (above); the matching
 // button is highlighted so the member sees which call it picked.
 let _callPicksUnit={};
 function _renderCallPicks(fieldId, boxId, unit){
@@ -23035,17 +23096,20 @@ function _renderCallPicks(fieldId, boxId, unit){
   const _n=x=>String(x||'').replace(/^BC-?/i,'').trim();
   const live=(STATE.calls||[]).filter(c=>(c.status==='open'||c.status==='active')&&c.callNum!=null&&c.callNum!=='')
     .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
-  const mine=u?live.filter(c=>(c.responders||[]).some(r=>_n(r.unit)===u)||(c.pendingResponders||[]).some(r=>_n(r.unit)===u)):[];
-  const list=(mine.length?mine:live).slice(0,6);
+  const isMine=c=>!!u&&((c.responders||[]).some(r=>_n(r.unit)===u)||(c.pendingResponders||[]).some(r=>_n(r.unit)===u));
+  const mineFirst=a=>[...a.filter(isMine),...a.filter(c=>!isMine(c))];
+  const recent=live.length?[]:(STATE.calls||[]).filter(c=>c.status==='done'&&c.callNum!=null&&c.callNum!==''&&Date.now()-(c.completedAt||c.createdAt||0)<12*3600000)
+    .sort((a,b)=>(b.completedAt||b.createdAt||0)-(a.completedAt||a.createdAt||0));
+  const list=live.length?mineFirst(live).slice(0,8):mineFirst(recent).slice(0,4);
   if(!list.length){ box.innerHTML=''; return; }
   const cur=String(field.value||'').trim();
   const esc=s=>String(s||'').replace(/[<>&"']/g,'');
-  box.innerHTML='<div style="font-size:11px;font-weight:700;color:var(--text3);margin:6px 0 4px;">'+(mine.length?(mine.length>1?'You’re on '+mine.length+' calls — tap the right one:':'Your call:'):'Open calls — tap one:')+'</div>'
+  box.innerHTML='<div style="font-size:11px;font-weight:700;color:var(--text3);margin:6px 0 4px;">'+(live.length?'Open calls':'Just finished')+' — tap one, or type any number:'+'</div>'
     +'<div style="display:flex;flex-wrap:wrap;gap:6px;">'+list.map(c=>{
       const num=String(c.callNum), on=cur===num;
       const lbl=cleanLabel(c.type&&c.type.startsWith('other:')?c.type.replace('other:',''):(CALL_TYPE_LABELS[c.type]||c.type||''));
       return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(num)+'\')" style="border:1.5px solid '+(on?'var(--blue)':'var(--border)')+';background:'+(on?'var(--blue)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:999px;padding:6px 11px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">'
-        +(on?'\u2713 ':'')+'#'+esc(num)+' \u00b7 '+esc(lbl)+(_shortAddr(c.address)?' \u00b7 '+esc(_shortAddr(c.address)):'')+(c.town?' \u00b7 '+esc(c.town):'')+'</button>';
+        +(on?'\u2713 ':'')+'#'+esc(num)+(isMine(c)?' (yours)':'')+' \u00b7 '+esc(lbl)+(_shortAddr(c.address)?' \u00b7 '+esc(_shortAddr(c.address)):'')+(c.town?' \u00b7 '+esc(c.town):'')+'</button>';
     }).join('')+'</div>';
 }
 // House number + start of the street ("1006 Haddon Place, Teaneck" -> "1006 Hadd…"):
