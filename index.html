@@ -3946,10 +3946,13 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612240122';
-const APP_BUILD = 'Build 2026-12-24 01:22';
+const APP_BUILD_ID = '202612240130';
+const APP_BUILD = 'Build 2026-12-24 01:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['Saved drafts that nobody touched for 24 hours are deleted by themselves.'] },
+  { date:'2026-12-24', notes:['Addresses never show USA anymore, also when Google is slow to answer.'] },
+  { date:'2026-12-24', notes:['Equipment sign in/out: when you are on a call, that call is filled in by itself. Tap "Different call?" for the others.'] },
   { date:'2026-12-24', notes:['New Call: closing it keeps everything you entered, including the call type. No more Discard question. Use Clear Call to start over.'] },
   { date:'2026-12-24', notes:['Searching with the keyboard open: the bottom tabs step aside and the results show right under the search box.'] },
   { date:'2026-12-24', notes:['Equipment sign in/out: open calls and just-finished calls both show, with the address. Calls you were on are in gold.','Taking out an item marked Missing now asks if you really have it, and tells the admins it was found.'] },
@@ -6207,7 +6210,7 @@ async function pasteMapsLink(){
     const lat=coordM[1], lng=coordM[2];
     input.value=lat+', '+lng;
     showToast('📍 Location pasted — resolving…');
-    try{ await loadGoogleMapsAPI(); const geo=new google.maps.Geocoder(); geo.geocode({location:{lat:parseFloat(lat),lng:parseFloat(lng)}},(res,st)=>{ if(st==='OK'&&res&&res[0]){ input.value=res[0].formatted_address; addrAutoLookup(input,'callTown','callTownText'); } }); }catch(e){}
+    try{ await loadGoogleMapsAPI(); const geo=new google.maps.Geocoder(); geo.geocode({location:{lat:parseFloat(lat),lng:parseFloat(lng)}},(res,st)=>{ if(st==='OK'&&res&&res[0]){ input.value=_noCountry(res[0].formatted_address); addrAutoLookup(input,'callTown','callTownText'); } }); }catch(e){}
     _lastCallLatLng={lat:parseFloat(lat),lng:parseFloat(lng)}; try{updateCallZoneBadge();}catch(e){}
     return;
   }
@@ -6306,12 +6309,12 @@ async function requestViaI911(){
               else if(isHwy || isRoadOnly){
                 // Append an inferred direction word (from nearest same-highway anchor).
                 const _dir=_highwayDirection(lat,lng,r.formatted_address);
-                const _roadName=r.formatted_address+(_dir&&r.formatted_address.toLowerCase().indexOf(_dir.toLowerCase())<0?' '+_dir:'');
+                const _roadName=_noCountry(r.formatted_address)+(_dir&&r.formatted_address.toLowerCase().indexOf(_dir.toLowerCase())<0?' '+_dir:'');
                 exactVal = _roadName+' — 📍 '+coordStr;
               }
-              else { exactVal = r.formatted_address+' — 📍 '+coordStr; }
+              else { exactVal = _noCountry(r.formatted_address)+' — 📍 '+coordStr; }
               // Dispatcher confirms which one to use (nothing is filled until they pick).
-              _showI911Choice(lat, lng, exactVal, r.formatted_address, !isRoadOnly && !isHwy);
+              _showI911Choice(lat, lng, exactVal, _noCountry(r.formatted_address), !isRoadOnly && !isHwy);
             }
           }
           else if(input){ _showI911Choice(lat, lng, coordStr, '', false); }
@@ -6488,7 +6491,7 @@ function renderAddrSuggestions(predictions, box, inputEl, townSelId, townTextId)
     const sub  = p.structured_formatting?.secondary_text || p.description;
     return `<div class="addr-suggest-item" data-idx="${i}" onclick="addrPickSuggestion(${i},'${box.id}','${inputEl.id}','${townSelId||''}','${townTextId||''}')">
       <div class="addr-suggest-main">${escapeHTML(main)}</div>
-      <div class="addr-suggest-sub">${escapeHTML(sub)}</div>
+      <div class="addr-suggest-sub">${escapeHTML(_noCountry(sub))}</div>
     </div>`;
   }).join('');
   box._addrData = predictions;
@@ -6504,8 +6507,10 @@ function addrPickSuggestion(idx, boxId, inputId, townSelId, townTextId) {
   _getAddrDetails(prediction, (place, status) => {
     _sessionToken = null;
     if (status !== google.maps.places.PlacesServiceStatus.OK || !place) {
-      inputEl.value = prediction.description;
-      return;
+      // Google didn't answer in time: use the text of the suggestion itself. Never "USA", and the town is still filled in (owner, Dec 24 2026).
+      const d=_noCountry(prediction.description), m=d.match(/^(.+),\s*([^,\d]+),\s*([A-Z]{2})(?:\s+(\d{5}))?$/);
+      if(!m){ inputEl.value = d; return; }
+      place={address_components:[{long_name:m[1],short_name:m[1],types:['route']},{long_name:m[2].trim(),short_name:m[2].trim(),types:['locality']},{long_name:m[3],short_name:m[3],types:['administrative_area_level_1']},...(m[4]?[{long_name:m[4],short_name:m[4],types:['postal_code']}]:[])]};
     }
     const comp = {};
     (place.address_components||[]).forEach(c => {
@@ -14453,6 +14458,30 @@ function deleteCall(id) {
       .catch(e=>{showToast('Error deleting');console.error(e);});
   };
 }
+
+// Saved drafts nobody touched for 24 hours are deleted (owner, Dec 24 2026). Any dispatcher's/admin's open app does it. The server copy
+// is checked again in the same step: only a draft, never a sent call, and never a Missing Person search (those wait for approval).
+const DRAFT_KEEP_MS=24*3600000;
+const _draftAge=(c,now)=>now-Math.max(Number(c.updatedAt)||0,Number(c.createdAt)||now);
+const _oldDraft=(c,now)=>!!c&&c.status==='draft'&&c.type!=='missing_person'&&!c.needsApproval&&_draftAge(c,now)>DRAFT_KEEP_MS;
+async function _sweepOldDrafts(){
+  if(!_isRealDispatchRole()||!navigator.onLine||window._draftSweeping) return;
+  if(!(STATE.calls||[]).some(c=>_oldDraft(c,Date.now()))) return;
+  window._draftSweeping=true;
+  try{
+    // A phone with a wrong clock must not delete early: real time is at most ~1 hour after this sign-in token was issued.
+    const t=await firebase.auth().currentUser.getIdTokenResult(), now=Math.min(Date.now(), Date.parse(t.issuedAtTime)+3700000), db=firebase.firestore();
+    for(const c of (STATE.calls||[]).filter(c=>_oldDraft(c,now))){
+      const ref=db.collection('calls').doc(String(c.id));
+      const gone=await db.runTransaction(async tx=>{ const d=await tx.get(ref); if(!d.exists) return 'gone'; if(!_oldDraft(d.data(),now)) return ''; tx.delete(ref); return 'deleted'; }).catch(e=>{ console.warn('old draft',e&&e.message); return ''; });
+      if(!gone) continue;
+      if(gone==='deleted') try{ logCallEvent(c,'deleted',{by:'auto', byName:'Draft older than 24 hours', createdAt:c.createdAt||null, isTest:!!c.isTest}); }catch(e){}
+      _tombstoneCall(c.id); STATE.calls=(STATE.calls||[]).filter(x=>x.id!==c.id); save(); renderCalls(); renderHome();
+    }
+  }catch(e){ console.warn('draft sweep',e&&e.message); } finally{ window._draftSweeping=false; }
+}
+setInterval(()=>{ try{ if(SESSION&&SESSION.unit&&!document.hidden) _sweepOldDrafts(); }catch(e){} },5*60000);
+setTimeout(()=>{ try{ if(SESSION&&SESSION.unit) _sweepOldDrafts(); }catch(e){} },45000);
 
 // ── CALL EDIT ──
 function openCallEdit(id) {
@@ -23090,6 +23119,9 @@ function _currentCallNumForUnit(unit){
 // Tap-to-pick call numbers under the equipment Call Number box.
 // Every open call plus the ones that finished in the last 12 hours, each with its street so you can confirm it. Calls this unit
 // is/was on come first, in gold. Any number can still be typed (owner, Dec 24 2026).
+// On exactly one call: that one is filled in and shown alone; the others wait behind "Different call? ▾" (owner, Dec 24 2026).
+let _callPicksOpen={};
+function _togglePicks(fieldId, boxId){ _callPicksOpen[boxId]=!_callPicksOpen[boxId]; _renderCallPicks(fieldId, boxId); }
 let _callPicksUnit={}, _recentMine={at:0,list:[]};
 const RECENT_CALLS_URL='https://us-east1-cobc-dispatch'+(IS_TEST_APP?'-test':'')+'.cloudfunctions.net/recentCalls';
 // Members' phones can't read finished calls, so the server hands them only the ones they were on.
@@ -23101,9 +23133,9 @@ async function _loadRecentMine(){
 function _renderCallPicks(fieldId, boxId, unit){
   const box=document.getElementById(boxId), field=document.getElementById(fieldId);
   if(!box||!field) return;
-  if(unit!==undefined){ _callPicksUnit[boxId]=unit; _loadRecentMine(); } else unit=_callPicksUnit[boxId];
+  if(unit!==undefined){ _callPicksUnit[boxId]=unit; _callPicksOpen[boxId]=false; _loadRecentMine(); } else unit=_callPicksUnit[boxId];
   const u=_normUnit(unit), has=a=>(a||[]).some(r=>_normUnit(r.unit)===u), all=(STATE.calls||[]).filter(c=>c.callNum!=null&&c.callNum!=='');
-  const row=(c,done)=>({num:String(c.callNum),type:c.type,street:String(c.address||'').split(',')[0].trim(),town:c.town||'',at:Number(done?(c.completedAt||c.createdAt):c.createdAt)||0,mine:!!u&&(has(c.responders)||(!done&&has(c.pendingResponders)))});
+  const row=(c,done)=>({num:String(c.callNum),type:c.type,street:String(c.address||'').split(',')[0].trim(),town:c.town||'',at:Number(done?(c.completedAt||c.createdAt):c.createdAt)||0,mine:!!u&&(has(c.responders)||(!done&&has(c.pendingResponders))),going:!!u&&!done&&has(c.responders)});
   const order=a=>a.sort((x,y)=>(y.mine-x.mine)||(y.at-x.at));
   const live=order(all.filter(c=>c.status==='open'||c.status==='active').map(c=>row(c,false))).slice(0,8);
   let done=all.filter(c=>c.status==='done').map(c=>row(c,true));
@@ -23116,11 +23148,14 @@ function _renderCallPicks(fieldId, boxId, unit){
     return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(c.num)+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid var(--blue)':c.mine?'2px solid #d4a93a':'1.5px solid var(--border)')+';background:'+(on?'var(--blue)':c.mine?'rgba(212,169,58,.16)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">'
       +(on?'✓ ':'')+'#'+esc(c.num)+' · '+esc(lbl)+(c.mine?' <span style="font-size:11px;font-weight:800;'+(on?'':'background:#d4a93a;color:#1a1300;')+'border-radius:6px;padding:1px 6px;margin-left:3px;">Your call</span>':'')
       +(where?'<div style="font-size:11.5px;font-weight:500;opacity:.8;margin-top:1px;">'+esc(where)+'</div>':'')+'</button>'; };
-  box.innerHTML=(live.length?head('Open calls: tap one, or type any number')+live.map(btn).join(''):'')+(done.length?head('Just finished')+done.map(btn).join(''):'');
+  const going=live.filter(c=>c.going), solo=going.length===1?([...live,...done].find(c=>c.num===cur)||going[0]):null, rest=a=>a.filter(c=>c!==solo), open=!solo||_callPicksOpen[boxId];
+  const L=rest(live), F=rest(done);
+  box.innerHTML=(solo?'<div style="height:8px"></div>'+btn(solo)+(L.length||F.length?'<button type="button" onclick="_togglePicks(\''+fieldId+'\',\''+boxId+'\')" style="background:none;border:none;padding:6px 2px;font-size:13px;font-weight:700;color:var(--blue);cursor:pointer;font-family:inherit;">Different call? '+(open?'▴':'▾')+'</button>':''):'')
+    +(open?(L.length?head('Open calls: tap one, or type any number')+L.map(btn).join(''):'')+(F.length?head('Just finished')+F.map(btn).join(''):''):'');
 }
 function _pickCallNum(fieldId, boxId, num){
   const f=document.getElementById(fieldId); if(!f) return;
-  f.value=num; try{ haptic&&haptic('light'); }catch(e){}
+  f.value=num; _callPicksOpen[boxId]=false; try{ haptic&&haptic('light'); }catch(e){}
   _renderCallPicks(fieldId, boxId);
 }
 function coMemberName(unit){
