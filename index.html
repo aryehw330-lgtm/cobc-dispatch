@@ -3946,10 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612242328';
-const APP_BUILD = 'Build 2026-12-24 23:28';
+const APP_BUILD_ID = '202612242341';
+const APP_BUILD = 'Build 2026-12-24 23:41';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['Info has a blank waiver you can open or share, for someone who is not on a call in the app.'] },
   { date:'2026-12-24', notes:['The waiver now opens on our own website, cobchelp.org.'] },
   { date:'2026-12-24', notes:['WhatsApp call messages: shorter Google Maps link, and the town no longer shows twice.'] },
   { date:'2026-12-24', notes:['Saved drafts that nobody touched for 24 hours are deleted by themselves.'] },
@@ -14009,10 +14010,11 @@ function _openCallDetailInner(id) {
 const WAIVER_URL='https://www.webwaiver.com/sign/chaverim-of-bergen-county/liability-release-and-waiver';
 // Short link (owner, Dec 16 2026): cobc-dispatch.web.app/w/<code> opens the same filled-in waiver.
 // Since Dec 24 2026 callers get cobchelp.org/waiver?c=<code>: our own website page (Squarespace), which shows /w/<code> inside it.
+const WAIVER_PAGE='https://cobchelp.org/waiver';   // with no code it is a blank waiver (Info tab)
 function _newWaiverCode(){ const a='abcdefghjkmnpqrstuvwxyz23456789'; let o=''; while(o.length<7){ const b=crypto.getRandomValues(new Uint8Array(1))[0]; if(b<a.length*8) o+=a[b%a.length]; } return o; }
 function _waiverUrl(c){
   if(!c || !c.id) return WAIVER_URL;
-  if(c.waiverCode && !IS_TEST_APP) return 'https://cobchelp.org/waiver?c='+c.waiverCode;
+  if(c.waiverCode && !IS_TEST_APP) return WAIVER_PAGE+'?c='+c.waiverCode;
   const q=[];
   try{ const d=new Date(); q.push('date='+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }catch(e){}
   const nm=String(c.caller||'').trim(); if(nm && !/^\d/.test(nm)) q.push('name='+encodeURIComponent(nm));
@@ -17172,6 +17174,14 @@ function renderInfoTab(){
         <button class="btn-sm btn-ghost" style="flex:1;" onclick="_shareDonate()">📤 Share link</button>
       </div>
     </div>
+    <div class="section-label">📝 Waiver</div>
+    <div class="card" id="infoWaiver" style="margin-bottom:12px;text-align:center;">
+      <div style="font-size:13px;color:rgba(255,255,255,.85);font-weight:600;line-height:1.45;margin-bottom:10px;">A blank waiver, for someone who is not on a call in the app.<br>On a call? Use the Waiver button on that call, so it gets marked signed.</div>
+      <div style="display:flex;gap:8px;">
+        <a class="btn-sm" href="${WAIVER_PAGE}" target="_blank" rel="noopener" style="flex:1;background:#1d4ed8;color:#fff;border:none;font-weight:800;text-decoration:none;display:flex;align-items:center;justify-content:center;padding:11px;">📝 Open waiver</a>
+        <button class="btn-sm btn-ghost" style="flex:1;" onclick="_shareWaiver()">📤 Share link</button>
+      </div>
+    </div>
     <div class="section-label">🛞 EZ-Spare — what's available</div>
     <div class="card" style="margin-bottom:12px;">
       <div style="display:flex;gap:8px;margin-bottom:6px;">
@@ -17207,6 +17217,10 @@ function renderInfoTab(){
     </div>
     <div class="section-label">📍 Storage locations</div>
     <div class="card" style="margin-bottom:12px;">${locRows || '<div style="font-size:13px;color:var(--text3);">Loading…</div>'}</div>`;
+}
+function _shareWaiver(){
+  if(navigator.share){ navigator.share({ title:'Chaverim of Bergen County waiver', url:WAIVER_PAGE }).catch(()=>{}); return; }
+  try{ navigator.clipboard.writeText(WAIVER_PAGE).then(()=>showToast('📋 Waiver link copied'),()=>showToast(WAIVER_PAGE)); }catch(e){ showToast(WAIVER_PAGE); }
 }
 function _shareDonate(){
   const d={title:'Donate to Chaverim of Bergen County', url:DONATE_URL};
