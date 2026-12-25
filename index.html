@@ -3952,10 +3952,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251334';
-const APP_BUILD = 'Build 2026-12-25 13:34';
+const APP_BUILD_ID = '202612251441';
+const APP_BUILD = 'Build 2026-12-25 14:41';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Flood calls: dispatchers can add or change the equipment in Details after the call is out. Everyone is notified.'] },
   { date:'2026-12-25', notes:['Flat tire calls: "Tire options" (Nail/plug, EZ-Spare, Tow) now shows with or without a spare. Nail/plug puts "Possible nail, bring plug kit" in the notes and the new-call notification.'] },
   { date:'2026-12-25', notes:['Flat tire calls: members have a new "Find EZ Spare" button in Details. Confirm the car, year and trim, and it shows which tire fits and where to get it. You can ask dispatch to add it to the call; dispatch checks it first and can change it.','EZ Spare Protocol now shows only on tire calls. It is always in Info too.'] },
   { date:'2026-12-25', notes:['Live Map: if a member has location turned off, dispatchers see "Location off" by their name right away.'] },
@@ -5147,6 +5148,21 @@ function sendWA(payload) {
 }
 // Dispatch-only: compose a custom WhatsApp message to the group about a call, with quick
 // templates (e.g. "any units available within 5 min?"). Sends via the same group path.
+// Group Message (owner, Dec 25 2026): goes to WhatsApp and, unless switched off, to every phone. It is saved on the call:
+// the newest one shows on the card, all of them in Details. Notes = facts about the job; messages = what is happening now.
+// call.messages = [{t, at, by}]; call.msgOff = time of the last message taken off the card.
+function _msgs(call){ return (Array.isArray(call&&call.messages)?call.messages:[]).filter(m=>m&&m.t&&m.at).sort((a,b)=>b.at-a.at); }
+function _cardMsg(call){ const m=_msgs(call)[0]; return m && (call.status==='open'||call.status==='active') && !(Number(call.msgOff)>=m.at) ? m : null; }
+function _msgTime(at){ return new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
+function _cardMsgHTML(call){ const m=_cardMsg(call); return m?`<div class="cc-note cc-msg"><span class="cc-ic">💬</span><span class="cc-note-t" style="flex:1;min-width:0;font-weight:700;">${escapeHTML(m.t)}</span><span style="flex-shrink:0;font-size:12px;opacity:.75;line-height:20px;white-space:nowrap;">${_msgTime(m.at)}</span></div>`:''; }
+function _msgListHTML(call,isDispatch){ const l=_msgs(call); if(!l.length) return ''; const on=_cardMsg(call);
+  return `<div class="section-label" style="margin-top:10px;">💬 Messages (${l.length})</div><div class="detail-section" id="detailMsgs">${l.map(m=>`<div class="detail-row" style="align-items:flex-start;gap:10px;"><span class="detail-key" style="white-space:nowrap;">${_msgTime(m.at)}</span><span class="detail-val" style="text-align:right;">${escapeHTML(m.t)}${isDispatch&&on===m?`<br><button type="button" onclick="_msgOffCard('${call.id}',${m.at})" style="margin-top:4px;background:none;border:none;padding:4px 0;color:var(--blue);font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Take off the card</button>`:''}</span></div>`).join('')}</div>`; }
+function _callTx(id, make){ const ref=firebase.firestore().collection('calls').doc(String(id));   // needs a connection, so nothing is sent later by surprise
+  return firebase.firestore().runTransaction(async tx=>{ const sn=await tx.get(ref); if(!sn.exists) throw new Error('gone'); tx.update(ref, Object.assign({updatedAt:Date.now()}, make(sn.data()||{}))); }); }
+function _callRedraw(id){ try{ save(); renderCalls(); renderHome(); const dm=document.getElementById('callDetailModal'); if(dm&&!dm.classList.contains('hidden')&&window._openDetailId===id) openCallDetail(id); }catch(e){} }
+async function _msgOffCard(id,at){ try{ await _callTx(id,()=>({msgOff:at})); }catch(e){ showToast('⚠️ Could not save. Check your signal and try again.'); return; }
+  const c=STATE.calls.find(x=>x.id===id); if(c) c.msgOff=at; _callRedraw(id); }
+function _msgHead(call){ return `Call #${call.callNum||''} | `+(_N_SHORT[call.type]||_nType(call)); }
 function openGroupWAMessage(callId){
   const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
   const _typeLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
@@ -5182,6 +5198,38 @@ function _sendGroupWA(){
   try{ sendWA({target:'all', message:msg}); }catch(e){}
   const s=document.getElementById('groupWASheet'); if(s) s.remove();
   showToast('📤 Sent to WhatsApp group');
+}
+// One notice about a call to everyone: phones (their "updates" choice applies, people on the call always get it) and the WhatsApp group.
+function _tellAll(call, title, text, phones){
+  if(phones) setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call).filter(u=>!_isInterstateUnit(u)),callId:call.id,title:(_nUrgent(call)?'🚨 ':'')+title,body:[text,fmtLoc(call)].filter(Boolean).join('\n'),url:'/cobc-dispatch/'}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendWA({target:'all',message:`*${title}*\n${fmtLoc(call)}\n\n${text}`}); }catch(e){} },phones?800:0);
+}
+// Flood: equipment can be added after the call is out, once someone has seen it (owner, Dec 25 2026).
+const _FLOOD_EQ=[['Fans','Fan'],['Sump Pump','Sump Pump','Sump Pumps'],['ShopVacs','ShopVac']];   // [saved name, one, many]
+function _floodWords(needs){ return (needs||[]).map(n=>{ const p=String(n).split(' ×'), e=_FLOOD_EQ.find(x=>x[0]===p[0].trim()), q=(p[1]||'1').trim(); return e?q+' '+(q==='1'?e[1]:(e[2]||e[0])):String(n); }).join(', '); }
+function openFloodEq(id){
+  const call=STATE.calls.find(c=>c.id===id); if(!call) return; const old=document.getElementById('floodEqSheet'); if(old) old.remove();
+  const has=k=>{ const n=(call.floodNeeds||[]).find(x=>String(x).split(' ×')[0].trim()===k); return n?(String(n).split(' ×')[1]||'1').trim():''; };
+  const ov=document.createElement('div'); ov.id='floodEqSheet'; ov.dataset.call=id; ov.dataset.was=JSON.stringify(call.floodNeeds||[]);
+  ov.style.cssText='position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;'; ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div style="background:#fff;color:#1f2937;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-width:460px;width:100%;box-sizing:border-box;">
+    <div style="font-size:16px;font-weight:800;color:var(--navy);margin-bottom:2px;">Equipment needed</div><div style="font-size:12px;color:#6b7280;margin-bottom:12px;">${escapeHTML('Call #'+(call.callNum||'')+' · '+fmtLoc(call))}</div>
+    ${_FLOOD_EQ.map(e=>`<label style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin-bottom:8px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;font-size:15px;font-weight:700;">${e[2]||e[0]}<select data-eq="${e[0]}" style="padding:8px 12px;border-radius:9px;border:1px solid #bfdbfe;background:#fff;color:#111;font-size:16px;font-weight:700;font-family:inherit;">${['','1','2','3','4','5','6+'].map(q=>`<option value="${q}"${q===has(e[0])?' selected':''}>${q||'None'}</option>`).join('')}</select></label>`).join('')}
+    <button type="button" id="floodEqSave" onclick="_saveFloodEq()" style="width:100%;background:#2563eb;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:800;padding:15px;cursor:pointer;margin:6px 0 8px;font-family:inherit;">${call.silent?'Save':'Save and notify everyone'}</button>
+    <button type="button" onclick="document.getElementById('floodEqSheet').remove();" style="width:100%;background:transparent;border:none;color:#6b7280;font-size:15px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit;">Cancel</button></div>`;
+  document.body.appendChild(ov);
+}
+async function _saveFloodEq(){
+  const s=document.getElementById('floodEqSheet'), b=document.getElementById('floodEqSave'); if(!s||!b||b.disabled) return; const id=s.dataset.call, call=STATE.calls.find(c=>c.id===id); if(!call) return;
+  const needs=[...s.querySelectorAll('[data-eq]')].filter(e=>e.value).map(e=>e.dataset.eq+' ×'+e.value);
+  if(JSON.stringify(needs)===s.dataset.was){ s.remove(); return; }
+  const label=b.textContent; b.disabled=true; b.textContent='Saving…'; const m=_cardMsg(call), off=m&&/assess/i.test(m.t)?{msgOff:m.at}:{};   // "going to assess" is done now
+  try{ await _callTx(id,()=>Object.assign({floodNeeds:needs.length?needs:null},off)); }
+  catch(e){ console.warn('[flood]',e); b.disabled=false; b.textContent=label; showToast('⚠️ Not saved. Check your signal and try again.'); return; }
+  s.remove(); const c=STATE.calls.find(x=>x.id===id)||call; Object.assign(c,{floodNeeds:needs.length?needs:null},off); _callRedraw(id);
+  const tell=needs.length && !c.silent && (c.status==='open'||c.status==='active');
+  if(tell) _tellAll(c,`Call #${c.callNum||''} | Equipment needed`,_floodWords(needs),true);
+  showToast(tell?'✅ Saved. Everyone was notified':'✅ Saved. No notification was sent');
 }
 
 // "🚗 BC-24 is responding to call #142"
@@ -10574,7 +10622,7 @@ function _callCardHTMLInner(call, mini=false) {
             ${ezFitBadge}
             ${floodBadge}
             ${eqAvailBoxHTML(call)}
-            ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
+            ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}${_cardMsgHTML(call)}
           </div>
         </div>
         ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
@@ -10621,7 +10669,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${ezFitBadge}
         ${floodBadge}
         ${eqAvailBoxHTML(call)}
-        ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
+        ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}${_cardMsgHTML(call)}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
@@ -13842,7 +13890,8 @@ function _openCallDetailInner(id) {
       return ''; })()}
     ${call.carMake?`<div class="detail-row" onclick="openCarPhoto('${call.id}')" style="cursor:pointer;"><span class="detail-key">Vehicle</span><span class="detail-val">${[call.carYear,call.carMake?.replace('_',' '),call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')} <span style="font-size:12px;opacity:.75;">📷</span></span></div>`:''}
     ${call.safeLocation==='no'?`<div class="detail-row"><span class="detail-key">Safety</span><span class="detail-val" style="color:#dc2626;font-weight:800;">⚠️ Vehicle NOT in a safe location</span></div>`:''}
-    ${(call.floodNeeds&&call.floodNeeds.length)?`<div class="detail-row"><span class="detail-key">Needs</span><span class="detail-val">${call.floodNeeds.join(', ')}</span></div>`:''}
+    ${(()=>{ const has=(call.floodNeeds||[]).length, can=isDispatch && call.type==='flood' && (call.status==='open'||call.status==='active'); if(!has&&!can) return '';
+      return `<div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Needs</span><span class="detail-val">${has?_floodWords(call.floodNeeds)+' ':''}${can?`<button type="button" id="floodEqBtn" onclick="openFloodEq('${call.id}')" style="background:#2563eb;color:#fff;border:none;border-radius:9px;padding:7px 12px;margin-left:4px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;">${has?'Change':'Add equipment'}</button>`:''}</span></div>`; })()}
     ${call.noSpareAction==='plug'?`<div class="detail-row"><span class="detail-key">Action</span><span class="detail-val" style="color:var(--orange);font-weight:700;">🔧 Possible Plug</span></div>`:''}
     ${call.noSpareAction==='tow'?`<div class="detail-row"><span class="detail-key">Action</span><span class="detail-val" style="color:var(--red);font-weight:700;">🚛 Tow Needed</span></div>`:''}
     ${typeof ezfDetailBlockHTML==='function'?ezfDetailBlockHTML(call):''}
@@ -13850,6 +13899,7 @@ function _openCallDetailInner(id) {
     ${(call.assignedEquipment||[]).length?`<div class="detail-row"><span class="detail-key">Equipment</span><span class="detail-val">${call.assignedEquipment.join(', ')}</span></div>`:''}
     ${call.notes?`<div class="detail-row"><span class="detail-key">Notes</span><span class="detail-val">${call.notes}</span></div>`:''}
   </div>`;
+  html+=_msgListHTML(call,isDispatch);
   if(_onDispatchTab && ['admin','dispatch'].includes(SESSION.role)) html+=_isDetailHTML(call);
   // EZ Spare Protocol (owner, Dec 14 2026): big button when EZ-Spare is on the call; every other call gets a small one in the actions below.
   if(_isEzSpareCall(call)){
