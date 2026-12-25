@@ -3946,11 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612250132';
-const APP_BUILD = 'Build 2026-12-25 01:32';
+const APP_BUILD_ID = '202612250930';
+const APP_BUILD = 'Build 2026-12-25 09:30';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed.'] },
+  { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed. Editing a Silent or finished call notifies no one.'] },
   { date:'2026-12-25', notes:['Settings: if notifications are off, you can turn them on right from the list. Turning them off now asks first.'] },
   { date:'2026-12-25', notes:['Turning notifications off now stays off until you tap Enable.','Only the dispatcher on shift or an admin can cancel a call.'] },
   { date:'2026-12-24', notes:['Info has a blank waiver you can open or share, for someone who is not on a call in the app.'] },
@@ -14755,7 +14755,8 @@ function saveCallEdit() {
   save(); hideModal('callEditModal');
   renderCalls(); renderHome(); showToast('Call updated'); firestoreUpsertCall(call);
   // A draft (e.g. a Missing Person waiting for approval) hasn't gone out yet — editing it must stay silent.
-  if(call.status!=='draft') _sendEditAlerts(_before, call);
+  // Same for a Silent call and a call that's already finished or cancelled: save it, notify no one (Dec 25 2026).
+  if(!call.silent && (call.status==='open'||call.status==='active')) _sendEditAlerts(_before, call);
   openCallDetail(id);
 }
 
