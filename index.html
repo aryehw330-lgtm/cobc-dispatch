@@ -3946,10 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612241212';
-const APP_BUILD = 'Build 2026-12-24 12:12';
+const APP_BUILD_ID = '202612242328';
+const APP_BUILD = 'Build 2026-12-24 23:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-24', notes:['The waiver now opens on our own website, cobchelp.org.'] },
   { date:'2026-12-24', notes:['WhatsApp call messages: shorter Google Maps link, and the town no longer shows twice.'] },
   { date:'2026-12-24', notes:['Saved drafts that nobody touched for 24 hours are deleted by themselves.'] },
   { date:'2026-12-24', notes:['Addresses never show USA anymore, also when Google is slow to answer.'] },
@@ -14007,10 +14008,11 @@ function _openCallDetailInner(id) {
 // call.waiver = { signedAt, name, matchedBy } (WaiverEmail.gs). Switch forms by changing WAIVER_URL.
 const WAIVER_URL='https://www.webwaiver.com/sign/chaverim-of-bergen-county/liability-release-and-waiver';
 // Short link (owner, Dec 16 2026): cobc-dispatch.web.app/w/<code> opens the same filled-in waiver.
+// Since Dec 24 2026 callers get cobchelp.org/waiver?c=<code>: our own website page (Squarespace), which shows /w/<code> inside it.
 function _newWaiverCode(){ const a='abcdefghjkmnpqrstuvwxyz23456789'; let o=''; while(o.length<7){ const b=crypto.getRandomValues(new Uint8Array(1))[0]; if(b<a.length*8) o+=a[b%a.length]; } return o; }
 function _waiverUrl(c){
   if(!c || !c.id) return WAIVER_URL;
-  if(c.waiverCode && !IS_TEST_APP) return 'https://cobc-dispatch.web.app/w/'+c.waiverCode;
+  if(c.waiverCode && !IS_TEST_APP) return 'https://cobchelp.org/waiver?c='+c.waiverCode;
   const q=[];
   try{ const d=new Date(); q.push('date='+d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')); }catch(e){}
   const nm=String(c.caller||'').trim(); if(nm && !/^\d/.test(nm)) q.push('name='+encodeURIComponent(nm));
