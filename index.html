@@ -2014,7 +2014,7 @@ textarea.input{min-height:80px;resize:vertical;}
             </div>
             <div style="display:flex;gap:6px;flex-shrink:0;">
               <button id="settings-notif-test" class="btn-sm btn-ghost" onclick="sendTestPush()" style="display:none;font-size:11px;">Test</button>
-              <button id="settings-notif-btn" class="btn-sm btn-primary" onclick="togglePushNotifications()">Enable</button>
+              <button id="settings-notif-btn" style="color:#fff!important;" class="btn-sm btn-primary" onclick="togglePushNotifications()">Enable</button>
             </div>
           </div>
         </div>
@@ -3946,10 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612242341';
-const APP_BUILD = 'Build 2026-12-24 23:41';
+const APP_BUILD_ID = '202612250112';
+const APP_BUILD = 'Build 2026-12-25 01:12';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Turning notifications off now stays off until you tap Enable.','Only the dispatcher on shift or an admin can cancel a call.'] },
   { date:'2026-12-24', notes:['Info has a blank waiver you can open or share, for someone who is not on a call in the app.'] },
   { date:'2026-12-24', notes:['The waiver now opens on our own website, cobchelp.org.'] },
   { date:'2026-12-24', notes:['WhatsApp call messages: shorter Google Maps link, and the town no longer shows twice.'] },
@@ -4471,8 +4472,14 @@ async function _backupPush(payload){
     return !!(j&&j.ok);
   }catch(e){ console.warn('backup alert failed', e); return false; }
 }
+// "Turn off" must stay off (Dec 25 2026): opening the app used to sign the phone straight back up for alerts.
+// Remembered per member on this phone; only tapping Enable clears it.
+function _pushUserOffKey(){ return 'cobc_push_user_off_'+((typeof SESSION!=='undefined'&&SESSION&&SESSION.unit)||''); }
+function _pushUserOff(){ try{ return !!localStorage.getItem(_pushUserOffKey()); }catch(e){ return false; } }
 async function _registerPushToken(token){
+  if(_pushUserOff()) return true;   // turned off by the member: nothing to do, don't retry
   const auth=await _waitAuthToken(60000);
+  if(_pushUserOff()) return true;
   if(!auth){ console.warn('push register: no sign-in yet'); return false; }
   try{
     const r=await fetch(PUSH_SEND_URL,{method:'POST',headers:{'Content-Type':'text/plain'},
@@ -4608,6 +4615,7 @@ document.addEventListener('visibilitychange', ()=>{
 });
 async function _autoRefreshPush(){
   try{
+    if(_pushUserOff()) return;   // the member turned alerts off on this phone
     if(_isNativeApp()){ _nativePushSetup(true); return; }   // Android app: native alerts
     if(!('Notification' in window) || Notification.permission!=='granted') return;
     if(!('serviceWorker' in navigator)) return;
@@ -4680,6 +4688,7 @@ async function initPushModule() {
 }
 
 async function enablePushForThisDevice() {
+  try{ localStorage.removeItem(_pushUserOffKey()); }catch(e){}
   if(_isNativeApp()){ const ok=await _nativePushSetup(true); showToast(ok?'✅ Notifications enabled!':(_isIosApp()?'⚠️ Turn on iPhone Settings → Notifications → COBC Dispatch → Allow Notifications':'⚠️ Allow notifications for COBC Dispatch in Android Settings → Apps')); try{ renderSettingsTab(); }catch(e){} return; }
   if (!SESSION.unit) { showToast('Log in first'); return; }
 
@@ -9694,6 +9703,9 @@ function renderHome() {
     } else if (perm === 'granted' && has) {
       // Fully set up — hide the confirmation banner per request (no "Notifications on" card).
       notifBanner.innerHTML = '';
+    } else if (perm === 'granted' && !has && _pushUserOff()) {
+      // Turned off on purpose: say so quietly.
+      notifBanner.innerHTML = '<div onclick="enablePushForThisDevice()" style="margin:12px 0 4px;padding:9px 12px;border-radius:10px;border:1px solid rgba(230,196,99,.35);color:rgba(255,255,255,.8);font-size:12.5px;font-weight:700;cursor:pointer;">🔕 You turned alerts off on this phone. Tap to turn them on.</div>';
     } else if (perm === 'granted' && !has) {
       // Permission allowed but token not yet registered — tap to finish (this is the Android case)
       notifBanner.innerHTML = '<div class="alert alert-amber" style="cursor:pointer;" onclick="enablePushForThisDevice()"><span class="alert-icon">🔔</span><div class="alert-body"><div class="alert-title">Tap to finish enabling notifications</div><div class="alert-sub">Allowed — tap once to activate alerts on this device</div></div></div>';
@@ -12779,6 +12791,8 @@ function removeApprovedResponder(callId, unit) {
 function cancelCall(id) {
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
+  // Only an admin or the dispatcher on shift (Primary / Secondary) cancels a call (owner, Dec 25 2026).
+  if(SESSION.role!=='admin' && !_onShiftNow()){ alert('Only the dispatcher on shift can cancel a call.\n\nTo cancel it, take the shift first, or ask the dispatcher on shift.'); return; }
   const overlay=document.createElement('div');
   overlay.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:9999;display:flex;align-items:center;justify-content:center;';
   overlay.innerHTML='<div style="background:#1c1c1e;border:1px solid rgba(255,255,255,.15);border-radius:18px;padding:24px 20px;max-width:300px;width:88%;text-align:center;">'
@@ -17093,7 +17107,9 @@ function _howToLoad(force){
   try{ _howToRef().get().then(s=>_howToSet((s.exists&&s.data().videos)||[])).catch(()=>{ _howToAt=0; }); }catch(e){ _howToAt=0; }
 }
 // What a pasted link is: { src: plays inside the app, img: picture, tall: phone-shaped }
+const HOWTO_VIDEO_URL='https://us-east1-cobc-dispatch'+(IS_TEST_APP?'-test':'')+'.cloudfunctions.net/howToVideo';   // our own videos: the server checks who is asking (owner, Dec 25 2026: only for our members)
 function _howToLink(u){
+  const own=/^cobc:([a-z0-9-]{1,40})$/.exec(String(u||'').trim()); if(own) return { vid:own[1], url:own[0] };
   let x; try{ x=new URL(String(u||'').trim()); }catch(e){ return null; } if(x.protocol!=='https:') return null;
   const h=x.hostname.replace(/^(www|m)\./,''), p=x.pathname.split('/').filter(Boolean); let id='';
   if(h==='youtu.be') id=p[0]; else if(h==='youtube.com') id=x.searchParams.get('v')||(['shorts','embed','live'].includes(p[0])?p[1]:'');
@@ -17106,7 +17122,7 @@ function renderHowTo(){
   const el=document.getElementById('howToBody'); if(!el) return; const adm=SESSION&&SESSION.role==='admin', e=v=>escapeHTML(String(v==null?'':v)), L=_howToMine();
   const row=v=>{ const k=_howToLink(v.u)||{}, id=e(v.id);
     return `<div class="card" style="padding:10px;margin-bottom:9px;"><div role="button" onclick="_howToPlay('${id}')" style="display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0;">
-      <div style="position:relative;width:104px;height:60px;border-radius:9px;overflow:hidden;flex-shrink:0;background:linear-gradient(160deg,#3a2f10,#121110);display:flex;align-items:center;justify-content:center;">${k.img?`<img src="${e(k.img)}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">`:''}<span style="position:relative;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;">${k.src?'▶&#xFE0E;':'↗'}</span></div>
+      <div style="position:relative;width:104px;height:60px;border-radius:9px;overflow:hidden;flex-shrink:0;background:linear-gradient(160deg,#3a2f10,#121110);display:flex;align-items:center;justify-content:center;">${k.img?`<img src="${e(k.img)}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">`:''}<span style="position:relative;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;">${k.src||k.vid?'▶&#xFE0E;':'↗'}</span></div>
       <div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;line-height:1.3;">${e(v.t)}</div>${v.d?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.35;">${e(v.d)}</div>`:''}</div></div>
       ${adm?`<div style="display:flex;gap:8px;margin-top:9px;">${_howTo.filter(o=>(o.c||'app')===(v.c||'app'))[0]!==v?`<button class="btn-sm btn-ghost" onclick="_howToUp('${id}')">↑ Up</button>`:''}<button class="btn-sm btn-ghost" onclick="_howToEdit('${id}')">Edit</button><button class="btn-sm btn-ghost" style="color:var(--red);" onclick="_howToDel('${id}')">Delete</button><span style="margin-left:auto;align-self:center;font-size:12px;font-weight:700;color:#e6c463;">${({member:'Members only',dispatch:'Dispatchers only',admin:'Admins only'})[v.who]||'Everyone'}</span></div>`:''}</div>`; };
   const sec=(w,n)=>{ const q=L.filter(v=>(v.c||'app')===w); return q.length?`<div class="section-label">${n}</div>`+q.map(row).join(''):''; };
@@ -17114,13 +17130,24 @@ function renderHowTo(){
     +(L.length?'':`<div class="card" style="text-align:center;color:rgba(255,255,255,.7);font-size:14px;padding:22px 14px;">No videos yet.${adm?' Members see this tab once you add one for them.':''}</div>`);
 }
 function _howToPlay(id){
-  const v=_howTo.find(x=>x.id===id), k=v&&_howToLink(v.u); if(!k) return showToast('This link does not work'); if(!k.src){ window.open(k.url,'_blank','noopener'); return; }
-  const old=document.getElementById('howToPlayer'); if(old) old.remove(); const o=document.createElement('div'); o.id='howToPlayer';
+  const v=_howTo.find(x=>x.id===id), k=v&&_howToLink(v.u); if(!k) return showToast('This link does not work'); if(!k.src&&!k.vid){ window.open(k.url,'_blank','noopener'); return; }
+  _howToClose(); const o=document.createElement('div'); o.id='howToPlayer';
   o.style.cssText='position:fixed;inset:0;z-index:10020;background:#000;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom));';
-  o.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="flex:1;min-width:0;color:#fff;font-size:16px;font-weight:800;line-height:1.3;">${escapeHTML(v.t)}</div><button class="btn-sm btn-ghost" onclick="document.getElementById('howToPlayer').remove()" style="flex-shrink:0;min-height:42px;">✕ Close</button></div>
-    <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;"><iframe src="${escapeHTML(k.src)}" title="${escapeHTML(v.t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:12px;background:#111;${k.tall?'height:100%;aspect-ratio:9/16;max-width:100%;':'width:100%;aspect-ratio:16/9;max-height:100%;'}"></iframe></div>
-    <a href="${escapeHTML(k.url)}" target="_blank" rel="noopener" style="margin-top:10px;text-align:center;color:#e6c463;font-size:14px;font-weight:700;text-decoration:none;padding:8px;">Not playing? Open it here ↗</a>`;
-  document.body.appendChild(o);
+  o.innerHTML=`<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><div style="flex:1;min-width:0;color:#fff;font-size:16px;font-weight:800;line-height:1.3;">${escapeHTML(v.t)}</div><button class="btn-sm btn-ghost" onclick="_howToClose()" style="flex-shrink:0;min-height:42px;">✕ Close</button></div>
+    <div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;">${k.vid?'<div id="howToOwn" style="color:rgba(255,255,255,.8);font-size:15px;font-weight:700;text-align:center;">Loading video…</div>':`<iframe src="${escapeHTML(k.src)}" title="${escapeHTML(v.t)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" style="border:0;border-radius:12px;background:#111;${k.tall?'height:100%;aspect-ratio:9/16;max-width:100%;':'width:100%;aspect-ratio:16/9;max-height:100%;'}"></iframe>`}</div>
+    ${k.vid?'':`<a href="${escapeHTML(k.url)}" target="_blank" rel="noopener" style="margin-top:10px;text-align:center;color:#e6c463;font-size:14px;font-weight:700;text-decoration:none;padding:8px;">Not playing? Open it here ↗</a>`}`;
+  document.body.appendChild(o); if(k.vid) _howToOwn(k.vid);
+}
+function _howToClose(){ const o=document.getElementById('howToPlayer'); if(!o) return; o.querySelectorAll('video').forEach(v=>{ try{ v.pause(); v.removeAttribute('src'); v.load(); }catch(e){} }); o.remove(); }   // stop it first, or iPhones keep the sound going
+// Our own videos: ask the server for a link that works for 3 hours, then play it here.
+async function _howToOwn(vid){
+  const box=document.getElementById('howToOwn'); let j=null;
+  const fail=t=>{ if(!box.isConnected) return; box.innerHTML=escapeHTML(t)+'<br><button class="btn-sm btn-ghost" style="margin-top:12px;min-height:42px;">Try again</button>'; box.querySelector('button').onclick=()=>{ box.textContent='Loading video…'; _howToOwn(vid); }; };
+  try{ const r=await fetch(HOWTO_VIDEO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:vid,authToken:await _pushAuth()}),signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined}); j=await r.json(); }catch(e){ console.warn('howTo video',e); }
+  if(!box.isConnected) return; if(!j||!j.ok) return fail((j&&j.error)||'The video did not load. Check your connection.');
+  const v=document.createElement('video'); v.controls=true; v.autoplay=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('controlsList','nodownload'); v.preload='auto'; v.style.cssText='max-width:100%;max-height:100%;border-radius:12px;background:#111;';
+  v.onerror=()=>{ if(!v.isConnected||!v.getAttribute('src')) return; v.replaceWith(box); fail('The video stopped loading. Check your connection.'); };
+  v.src=HOWTO_VIDEO_URL+j.q; box.replaceWith(v);
 }
 // Admin: add / edit / delete / move. Each save reads the shared list first, so two admins can't undo each other.
 function _howToSave(change){
@@ -17672,17 +17699,20 @@ async function disablePushForThisDevice() {
   if(btn) { btn.textContent = 'Turning off…'; btn.disabled = true; }
   try {
     const token = localStorage.getItem('cobc_fcm_token_' + SESSION.unit);
-    if(token) {
-      // Unregister from push server
-      await fetch(PUSH_SEND_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ action: 'unregister', authToken: await _pushAuth(), unit: SESSION.unit, token })
-      }).catch(()=>{});
-      // Delete token from FCM
-      if(_isNativeApp()){ try{ await window.Capacitor.Plugins.PushNotifications.unregister(); }catch(e){} }
-      else if(_fcmMessaging) await _fcmMessaging.deleteToken().catch(()=>{});
+    localStorage.setItem(_pushUserOffKey(), String(Date.now()));   // first, so nothing signs the phone back up meanwhile
+    let stopped = false;
+    if(_isNativeApp()){ try{ await window.Capacitor.Plugins.PushNotifications.unregister(); stopped=true; }catch(e){} }
+    else {
+      const reg = await navigator.serviceWorker.getRegistration('/cobc-dispatch/').catch(()=>null);
+      try{
+        if(!_fcmMessaging) await initPushModule();
+        if(_fcmMessaging && reg){ await _fcmMessaging.getToken({ vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: reg }); stopped = !!(await _fcmMessaging.deleteToken()); }
+      }catch(e){ console.warn('delete alert address', e); }
+      // Also cancel the phone's own push sign-up: with this gone nothing can arrive, whatever the servers do.
+      try{ const sub = reg && await reg.pushManager.getSubscription(); if(sub) stopped = (await sub.unsubscribe()) || stopped; else if(reg) stopped = true; }catch(e){}
     }
+    if(!stopped){ localStorage.removeItem(_pushUserOffKey()); throw new Error('phone still signed up'); }
+    if(token) _mirrorBackupToken(token, true);
     localStorage.removeItem('cobc_fcm_token_' + SESSION.unit);
     if(btn) { btn.textContent = 'Enable'; btn.className = 'btn-sm btn-primary'; btn.disabled = false; }
     if(desc) desc.textContent = 'Get alerted when a new call is dispatched.';
