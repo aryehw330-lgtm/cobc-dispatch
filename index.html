@@ -3296,9 +3296,15 @@ textarea.input{min-height:80px;resize:vertical;}
     <div class="modal-handle"></div>
     <div class="modal-title">🆘 Request Backup</div>
     <input type="hidden" id="backupCallId"/>
+    <div id="backupPick" style="display:none;">
+      <button class="btn-full" style="margin-bottom:10px;padding:14px 12px;background:#fef3c7;color:#92400e;border:none;line-height:1.35;white-space:normal;" onclick="hideModal('backupModal');resendCallAlert(document.getElementById('backupCallId').value)"><b style="font-size:16px;">Ask for one more</b><br><span style="font-size:12.5px;font-weight:600;">A second person would help. Sends right away.</span></button>
+      <button class="btn-full" style="margin-bottom:10px;padding:14px 12px;background:#fee2e2;color:#b91c1c;border:none;line-height:1.35;white-space:normal;" onclick="_backupStep(false)"><b style="font-size:16px;">Backup needed</b><br><span style="font-size:12.5px;font-weight:600;">The member on the call needs help. Add equipment or notes, then send.</span></button>
+    </div>
+    <div id="backupForm">
     <div class="input-group"><label class="input-label">Equipment Needed (if any)</label><input class="input" type="text" id="backupEquipment" placeholder="e.g. Generator 2, Shop Vac…"/></div>
     <div class="input-group"><label class="input-label">Notes</label><textarea class="input" id="backupNotes" placeholder="Describe the situation…"></textarea></div>
     <button class="btn-full btn-amber" style="margin-bottom:10px;" onclick="submitBackup()">📢 Send Backup Request</button>
+    </div>
     <button class="btn-full btn-ghost" onclick="hideModal('backupModal')">Cancel</button>
   </div>
 </div>
@@ -3946,10 +3952,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612250939';
-const APP_BUILD = 'Build 2026-12-25 09:39';
+const APP_BUILD_ID = '202612251108';
+const APP_BUILD = 'Build 2026-12-25 11:08';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Dispatchers: "Ask for one more" is now a choice inside Request Backup.','When backup is needed, the call card and the notification say what they need.'] },
+  { date:'2026-12-25', notes:['Call cards: once the waiver is signed, the ✍️ next to the call number shows it and the button goes away. To send it again, open Details.'] },
   { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed. Editing a Silent or finished call notifies no one.','Re-opening a call starts its waiting time over. Re-opening a Silent call asks first.'] },
   { date:'2026-12-25', notes:['Settings: if notifications are off, you can turn them on right from the list. Turning them off now asks first.'] },
   { date:'2026-12-25', notes:['Turning notifications off now stays off until you tap Enable.','Only the dispatcher on shift or an admin can cancel a call.'] },
@@ -5240,9 +5248,21 @@ function _waOff(call, unit){   // only while the call is still going, and only f
 }
 
 // "🆘 BACKUP NEEDED"
+// Call card: backup was sent out and nobody new has joined since → say so, with what they need (owner, Dec 25 2026).
+function _cardBackupHTML(call){
+  if(!call || call.status!=='active') return '';
+  const at=b=>Number(b.approvedAt||b.time)||0, b=(call.backupRequests||[]).filter(x=>x&&x.status==='approved').sort((x,y)=>at(y)-at(x))[0]; if(!b) return '';
+  if((call.responders||[]).some(r=>r && !r.observerOnly && Math.max(Number(r.approvedAt)||0,Number(r.assignedAt)||0,Number(r.time)||0)>at(b))) return '';
+  const need=[b.equipment,b.notes].map(v=>String(v||'').trim()).filter(Boolean).join(' · ');
+  return `<div class="cc-note cc-backup-note"><span class="cc-note-t" style="color:#fde68a;"><b>Backup needed</b>${need?': '+escapeHTML(need):''}</span></div>`;
+}
+// What they asked for (equipment + note), for the phone notification too (owner, Dec 25 2026).
+function _backupNeed(r){ const x=[r&&r.equipment, r&&r.notes].map(v=>String(v||'').trim()).filter(Boolean).join(' · '); return x?'Needs: '+x:''; }
 function _waMsgBackup(call, backupReq) {
   const typeLabel = cleanLabel(call.type?.startsWith('other:') ? call.type.replace('other:','') : CALL_TYPE_LABELS[call.type] || call.type);
   let msg = `*🆘 Backup needed — call #${call.callNum||''}*\n`;
+  // No names; "on scene" only when someone really is (owner, Dec 25 2026).
+  if(_onCallNames(call).length) msg += `Member ${(call.responders||[]).some(r=>_isOnScene(r)&&!r.observerOnly&&!_isInterstateUnit(r.unit))?'on scene':'on the call'} needs backup\n`;
   msg += `${typeLabel} · 📍 ${fmtLoc(call)}`;
   if (backupReq.equipment) msg += `\n🧰 ${backupReq.equipment}`;
   if (backupReq.notes)     msg += `\n📝 ${backupReq.notes}`;
@@ -10451,9 +10471,10 @@ function _callCardHTMLInner(call, mini=false) {
   const statusColors={open:'var(--amber)',active:'var(--green)',done:'var(--text3)',draft:'var(--purple)'};
   const sc = statusColors[call.status]||'var(--text3)';
   const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:none;"><span id="card-eta-${call.id}" style="display:none;"></span></span>`;
-  const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && ['admin','dispatch'].includes(SESSION.role))?'<span title="Waiver signed">✍️</span>':''}<span style="opacity:.55;">·</span><span style="white-space:nowrap;">${timeStr}</span></span></div>`;
+  const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1em;height:1em;line-height:1;overflow:visible;margin:0 .1em;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span></div>`;
   // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
-  const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && ['admin','dispatch'].includes(SESSION.role))?'<span title="Waiver signed">✍️</span>':''}<span style="opacity:.55;">·</span><span style="white-space:nowrap;">${timeStr}</span></span>`;
+  const _hand=(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)));   // signed: the hand replaces the dot and the row is a touch smaller, so it never wraps and moves the buttons (Dec 25 2026)
+  const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:${_hand?3:6}px;white-space:nowrap;margin-left:auto;${_hand?'font-size:.94em;':''}"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1em;height:1em;line-height:1;overflow:visible;margin:0 .1em;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span>`;
   const etaWrap = '';
   const carInfo = (call.carMake && !['lockout','missing_person'].includes(call.type)) ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
@@ -10523,7 +10544,7 @@ function _callCardHTMLInner(call, mini=false) {
             ${ezFitBadge}
             ${floodBadge}
             ${eqAvailBoxHTML(call)}
-            ${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
+            ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
           </div>
         </div>
         ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
@@ -10570,7 +10591,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${ezFitBadge}
         ${floodBadge}
         ${eqAvailBoxHTML(call)}
-        ${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
+        ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
@@ -13149,8 +13170,15 @@ function openBackupModal(id) {
   document.getElementById('backupCallId').value=id;
   document.getElementById('backupNotes').value='';
   document.getElementById('backupEquipment').value='';
+  // Dispatcher with someone already on the call: first choose a friendly "one more" or real backup (owner, Dec 25 2026).
+  const c=STATE.calls.find(c=>c.id===id);
+  _backupStep(!!c && isDispatchRole() && c.status==='active' && _onCallNames(c).length>0);
   hideModal('callDetailModal');
   showModal('backupModal');
+}
+function _backupStep(pick){
+  document.getElementById('backupPick').style.display=pick?'':'none';
+  document.getElementById('backupForm').style.display=pick?'none':'';
 }
 
 function submitBackup() {
@@ -13178,7 +13206,7 @@ function submitBackup() {
     renderCalls(); renderHome();
     showToast('🆘 Backup alert sent');
     const _bL=CALL_TYPE_LABELS[call.type]||call.type;
-    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'),personal:_bMe?{units:[_bMe],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
+    setTimeout(()=>{ try{ const _bMe=String(SESSION.unit||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,''); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call), _backupNeed(_approved)].filter(Boolean).join('\n'),personal:_bMe?{units:[_bMe],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
     setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
     return;
   }
@@ -13242,7 +13270,7 @@ function approveBackup(callId, time) {
   showToast('🆘 Backup approved — alert sent');
   // NOW the gated broadcast goes out to everyone
   const _bLabel=CALL_TYPE_LABELS[call.type]||call.type;
-  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call)].filter(Boolean).join('\n'),personal:_bReq?{units:[_bReq],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
+  setTimeout(()=>{ try{ const _bReq=String((_approved&&_approved.unit)||'').replace(/^BC-?/i,'').replace(/^0+(?=\d)/,'').trim(); sendPush({target:'all',category:'backup',always:_callUnits(call),callId:call.id,title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | Backup Needed`,body:[_nType(call), fmtLoc(call), _backupNeed(_approved)].filter(Boolean).join('\n'),personal:_bReq?{units:[_bReq],title:`✅ Backup alert sent · Call #${call.callNum||''}`,body:'All members were told you need backup.'}:null,url:'/cobc-dispatch/',callId:callId}); }catch(e){} },0);
   setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgBackup(call, _approved) }); } catch(e){} }, 800);
 }
 
@@ -13898,7 +13926,7 @@ function _openCallDetailInner(id) {
   if(isDispatch && _finished) html+=`<button class="btn-sm btn-ghost" onclick="openCreditAdd('${id}')">➕ Add responder (credit)</button>`;
   if(_canActOnCall && call.status==='active') html+=`<button class="btn-sm btn-amber" onclick="openBackupModal('${id}')">🆘 Request Backup</button>`;
   if(isDispatch && call.status!=='done'&&call.status!=='cancelled'&&call.status!=='draft') html+=`<button class="btn-sm btn-green" onclick="openCompleteModal('${id}')">✅ Complete</button>`;
-  if(isDispatch && (call.status==='open' || (call.status==='active' && _onDispatchTab))) html+=`<button class="btn-sm" style="background:#fef3c7;color:var(--amber);font-weight:700;" onclick="resendCallAlert('${id}',this)">${_onCallNames(call).length?'👥 Ask for One More':'📢 Any Units Available Alert'}</button>`;
+  if(isDispatch && (call.status==='open' || (call.status==='active' && _onDispatchTab && !(_canActOnCall && _onCallNames(call).length)))) html+=`<button class="btn-sm" style="background:#fef3c7;color:var(--amber);font-weight:700;" onclick="resendCallAlert('${id}',this)">${_onCallNames(call).length?'👥 Ask for One More':'📢 Any Units Available Alert'}</button>`;
   if(isDispatch && (call.status==='open'||call.status==='active')) html+=`<button class="btn-sm" style="background:linear-gradient(135deg,#047857,#059669);color:#fff;font-weight:700;" onclick="sendCallToInterstate('${id}')">🌐 Send to Interstate</button>`;
   if(isDispatch && call.status!=='draft') html+=`<button class="btn-sm" style="background:#dcfce7;color:#15803d;font-weight:700;" onclick="openGroupWAMessage('${id}')">💬 Group Message</button>`;
   if(call.status!=='done'&&call.status!=='draft'&&call.status!=='cancelled'){
@@ -14067,10 +14095,12 @@ function _waiverBoxHTML(call){
   </div>`;
 }
 // Open Calls card: ✍️ Waiver → pop-up "Sign waiver now" / "Send waiver to caller (text)" (Nov 24 2026, owner)
+// Once it's signed the ✍️ next to the call number says so, and "Send again" is in Details — no button (owner, Dec 25 2026).
 function _waiverCardBtn(call){
-  const signed=_waiverSigned(call);
-  return `<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:${signed?'#dcfce7':'#dbeafe'};color:${signed?'var(--green)':'#1d4ed8'};" onclick="event.stopPropagation();_waiverChoice('${call.id}')">${signed?'✅ Waiver signed':'✍️ Waiver'}</button>`;
+  if(_waiverSigned(call)) return '';
+  return `<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#dbeafe;color:#1d4ed8;" onclick="event.stopPropagation();_waiverChoice('${call.id}')">✍️ Waiver</button>`;
 }
+function _iAmOnCall(c){ const n=u=>String(u||'').replace(/^BC-?/i,'').trim(), me=n(SESSION&&SESSION.unit); return !!me && ((c&&c.responders)||[]).some(r=>n(r.unit)===me); }
 function _waiverChoice(id){
   const c=(STATE.calls||[]).find(x=>x.id===id); if(!c) return;
   const ph=String(c.phone||'').replace(/\D+/g,'');
@@ -16024,7 +16054,7 @@ function resendCallAlert(id, btn) {
   if(_going.length){
     if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='👥 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
     window._oneMoreAt=window._oneMoreAt||{}; if(Date.now()-(_oneMoreAt[id]||0)<10000) return; _oneMoreAt[id]=Date.now();
-    sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`${_nUrgent(call)?'🚨 ':''}Call #${call.callNum||''} | One More Needed`,
+    sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`Call #${call.callNum||''} | Anyone to back up?`,
       body:[_nType(call), fmtLoc(call), _nUnsafe(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
       waChat: WA_GROUP_ID, waText:`*Anyone available to back up call #${call.callNum||''}?*\nOn call: ${_waJoinUnits(_going)}` });
     showToast('👥 Sent: asking for one more member');
