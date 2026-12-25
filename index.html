@@ -3952,10 +3952,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251130';
-const APP_BUILD = 'Build 2026-12-25 11:30';
+const APP_BUILD_ID = '202612251138';
+const APP_BUILD = 'Build 2026-12-25 11:38';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Admins and dispatchers: marking your own call CC or CNC no longer sends you a notification about it.'] },
   { date:'2026-12-25', notes:['The location introduction no longer covers a window you already have open.'] },
   { date:'2026-12-25', notes:['Dispatchers: "Ask for one more" is now a choice inside Request Backup.','When backup is needed, the call card and the notification say what they need.'] },
   { date:'2026-12-25', notes:['Call cards: once the waiver is signed, the ✍️ next to the call number shows it and the button goes away. To send it again, open Details.'] },
@@ -15045,7 +15046,7 @@ function _submitCompletionNotify(call){
   const _tl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
   // Admins + on-duty dispatchers (all dispatchers if nobody is on duty), one alert per person.
   const _cq=call.completionRequest||{};
-  _notifyStaff(`📋 BC-${String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,'')} says Call #${call.callNum||''} is done`, [_cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch');
+  _notifyStaff(`📋 BC-${String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,'')} says Call #${call.callNum||''} is done`, [_cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch', _cq.by||SESSION.unit);
 }
 async function approveCallCompletion(id){
   const _c0=STATE.calls.find(c=>c.id===id);
@@ -16281,13 +16282,15 @@ function _staffUnitsForAlert(){
     .map(m=>String(m.unit||m.id||'').replace(/^BC-?/i,'')).filter(Boolean);
   return _dedupeUnits([...disp, ..._adminUnits()]);
 }
-function _notifyStaff(title, body, url){
-  const units=_staffUnitsForAlert();
+function _notifyStaff(title, body, url, notUnit){
+  let units=_staffUnitsForAlert();
   if(!units.length){ // member list not loaded yet: fall back to the server's role lists
     try{ sendPush({target:'dispatchers',title,body,url,urgent:'true'}); }catch(e){}
     try{ sendPush({target:'topic',topic:'admin',title,body,url,urgent:'true'}); }catch(e){}
     return;
   }
+  // The person who did it doesn't need a notice about their own tap (owner, Dec 25 2026).
+  if(notUnit){ units=units.filter(u=>_normUnit(u)!==_normUnit(notUnit)); if(!units.length) return; }
   // ONE request for all staff (Dec 1 2026): sending one per person made ~20-30 server requests
   // queue up at once, so each alert waited several seconds in line.
   try{ sendPush({target:'units',units:units.map(String),title,body,url,urgent:'true'}); }catch(e){}
