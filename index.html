@@ -3173,11 +3173,11 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
       <input type="hidden" id="carSafeLoc" value=""/>
 
-      <!-- NO-SPARE ACTION PICKER -->
+      <!-- TIRE OPTIONS, any flat tire: Possible nail goes in the notes; EZ-Spare or Tow is the plan (owner, Dec 25 2026) -->
       <div id="noSpareSection" style="display:none;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.3);border-radius:10px;padding:10px;margin-bottom:10px;">
-        <div style="font-size:11px;font-weight:700;color:var(--orange);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Recommended Action</div>
+        <div style="font-size:11px;font-weight:700;color:var(--orange);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Tire options</div>
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-          <button type="button" class="qtype-btn ns-btn" onclick="selectNoSpareAction('plug',this)">Possible Plug</button>
+          <button type="button" class="qtype-btn ns-btn" id="carNail" aria-pressed="false" onclick="_nailTap('callNotes')">Nail/plug</button>
           <button type="button" class="qtype-btn ns-btn" onclick="selectNoSpareAction('ezspare',this)">EZ-Spare</button>
           <button type="button" class="qtype-btn ns-btn" onclick="selectNoSpareAction('tow',this)">Tow</button>
         </div>
@@ -3453,9 +3453,9 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
     </div>
     <div id="editNoSpareSection" style="display:none;background:rgba(217,119,6,.08);border:1px solid rgba(217,119,6,.3);border-radius:10px;padding:10px;margin-bottom:10px;">
-      <div style="font-size:11px;font-weight:700;color:var(--orange);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Recommended Action</div>
+      <div style="font-size:11px;font-weight:700;color:var(--orange);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px;">Tire options</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;">
-        <button type="button" class="qtype-btn ns-btn" data-action="plug" onclick="selectEditNoSpareAction('plug',this)">Possible Plug</button>
+        <button type="button" class="qtype-btn ns-btn" id="editCarNail" aria-pressed="false" onclick="_nailTap('editCallNotes')">Nail/plug</button>
         <button type="button" class="qtype-btn ns-btn" data-action="ezspare" onclick="selectEditNoSpareAction('ezspare',this)">EZ-Spare</button>
         <button type="button" class="qtype-btn ns-btn" data-action="tow" onclick="selectEditNoSpareAction('tow',this)">Tow</button>
       </div>
@@ -3952,10 +3952,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251200';
-const APP_BUILD = 'Build 2026-12-25 12:00';
+const APP_BUILD_ID = '202612251334';
+const APP_BUILD = 'Build 2026-12-25 13:34';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Flat tire calls: "Tire options" (Nail/plug, EZ-Spare, Tow) now shows with or without a spare. Nail/plug puts "Possible nail, bring plug kit" in the notes and the new-call notification.'] },
   { date:'2026-12-25', notes:['Flat tire calls: members have a new "Find EZ Spare" button in Details. Confirm the car, year and trim, and it shows which tire fits and where to get it. You can ask dispatch to add it to the call; dispatch checks it first and can change it.','EZ Spare Protocol now shows only on tire calls. It is always in Info too.'] },
   { date:'2026-12-25', notes:['Live Map: if a member has location turned off, dispatchers see "Location off" by their name right away.'] },
   { date:'2026-12-25', notes:['Admins and dispatchers: marking your own call CC or CNC no longer sends you a notification about it.'] },
@@ -5197,7 +5198,7 @@ function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'
 // New-call alert (owner, Dec 18 2026): "New Call: Flat W/O Spare", message = the address. No call number in the title.
 const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
 function _nUnsafe(call){ return (call&&call.safeLocation==='no')?'⚠️ Not in a safe location':''; }
-function _nNewBody(call){ return [fmtLoc(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
+function _nNewBody(call){ return [fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
 function _reqWord(n){ const W=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']; n=Number(n)||2; if(n<=10) return W[n-1]; const t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
@@ -6408,6 +6409,15 @@ function _pickI911(which){
   showToast(which==='addr'?'🏠 Closest address used':'📍 Exact GPS spot used');
 }
 function _clearI911Choice(){ _i911Pending=null; const b=document.getElementById('i911Choice'); if(b){ b.style.display='none'; b.innerHTML=''; } }
+// "Possible nail" on a flat tire call lives in the notes: tap adds it, tap again takes it out. The button follows what the notes say.
+const _isFlat=t=>t==='flat_tire_spare'||t==='flat_tire_no_spare', _NAIL_TXT='Possible nail, bring plug kit', _NAIL_RE=/possible nail, bring plug kit\.?\s*/i;
+function _nailSync(n){ const e=document.getElementById(n), b=document.getElementById(n==='callNotes'?'carNail':'editCarNail'); if(e&&b){ const on=_NAIL_RE.test(e.value); b.setAttribute('aria-pressed',on?'true':'false'); b.classList.toggle('active',on); } }
+function _nailTap(n){ const e=document.getElementById(n); if(!e) return; const v=e.value; e.value=_NAIL_RE.test(v)?v.replace(_NAIL_RE,'').trim():_NAIL_TXT+(v.trim()?'. '+v.trim():''); try{ _growNotes(e); }catch(x){} _nailSync(n); }
+function _nailFor(n,type){ const b=document.getElementById(n==='callNotes'?'carNail':'editCarNail'), e=document.getElementById(n); if(!b||!e) return; const f=_isFlat(type);
+  if(!f && b.dataset.flat==='1' && _NAIL_RE.test(e.value)) _nailTap(n);   // changed to another kind of call: take our words back out
+  b.dataset.flat=f?'1':''; _nailSync(n); }
+document.addEventListener('input',e=>{ const i=e.target&&e.target.id; if(i==='callNotes'||i==='editCallNotes') _nailSync(i); });
+function _nail(call){ return call&&_isFlat(call.type)&&_NAIL_RE.test(String(call.notes||''))?_NAIL_TXT:''; }   // new-call and reminder notifications don't show notes
 function setSafeLoc(v, btn){
   const h=document.getElementById('carSafeLoc'); if(!h) return;
   const same=(h.value===v); h.value = same ? '' : v;   // tap again to clear
@@ -6430,6 +6440,7 @@ function _resetSafeLocAndTrim(){
   const h=document.getElementById('carSafeLoc'); if(h) h.value='';
   document.querySelectorAll('.safe-btn').forEach(b=>b.classList.remove('on-yes','on-no'));
   const tr=document.getElementById('carTrim'); if(tr) tr.value='';
+  _nailFor('callNotes','');
 }
 function _showGasFeePopup(){
   let ov=document.getElementById('gasFeePopup');
@@ -6824,8 +6835,9 @@ function populateEzSpareSizeSelect() {
   sel.dataset.populated='1';
 }
 function selectNoSpareAction(action, btn) {
+  if(document.getElementById('noSpareAction').value===action){ action=''; btn=null; }   // tap again to clear
   document.getElementById('noSpareAction').value = action;
-  document.querySelectorAll('.ns-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('#noSpareSection .ns-btn:not(#carNail)').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
   const ezSec = document.getElementById('ezSpareSection');
   if(action==='ezspare') {
@@ -11398,7 +11410,8 @@ function handleCallTypeChange() {
   const otherGrp=document.getElementById('otherTypeGroup');
   if(otherGrp) otherGrp.style.display=t==='other'?'block':'none';
   const nsSec=document.getElementById('noSpareSection');
-  if(nsSec) nsSec.style.display=t==='flat_tire_no_spare'?'block':'none';
+  if(nsSec) nsSec.style.display=_isFlat(t)?'block':'none';
+  _nailFor('callNotes',t);
 }
 
 function populateModels() {
@@ -11491,15 +11504,16 @@ function selectCallType(type, btn) {
       var selEl=document.getElementById('eqQtySelect'); if(selEl) selEl.value='1';
     }
   }
+  _nailFor('callNotes',type);
   // Show/hide no-spare action picker
   const nsSec = document.getElementById('noSpareSection');
-  if(nsSec) nsSec.style.display = (type==='flat_tire_no_spare') ? 'block' : 'none';
+  if(nsSec) nsSec.style.display = _isFlat(type) ? 'block' : 'none';
   // Trim matters for the right spare / lug size → only asked on Flat Tire, No Spare
   const trimGrp = document.getElementById('carTrimGroup');
   if(trimGrp) trimGrp.style.display = (type==='flat_tire_no_spare') ? 'block' : 'none';
   // Out of Gas → remind the dispatcher to tell the caller about the $20 gas fee
   if(type==='out_of_gas' && prevType!=='out_of_gas') { try{ _showGasFeePopup(); }catch(e){} }
-  if(type !== 'flat_tire_no_spare') {
+  if(!_isFlat(type)) {
     document.getElementById('noSpareAction').value='';
     document.querySelectorAll('.ns-btn').forEach(b=>b.classList.remove('active'));
     document.getElementById('ezSpareSection').style.display='none';
@@ -11528,7 +11542,7 @@ document.addEventListener('click',e=>{
 // list; tapping one fills the box. Anything else can still be typed freely.
 // Real call types: picking one switches the call to that type (e.g. Flat Tire → car questions).
 const OTHER_REAL_TYPES=[
-  ['Flat Tire – Has Spare','flat_tire_spare','flat tire spare'],['Flat Tire – No Spare','flat_tire_no_spare','flat tire no spare ez'],
+  ['Flat Tire – Has Spare','flat_tire_spare','flat tire spare nail'],['Flat Tire – No Spare','flat_tire_no_spare','flat tire no spare ez nail'],
   ['Boost / Jump Start','jump_start','boost jump battery dead'],['Car Lockout','car_lockout','lockout keys locked car'],
   ['House Lockout','lockout','lockout house home keys'],['Child Locked in Car','child_lockout','child baby kid locked car lockout'],
   ['Out of Gas','out_of_gas','gas fuel empty'],['Flood','flood','water basement pump'],['Missing Person','missing_person','missing lost search'],
@@ -12257,7 +12271,7 @@ async function _createCallInner() {
     // members' phones don't each pay Google to geocode the same address.
     geo: (_lastCallLatLng && _lastCallLatLng.lat && (_lastCallLatLng.addr===address || _lastCallLatLng.addr===undefined)) ? { lat:_lastCallLatLng.lat, lng:_lastCallLatLng.lng } : null,
     geoAddr: (_lastCallLatLng && _lastCallLatLng.lat && (_lastCallLatLng.addr===address || _lastCallLatLng.addr===undefined)) ? address : null,
-    noSpareAction: (type==='flat_tire_no_spare' ? (document.getElementById('noSpareAction')?.value || null) : null),
+    noSpareAction: (_isFlat(type) ? (document.getElementById('noSpareAction')?.value || null) : null),
     ezSpareSize: ((window._pendingEzFitment&&window._pendingEzFitment.size_1) || document.getElementById('ezSpareSize')?.value || null),
     ezSpareUnit: null,
     ezSpareFitment: (window._pendingEzFitment || null),
@@ -14620,7 +14634,7 @@ function openCallEdit(id) {
   const cnField=document.getElementById('editCallNum'); if(cnField) cnField.value=call.callNum||'';
   // Hydrate no-spare action
   document.getElementById('editNoSpareAction').value = call.noSpareAction||'';
-  document.querySelectorAll('#editNoSpareSection .ns-btn').forEach(b=>b.classList.toggle('active', b.dataset.action===call.noSpareAction));
+  document.querySelectorAll('#editNoSpareSection .ns-btn').forEach(b=>{ if(b.dataset.action) b.classList.toggle('active', b.dataset.action===call.noSpareAction); });
   // Hydrate EZ-Spare size + saved fitment box (dropdowns replaced by Auto-Find popup)
   const editSizeSel = document.getElementById('editEzSpareSize');
   if(editSizeSel) editSizeSel.value = (call.ezSpareFitment&&call.ezSpareFitment.size_1) || call.ezSpareSize || '';
@@ -14630,6 +14644,7 @@ function openCallEdit(id) {
     if(call.ezSpareFitment && typeof ezfSavedBoxHTML==='function'){ editBox.style.display='block'; editBox.innerHTML=ezfSavedBoxHTML(call.ezSpareFitment,true); }
     else { editBox.style.display='none'; editBox.innerHTML=''; }
   }
+  { const nb=document.getElementById('editCarNail'); if(nb) nb.dataset.flat=''; }   // left over from the last call edited
   onEditCallTypeChange();
   hydrateEditCar(call);
   if(call.noSpareAction==='ezspare') {
@@ -14657,17 +14672,19 @@ function onEditCallTypeChange() {
       const lblEl=document.getElementById('editEqQtyLabel'); if(lblEl) lblEl.textContent=labels[t]||'How many needed?';
     }
   }
+  _nailFor('editCallNotes',t);
   const nsSec = document.getElementById('editNoSpareSection');
   if(!nsSec) return;
-  if(t==='flat_tire_no_spare') {
+  if(_isFlat(t)) {
     nsSec.style.display='block';
   } else {
     nsSec.style.display='none';
   }
 }
 function selectEditNoSpareAction(action, btn) {
+  if(document.getElementById('editNoSpareAction').value===action){ action=''; btn=null; }   // tap again to clear
   document.getElementById('editNoSpareAction').value = action;
-  document.querySelectorAll('#editNoSpareSection .ns-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('#editNoSpareSection .ns-btn:not(#editCarNail)').forEach(b=>b.classList.remove('active'));
   if(btn) btn.classList.add('active');
   const ezSec = document.getElementById('editEzSpareSection');
   if(action==='ezspare') {
@@ -14679,7 +14696,7 @@ function selectEditNoSpareAction(action, btn) {
   // Reflect immediately on the call card behind the modal, don't make them wait for full Save
   const id=document.getElementById('editCallId')?.value;
   const call=id&&STATE.calls.find(c=>c.id===id);
-  if(call){ call.noSpareAction=action; renderCalls(); renderHome(); }
+  if(call){ call.noSpareAction=action||null; renderCalls(); renderHome(); }
 }
 async function refreshEditEzSpareInventory(){renderInventory&&renderInventory();}
 function onEditEzSpareSizeChange(preselectUnitId) {
@@ -14806,14 +14823,14 @@ function saveCallEdit() {
     // Switched to a non-car type — clear stale car info so it doesn't linger on the card
     delete call.carMake; delete call.carModel; delete call.carYear; delete call.carColor;
   }
-  // Save no-spare action (only if type is flat_tire_no_spare)
-  if(call.type==='flat_tire_no_spare') {
+  // Save the tire plan (flat tire calls)
+  if(_isFlat(call.type)) {
     call.noSpareAction = document.getElementById('editNoSpareAction').value || null;
     if(call.noSpareAction==='ezspare'){
       if(window._pendingEditEzFitment){ call.ezSpareFitment = window._pendingEditEzFitment; }
       call.ezSpareSize = (call.ezSpareFitment&&call.ezSpareFitment.size_1) || (document.getElementById('editEzSpareSize').value||null) || call.ezSpareSize || null;
       call.ezSpareUnit = null;
-    } else {
+    } else if((call.noSpareAction||'')!==((_orig&&_orig.noSpareAction)||'')){   // the plan was changed here; otherwise a tire already on the call stays (Dec 25 2026)
       call.ezSpareSize=null; call.ezSpareUnit=null; call.ezSpareFitment=null;
     }
   } else {
@@ -16122,7 +16139,7 @@ function resendCallAlert(id, btn) {
     if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='👥 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
     window._oneMoreAt=window._oneMoreAt||{}; if(Date.now()-(_oneMoreAt[id]||0)<10000) return; _oneMoreAt[id]=Date.now();
     sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`Call #${call.callNum||''} | Anyone to back up?`,
-      body:[_nType(call), fmtLoc(call), _nUnsafe(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
+      body:[_nType(call), fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
       waChat: WA_GROUP_ID, waText:`*Anyone available to back up call #${call.callNum||''}?*\nOn call: ${_waJoinUnits(_going)}` });
     showToast('👥 Sent: asking for one more member');
     return;
@@ -16139,7 +16156,7 @@ function resendCallAlert(id, btn) {
   const _send=n=>sendPush({
     target:'all',
     title:`${_urgT}Call #${call.callNum||''} | ${_reqWord(n)} Request`,
-    body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })(), _nUnsafe(call)].filter(Boolean).join('\n'),
+    body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })(), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'),
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
@@ -27354,10 +27371,10 @@ function fmtMemberBadgeD(memberStr) {
     const c=call(), ask=st.review||_tireAsk(c); if(!c || !ask || st.busy) return; if(add && !(st.spec&&st.spec.size_1)) return; st.busy=true;
     const fit=add?fitNow():null, ref=callRef(c.id); let done=false;
     try{ done=await firebase.firestore().runTransaction(async tx=>{ const d=(await tx.get(ref)).data()||{}; if(!d.ezSpareAsk || d.ezSpareAsk.at!==ask.at) return false;
-      tx.update(ref, Object.assign({ ezSpareAsk:firebase.firestore.FieldValue.delete(), updatedAt:Date.now() }, add?{ ezSpareFitment:fit, ezSpareSize:String(fit.size_1), ezSpareUnit:null }:{})); return true; }); }
+      tx.update(ref, Object.assign({ ezSpareAsk:firebase.firestore.FieldValue.delete(), updatedAt:Date.now() }, add?{ ezSpareFitment:fit, ezSpareSize:String(fit.size_1), ezSpareUnit:null, noSpareAction:'ezspare' }:{})); return true; }); }
     catch(e){ console.warn('[EZ Spare] answer',e); st.busy=false; showToast('⚠️ Could not save. Check your signal and try again.'); return; }
     st.busy=false; hideModal('ezSpareModal'); if(!done){ showToast('Already answered, or the member sent a new one'); return; }
-    const n=call()||c; delete n.ezSpareAsk; if(add){ n.ezSpareFitment=fit; n.ezSpareSize=fit.size_1; }
+    const n=call()||c; delete n.ezSpareAsk; if(add){ n.ezSpareFitment=fit; n.ezSpareSize=fit.size_1; n.noSpareAction='ezspare'; }
     try{ save(); renderCalls(); renderHome(); const dm=document.getElementById('callDetailModal'); if(dm && !dm.classList.contains('hidden') && window._openDetailId===c.id) openCallDetail(c.id); }catch(e){}
     showToast(add?'EZ Spare '+fit.size_1+' added to the call':'Not added');
     const same=add && ask.size===fit.size_1 && _tireCar(ask.fit)===_tireCar(fit);
