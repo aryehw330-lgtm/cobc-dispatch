@@ -3946,10 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612250121';
-const APP_BUILD = 'Build 2026-12-25 01:21';
+const APP_BUILD_ID = '202612250132';
+const APP_BUILD = 'Build 2026-12-25 01:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed.'] },
   { date:'2026-12-25', notes:['Settings: if notifications are off, you can turn them on right from the list. Turning them off now asks first.'] },
   { date:'2026-12-25', notes:['Turning notifications off now stays off until you tap Enable.','Only the dispatcher on shift or an admin can cancel a call.'] },
   { date:'2026-12-24', notes:['Info has a blank waiver you can open or share, for someone who is not on a call in the app.'] },
@@ -5262,15 +5263,6 @@ function _waMsgComplete(call) {
 }
 
 // "✏️ Update to call #X" — sent on a dispatch edit
-function _waMsgUpdate(call) {
-  const typeLabel = cleanLabel(call.type?.startsWith('other:') ? call.type.replace('other:','') : CALL_TYPE_LABELS[call.type] || call.type);
-  let msg = `*✏️ Call #${call.callNum||''} updated*\n${typeLabel} · ${fmtLoc(call)}`;
-  if (call.priority==='urgent') msg += `\n⚠️ URGENT`;
-  if (call.caller) msg += `\nCaller: ${call.caller}`;
-  if (call.phone) msg += `\nPhone: ${call.phone}`;
-  if (call.notes) msg += `\nNotes: ${call.notes}`;
-  return msg;
-}
 
 async function sendTestPush() {
   if (!SESSION.unit) return;
@@ -14652,10 +14644,42 @@ function _applyCallEdit(live, orig, mine){
   });
   return live;
 }
+// Who hears about an edit (owner, Dec 25 2026):
+//   big = address, town, type, urgent, notes, or car details when an EZ Spare is needed / they were just added.
+//   Someone on the call → only the people on it or asking to go (they also get car details and the phone number).
+//   Nobody on it yet → everyone, big changes only. Urgent call → big changes to everyone.
+//   Caller name and call number: nobody. WhatsApp: big changes only, showing just what changed.
+function _editNotify(b, c){
+  const t=(o,k)=>String(o[k]==null?'':o[k]).trim(), ty=o=>t(o,'type').replace(/:qty1$/,''), ch=k=>t(b,k)!==t(c,k), urg=o=>o.priority==='urgent'||o.priority==='high';
+  const car=o=>['carColor','carYear','carMake','carModel'].map(k=>t(o,k)).filter(Boolean).join(' ');
+  const L=[], small=[]; let big=false; const add=(x)=>{ big=true; L.push(x); };
+  const nowUrgent=!urg(b)&&urg(c);
+  if(ty(b)!==ty(c)) add('Now: '+_nType(c));
+  if(_noCountry(t(b,'address'))!==_noCountry(t(c,'address'))||ch('town')) add('New address: '+fmtLoc(c));
+  if(ch('noSpareAction')||ch('ezSpareSize')){ if(c.noSpareAction==='ezspare') add('EZ Spare needed'+(t(c,'ezSpareSize')?': '+t(c,'ezSpareSize'):'')); else if(ty(b)===ty(c)&&c.noSpareAction) add('Plan: '+({plug:'Possible plug',tow:'Tow'}[c.noSpareAction]||c.noSpareAction)); }
+  if(car(b)!==car(c)&&car(c)){ const x='Car: '+car(c); (c.noSpareAction==='ezspare'||!car(b)) ? add(x) : small.push(x); }
+  if(ch('notes')) add(t(c,'notes')?'Notes: '+t(c,'notes'):'Notes removed');
+  if(ch('phone')) small.push(t(c,'phone')?'New phone number for the caller':'Caller phone number removed');
+  return {big:big||nowUrgent, nowUrgent, lines:L, small};
+}
+function _waMsgEdit(call, n){
+  return `*${n.nowUrgent?'🚨':'✏️'} Call #${call.callNum||''} ${n.nowUrgent?'is now URGENT':'updated'}*\n`+(n.lines.length?n.lines.join('\n'):_nWhat(call));
+}
+function _sendEditAlerts(before, call){
+  const n=_editNotify(before,call), onIt=(call.responders||[]).length>0, who=_callUnits(call).filter(u=>!_isInterstateUnit(u));
+  const title=n.nowUrgent?`🚨 Call #${call.callNum||''} is now URGENT`:`✏️ Call #${call.callNum||''} updated`, url='/cobc-dispatch/', callId=call.id, urgent=n.nowUrgent?'true':'false';
+  const all=n.big && (!onIt || _nUrgent(call)), body=x=>x.length?x.join('\n'):_nWhat(call);
+  const mine=[...n.lines,...n.small];
+  if(all) setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:who,callId,title,body:body(n.lines),urgent,url,
+    personal:who.length&&n.small.length?{units:who,title,body:body(mine)}:undefined}); }catch(e){} },0);
+  else if(who.length && (n.big||mine.length)) setTimeout(()=>{ try{ sendPush({target:'units',units:who,callId,title,body:body(mine),urgent,url}); }catch(e){} },0);
+  if(n.big) setTimeout(()=>{ try{ sendWA({ target:'all', message:_waMsgEdit(call,n) }); }catch(e){} },800);
+}
 function saveCallEdit() {
   const id=document.getElementById('editCallId').value;
   const _live=STATE.calls.find(c=>c.id===id);
   if(!_live) return;
+  const _before=JSON.parse(JSON.stringify(_live));   // what everyone has now, to tell what really changed
   const _orig=(window._editOrig&&window._editOrig.id===id)?window._editOrig:JSON.parse(JSON.stringify(_live));
   let call=JSON.parse(JSON.stringify(_orig));
   call.type=document.getElementById('editCallType').value;
@@ -14672,7 +14696,6 @@ function saveCallEdit() {
   call.town=editTownSel==='Other'?(document.getElementById('editCallTownText')?.value?.trim()||'Other'):editTownSel;
   call.caller=document.getElementById('editCallCaller').value.trim();
   call.phone=document.getElementById('editCallPhone').value.trim();
-  const _wasUrgent=(_live.priority==='urgent'||_live.priority==='high');
   call.priority=document.getElementById('editCallPriority').value;
   call.notes=document.getElementById('editCallNotes').value.trim();
   // Editable call number (admin/dispatch may renumber). Blank keeps the existing one;
@@ -14731,15 +14754,8 @@ function saveCallEdit() {
   call.updatedAt = Date.now(); // bump so other devices' merge detects the change and re-renders
   save(); hideModal('callEditModal');
   renderCalls(); renderHome(); showToast('Call updated'); firestoreUpsertCall(call);
-  // Notify everyone of the edit — push + WhatsApp, "Update to Call #X" + details
-  const _eLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const _nowUrgent=!_wasUrgent && call.priority==='urgent';   // switched to urgent in this edit (owner, Dec 16 2026)
-  const _eDetails=[call.priority==='urgent'?'⚠️ URGENT':'', _nWhat(call), call.notes||''].filter(Boolean).join(' · ');
   // A draft (e.g. a Missing Person waiting for approval) hasn't gone out yet — editing it must stay silent.
-  if(call.status!=='draft'){
-    setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call),callId:call.id,title:_nowUrgent?`🚨 Call #${call.callNum||''} is now URGENT`:`✏️ Call #${call.callNum||''} updated`,body:_nowUrgent?[_nWhat(call), call.notes||''].filter(Boolean).join(' · '):_eDetails,urgent:_nowUrgent?'true':'false',url:'/cobc-dispatch/',callId:id}); }catch(e){} },0);
-    setTimeout(()=>{ try{ sendWA({ target:'all', message: _waMsgUpdate(call) }); }catch(e){} },800);
-  }
+  if(call.status!=='draft') _sendEditAlerts(_before, call);
   openCallDetail(id);
 }
 
