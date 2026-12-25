@@ -3946,11 +3946,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612250930';
-const APP_BUILD = 'Build 2026-12-25 09:30';
+const APP_BUILD_ID = '202612250939';
+const APP_BUILD = 'Build 2026-12-25 09:39';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed. Editing a Silent or finished call notifies no one.'] },
+  { date:'2026-12-25', notes:['Editing a call: once someone is on it, only the people on that call are notified (urgent calls still go to everyone). The message shows just what changed. Editing a Silent or finished call notifies no one.','Re-opening a call starts its waiting time over. Re-opening a Silent call asks first.'] },
   { date:'2026-12-25', notes:['Settings: if notifications are off, you can turn them on right from the list. Turning them off now asks first.'] },
   { date:'2026-12-25', notes:['Turning notifications off now stays off until you tap Enable.','Only the dispatcher on shift or an admin can cancel a call.'] },
   { date:'2026-12-24', notes:['Info has a blank waiver you can open or share, for someone who is not on a call in the app.'] },
@@ -9911,10 +9911,13 @@ function reopenCall(id){
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
   if(!['admin','dispatch'].includes(SESSION.role)) { showToast('Only dispatch can re-open calls'); return; }
-  if(!confirm('Re-open this call? It will return to the active dispatch board.')) return;
+  if(!confirm(call.silent ? 'This was a Silent call.\n\nRe-opening makes it a normal call. If no one takes it, reminders go out to everyone.\n\nRe-open it?'
+    : 'Re-open this call? It will return to the active dispatch board.')) return;
   call.status='open';
   call.completedAt=null; call.cancelledAt=null; call.activatedAt=null;
-  call.rrLastSent=Date.now();
+  // Start the waiting clock over: the reminder server times from publishedAt, and removes an open call with nobody on it
+  // after 8 hours — so an older call could vanish right after it was re-opened (Dec 25 2026).
+  call.rrLastSent=call.publishedAt=call.reopenedAt=Date.now(); call.waitAlertCount=0; call.silent=false;
   save(); firestoreUpsertCall(call);
   try { logCallEvent(call,'reopened',{dispatcher:SESSION.unit}); } catch(e){}
   renderCalls(); renderHome(); renderHistoryDay();
@@ -17057,7 +17060,7 @@ async function _checkMissedAlerts(){
     if(!localStorage.getItem('cobc_fcm_token_'+SESSION.unit)) return;                          // phone not signed up for alerts
     if(Date.now()-_missedCheckAt<20000) return; _missedCheckAt=Date.now();
     const since=_missedTrackSince(), now=Date.now();
-    const sent=(STATE.calls||[]).filter(c=>c && c.publishedAt && !c.silent && !(c.isTest && c.type==='missing_person')
+    const sent=(STATE.calls||[]).filter(c=>c && c.publishedAt && !c.silent && !c.reopenedAt /* re-opening sends no alert, so nothing was missed */ && !(c.isTest && c.type==='missing_person')
       && c.publishedAt>since && c.publishedAt<now-_MISSED_GRACE_MS && c.publishedAt>now-24*3600000);
     if(!sent.length){ _showMissedBanner([]); return; }
     const got=await _idbRecvCalls(); if(!got) return;   // can't read — say nothing rather than guess
