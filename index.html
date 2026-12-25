@@ -3952,10 +3952,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251441';
-const APP_BUILD = 'Build 2026-12-25 14:41';
+const APP_BUILD_ID = '202612251455';
+const APP_BUILD = 'Build 2026-12-25 14:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Dispatchers: Group Message now goes to phones as well as the WhatsApp group.'] },
   { date:'2026-12-25', notes:['Flood calls: dispatchers can add or change the equipment in Details after the call is out. Everyone is notified.'] },
   { date:'2026-12-25', notes:['Flat tire calls: "Tire options" (Nail/plug, EZ-Spare, Tow) now shows with or without a spare. Nail/plug puts "Possible nail, bring plug kit" in the notes and the new-call notification.'] },
   { date:'2026-12-25', notes:['Flat tire calls: members have a new "Find EZ Spare" button in Details. Confirm the car, year and trim, and it shows which tire fits and where to get it. You can ask dispatch to add it to the call; dispatch checks it first and can change it.','EZ Spare Protocol now shows only on tire calls. It is always in Info too.'] },
@@ -5148,61 +5149,44 @@ function sendWA(payload) {
 }
 // Dispatch-only: compose a custom WhatsApp message to the group about a call, with quick
 // templates (e.g. "any units available within 5 min?"). Sends via the same group path.
-// Group Message (owner, Dec 25 2026): goes to WhatsApp and, unless switched off, to every phone. It is saved on the call:
-// the newest one shows on the card, all of them in Details. Notes = facts about the job; messages = what is happening now.
-// call.messages = [{t, at, by}]; call.msgOff = time of the last message taken off the card.
-function _msgs(call){ return (Array.isArray(call&&call.messages)?call.messages:[]).filter(m=>m&&m.t&&m.at).sort((a,b)=>b.at-a.at); }
-function _cardMsg(call){ const m=_msgs(call)[0]; return m && (call.status==='open'||call.status==='active') && !(Number(call.msgOff)>=m.at) ? m : null; }
-function _msgTime(at){ return new Date(at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}); }
-function _cardMsgHTML(call){ const m=_cardMsg(call); return m?`<div class="cc-note cc-msg"><span class="cc-ic">💬</span><span class="cc-note-t" style="flex:1;min-width:0;font-weight:700;">${escapeHTML(m.t)}</span><span style="flex-shrink:0;font-size:12px;opacity:.75;line-height:20px;white-space:nowrap;">${_msgTime(m.at)}</span></div>`:''; }
-function _msgListHTML(call,isDispatch){ const l=_msgs(call); if(!l.length) return ''; const on=_cardMsg(call);
-  return `<div class="section-label" style="margin-top:10px;">💬 Messages (${l.length})</div><div class="detail-section" id="detailMsgs">${l.map(m=>`<div class="detail-row" style="align-items:flex-start;gap:10px;"><span class="detail-key" style="white-space:nowrap;">${_msgTime(m.at)}</span><span class="detail-val" style="text-align:right;">${escapeHTML(m.t)}${isDispatch&&on===m?`<br><button type="button" onclick="_msgOffCard('${call.id}',${m.at})" style="margin-top:4px;background:none;border:none;padding:4px 0;color:var(--blue);font-size:12px;font-weight:700;font-family:inherit;cursor:pointer;">Take off the card</button>`:''}</span></div>`).join('')}</div>`; }
 function _callTx(id, make){ const ref=firebase.firestore().collection('calls').doc(String(id));   // needs a connection, so nothing is sent later by surprise
   return firebase.firestore().runTransaction(async tx=>{ const sn=await tx.get(ref); if(!sn.exists) throw new Error('gone'); tx.update(ref, Object.assign({updatedAt:Date.now()}, make(sn.data()||{}))); }); }
 function _callRedraw(id){ try{ save(); renderCalls(); renderHome(); const dm=document.getElementById('callDetailModal'); if(dm&&!dm.classList.contains('hidden')&&window._openDetailId===id) openCallDetail(id); }catch(e){} }
-async function _msgOffCard(id,at){ try{ await _callTx(id,()=>({msgOff:at})); }catch(e){ showToast('⚠️ Could not save. Check your signal and try again.'); return; }
-  const c=STATE.calls.find(x=>x.id===id); if(c) c.msgOff=at; _callRedraw(id); }
 function _msgHead(call){ return `Call #${call.callNum||''} | `+(_N_SHORT[call.type]||_nType(call)); }
+// Group Message (owner, Dec 25 2026): always the WhatsApp group AND phones. Nothing on the card or in Details, and no "any units" choices (the Any Units button does that).
 function openGroupWAMessage(callId){
   const call=(STATE.calls||[]).find(c=>c.id===callId); if(!call) return;
-  const _typeLabel=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
-  const cn=call.callNum?('#'+call.callNum):'';
-  const loc=(typeof fmtLoc==='function'?fmtLoc(call):'')||call.town||'';
-  const head=[cn,_typeLabel].filter(Boolean).join(' ')+(loc?' — '+loc:'');
-  const templates=[
-    'Any units available within 5 minutes of '+head+'?',
-    'Any units available to respond to '+head+'?',
-    'Still need a unit for '+head+' — please respond if available.',
-    'Any units already in the area of '+(loc||head)+'?'
-  ];
+  const units=[...new Set((call.responders||[]).map(x=>_normU(x&&x.unit)))].filter(u=>u&&!_isInterstateUnit(u));
+  const quick=call.type==='flood' && (call.status==='open'||call.status==='active') && !(call.floodNeeds||[]).length ? (units.length ? units.map(u=>`BC-${u} is going to assess`) : ['Need a member to assess the flood']) : [];
   const old=document.getElementById('groupWASheet'); if(old) old.remove();
   const ov=document.createElement('div');
-  ov.id='groupWASheet';
+  ov.id='groupWASheet'; ov.dataset.call=callId;
   ov.style.cssText='position:fixed;inset:0;z-index:10002;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;';
   ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
-  ov.innerHTML=`<div style="background:#fff;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-width:460px;width:100%;">
-    <div style="font-size:16px;font-weight:800;color:var(--navy);margin-bottom:2px;"><svg class="wa-ico" style="color:#25d366" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg> Message the WhatsApp Group</div>
-    <div style="font-size:12px;color:var(--text3);margin-bottom:12px;">${escapeHTML(head)}</div>
-    <div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px;">
-      ${templates.map(t=>`<button onclick="document.getElementById('groupWAText').value=this.dataset.t;document.getElementById('groupWAText').focus();" data-t="${escapeHTML(t)}" style="text-align:left;padding:11px 13px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;font-size:13px;font-weight:600;color:#15803d;cursor:pointer;">${escapeHTML(t)}</button>`).join('')}
-    </div>
-    <textarea id="groupWAText" rows="3" placeholder="Type a custom message to the group…" style="width:100%;padding:12px;border:1.5px solid var(--border,#ddd);border-radius:12px;font-size:15px;font-family:inherit;resize:vertical;margin-bottom:12px;box-sizing:border-box;"></textarea>
-    <button onclick="_sendGroupWA()" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;background:#25d366;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:800;padding:15px;cursor:pointer;margin-bottom:8px;">📤 Send to Group</button>
-    <button onclick="document.getElementById('groupWASheet').remove();" style="width:100%;background:transparent;border:none;color:var(--text3);font-size:15px;font-weight:700;padding:8px;cursor:pointer;">Cancel</button>
+  ov.innerHTML=`<div style="background:#fff;color:#1f2937;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));max-width:460px;width:100%;max-height:88vh;overflow-y:auto;box-sizing:border-box;">
+    <div style="font-size:17px;font-weight:800;color:var(--navy);margin-bottom:4px;">💬 Group Message</div>
+    <div id="groupMsgWhat" style="font-size:14px;line-height:1.35;color:#374151;margin-bottom:6px;">Sends to the WhatsApp group and members' phones.</div>
+    <div style="font-size:12px;color:#6b7280;margin-bottom:12px;">${escapeHTML(_msgHead(call)+' · '+fmtLoc(call))}</div>
+    ${quick.length?`<div style="display:flex;flex-direction:column;gap:7px;margin-bottom:12px;">${quick.map(t=>`<button type="button" class="gm-t" onclick="document.getElementById('groupWAText').value=this.textContent" style="text-align:left;padding:12px 13px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;font-size:14px;font-weight:600;color:#15803d;cursor:pointer;font-family:inherit;">${escapeHTML(t)}</button>`).join('')}</div>`:''}
+    <textarea id="groupWAText" rows="3" maxlength="300" placeholder="${quick.length?'Or type your own message…':'Type your message…'}" style="width:100%;padding:12px;border:1.5px solid #d1d5db;border-radius:12px;font-size:16px;font-family:inherit;resize:vertical;margin-bottom:12px;box-sizing:border-box;background:#fff;color:#111;"></textarea>
+    <button type="button" id="groupMsgSend" onclick="_sendGroupWA()" style="width:100%;background:#16a34a;color:#fff;border:none;border-radius:12px;font-size:16px;font-weight:800;padding:15px;cursor:pointer;margin-bottom:8px;font-family:inherit;">Send</button>
+    <button type="button" onclick="document.getElementById('groupWASheet').remove();" style="width:100%;background:transparent;border:none;color:#6b7280;font-size:15px;font-weight:700;padding:8px;cursor:pointer;font-family:inherit;">Cancel</button>
   </div>`;
   document.body.appendChild(ov);
 }
 function _sendGroupWA(){
-  const ta=document.getElementById('groupWAText'); const msg=(ta&&ta.value||'').trim();
-  if(!msg){ showToast('Type a message first'); return; }
-  try{ sendWA({target:'all', message:msg}); }catch(e){}
-  const s=document.getElementById('groupWASheet'); if(s) s.remove();
-  showToast('📤 Sent to WhatsApp group');
+  const s=document.getElementById('groupWASheet'); if(!s) return;
+  const msg=(document.getElementById('groupWAText').value||'').trim(), call=STATE.calls.find(c=>c.id===s.dataset.call);
+  if(!msg){ showToast(s.querySelector('.gm-t')?'Pick or type a message first':'Type a message first'); return; }
+  if(!call){ s.remove(); showToast('Call not found'); return; }
+  if(navigator.onLine===false){ showToast('⚠️ No internet. Not sent. Try again when you have signal.'); return; }   // keeps what was typed
+  s.remove(); _tellAll(call, _msgHead(call), msg);
+  showToast('💬 Sent to WhatsApp and phones');
 }
 // One notice about a call to everyone: phones (their "updates" choice applies, people on the call always get it) and the WhatsApp group.
-function _tellAll(call, title, text, phones){
-  if(phones) setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call).filter(u=>!_isInterstateUnit(u)),callId:call.id,title:(_nUrgent(call)?'🚨 ':'')+title,body:[text,fmtLoc(call)].filter(Boolean).join('\n'),url:'/cobc-dispatch/'}); }catch(e){} },0);
-  setTimeout(()=>{ try{ sendWA({target:'all',message:`*${title}*\n${fmtLoc(call)}\n\n${text}`}); }catch(e){} },phones?800:0);
+function _tellAll(call, title, text){
+  setTimeout(()=>{ try{ sendPush({target:'all',category:'updates',always:_callUnits(call).filter(u=>!_isInterstateUnit(u)),callId:call.id,title:(_nUrgent(call)?'🚨 ':'')+title,body:[text,fmtLoc(call)].filter(Boolean).join('\n'),url:'/cobc-dispatch/'}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendWA({target:'all',message:`*${title}*\n${fmtLoc(call)}\n\n${text}`}); }catch(e){} },800);
 }
 // Flood: equipment can be added after the call is out, once someone has seen it (owner, Dec 25 2026).
 const _FLOOD_EQ=[['Fans','Fan'],['Sump Pump','Sump Pump','Sump Pumps'],['ShopVacs','ShopVac']];   // [saved name, one, many]
@@ -5223,12 +5207,12 @@ async function _saveFloodEq(){
   const s=document.getElementById('floodEqSheet'), b=document.getElementById('floodEqSave'); if(!s||!b||b.disabled) return; const id=s.dataset.call, call=STATE.calls.find(c=>c.id===id); if(!call) return;
   const needs=[...s.querySelectorAll('[data-eq]')].filter(e=>e.value).map(e=>e.dataset.eq+' ×'+e.value);
   if(JSON.stringify(needs)===s.dataset.was){ s.remove(); return; }
-  const label=b.textContent; b.disabled=true; b.textContent='Saving…'; const m=_cardMsg(call), off=m&&/assess/i.test(m.t)?{msgOff:m.at}:{};   // "going to assess" is done now
-  try{ await _callTx(id,()=>Object.assign({floodNeeds:needs.length?needs:null},off)); }
+  const label=b.textContent; b.disabled=true; b.textContent='Saving…';
+  try{ await _callTx(id,()=>({floodNeeds:needs.length?needs:null})); }
   catch(e){ console.warn('[flood]',e); b.disabled=false; b.textContent=label; showToast('⚠️ Not saved. Check your signal and try again.'); return; }
-  s.remove(); const c=STATE.calls.find(x=>x.id===id)||call; Object.assign(c,{floodNeeds:needs.length?needs:null},off); _callRedraw(id);
+  s.remove(); const c=STATE.calls.find(x=>x.id===id)||call; c.floodNeeds=needs.length?needs:null; _callRedraw(id);
   const tell=needs.length && !c.silent && (c.status==='open'||c.status==='active');
-  if(tell) _tellAll(c,`Call #${c.callNum||''} | Equipment needed`,_floodWords(needs),true);
+  if(tell) _tellAll(c,`Call #${c.callNum||''} | Equipment needed`,_floodWords(needs));
   showToast(tell?'✅ Saved. Everyone was notified':'✅ Saved. No notification was sent');
 }
 
@@ -10622,7 +10606,7 @@ function _callCardHTMLInner(call, mini=false) {
             ${ezFitBadge}
             ${floodBadge}
             ${eqAvailBoxHTML(call)}
-            ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}${_cardMsgHTML(call)}
+            ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
           </div>
         </div>
         ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
@@ -10669,7 +10653,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${ezFitBadge}
         ${floodBadge}
         ${eqAvailBoxHTML(call)}
-        ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}${_cardMsgHTML(call)}
+        ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
@@ -13899,7 +13883,6 @@ function _openCallDetailInner(id) {
     ${(call.assignedEquipment||[]).length?`<div class="detail-row"><span class="detail-key">Equipment</span><span class="detail-val">${call.assignedEquipment.join(', ')}</span></div>`:''}
     ${call.notes?`<div class="detail-row"><span class="detail-key">Notes</span><span class="detail-val">${call.notes}</span></div>`:''}
   </div>`;
-  html+=_msgListHTML(call,isDispatch);
   if(_onDispatchTab && ['admin','dispatch'].includes(SESSION.role)) html+=_isDetailHTML(call);
   // EZ Spare Protocol (owner, Dec 14 2026): big button when EZ-Spare is on the call; every other call gets a small one in the actions below.
   if(_isEzSpareCall(call)){
