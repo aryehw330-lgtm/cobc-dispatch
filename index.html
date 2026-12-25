@@ -3952,10 +3952,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251138';
-const APP_BUILD = 'Build 2026-12-25 11:38';
+const APP_BUILD_ID = '202612251200';
+const APP_BUILD = 'Build 2026-12-25 12:00';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-25', notes:['Flat tire calls: members have a new "Find EZ Spare" button in Details. Confirm the car, year and trim, and it shows which tire fits and where to get it. You can ask dispatch to add it to the call; dispatch checks it first and can change it.','EZ Spare Protocol now shows only on tire calls. It is always in Info too.'] },
+  { date:'2026-12-25', notes:['Live Map: if a member has location turned off, dispatchers see "Location off" by their name right away.'] },
   { date:'2026-12-25', notes:['Admins and dispatchers: marking your own call CC or CNC no longer sends you a notification about it.'] },
   { date:'2026-12-25', notes:['The location introduction no longer covers a window you already have open.'] },
   { date:'2026-12-25', notes:['Dispatchers: "Ask for one more" is now a choice inside Request Backup.','When backup is needed, the call card and the notification say what they need.'] },
@@ -9393,6 +9395,7 @@ function openPendingModal() {
     if(call.status==='done' || call.status==='draft') return;
     (call.pendingResponders||[]).forEach(r => pendingItems.push({call, responder:r}));
     (call.pendingBackups||[]).forEach(b => pendingItems.push({call, backup:b}));
+    if(_tireAsk(call)) pendingItems.push({call, tire:_tireAsk(call)});
     if(call.completionRequest) pendingItems.push({call, completion:call.completionRequest});
   });
   if(!pendingItems.length) {
@@ -9400,6 +9403,11 @@ function openPendingModal() {
   } else {
     body.innerHTML = pendingItems.map((item) => {
       const call = item.call;
+      if(item.tire) return `<div style="background:#fffbeb;border-radius:10px;padding:12px;margin-bottom:8px;border-left:4px solid var(--gold,#d4a93a);">
+          <div style="font-size:14px;font-weight:700;color:var(--text);">🛞 BC-${_normU(item.tire.unit)} ${item.tire.name||''} asks to add an EZ Spare</div>
+          <div style="font-size:12px;color:var(--text2);margin-top:3px;">Call #${call.callNum||''} · ${_tireAskText(item.tire)}</div>
+          <button data-tireask onclick="openEzSpareFitment('${call.id}',false,true)" style="width:100%;margin-top:10px;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">Review</button>
+        </div>`;
       if(item.completion){
         const cr=item.completion;
         return `<div style="background:#f5f3ff;border-radius:10px;padding:12px;margin-bottom:8px;border-left:4px solid var(--purple);">
@@ -9498,6 +9506,7 @@ function renderPendingRespondersBanner(targetEl) {
       (call.pendingResponders||[]).forEach(r => pendingItems.push({call, responder:r}));
       (call.pendingBackups||[]).forEach(b => pendingItems.push({call, backup:b}));
       (call.responders||[]).forEach(r => { if(r.withdrawRequested) pendingItems.push({call, withdraw:r}); });
+      if(_tireAsk(call)) pendingItems.push({call, tire:_tireAsk(call)});
       if(call.completionRequest) pendingItems.push({call, completion:call.completionRequest});
     });
   }
@@ -9512,9 +9521,9 @@ function renderPendingRespondersBanner(targetEl) {
       if(titleEl) titleEl.textContent = `${pendingItems.length} pending approval${pendingItems.length>1?'s':''}`;
       if(subEl) {
         const first = pendingItems[0];
-        const _fw = first.responder||first.backup||first.completion||{};
+        const _fw = first.responder||first.backup||first.tire||first.completion||{};
         const _fwUnit = _fw.unit||_fw.by||'';
-        subEl.textContent = `${first.backup?'🆘 ':''}${first.completion?'📋 ':''}BC-${String(_fwUnit).replace(/^BC-?/i,'')} ${_fw.name||''}${pendingItems.length>1?' + '+(pendingItems.length-1)+' more':''} · Tap to review`;
+        subEl.textContent = `${first.backup?'🆘 ':''}${first.tire?'🛞 ':''}${first.completion?'📋 ':''}BC-${String(_fwUnit).replace(/^BC-?/i,'')} ${_fw.name||''}${pendingItems.length>1?' + '+(pendingItems.length-1)+' more':''} · Tap to review`;
       }
     } else {
       globalEl.style.display = 'none';
@@ -9532,6 +9541,13 @@ function renderPendingRespondersBanner(targetEl) {
       </div>
       ${pendingItems.map((item) => {
         const call = item.call;
+        if(item.tire) return `<div style="background:rgba(230,196,99,.18);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(230,196,99,.45);border-radius:10px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:8px;">
+            <div style="flex:1;min-width:0;">
+              <div style="font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);">🛞 BC-${_normU(item.tire.unit)} ${item.tire.name||''} asks to add an EZ Spare</div>
+              <div style="font-size:11px;color:rgba(255,255,255,.7);">(#${call.callNum||''}) ${_tireAskText(item.tire)}</div>
+            </div>
+            <button data-tireask onclick="openEzSpareFitment('${call.id}',false,true)" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 14px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">Review</button>
+          </div>`;
         if(item.completion){
           const cr=item.completion;
           return `<div style="background:rgba(124,58,237,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(167,139,250,.4);border-radius:10px;padding:10px 12px;margin-bottom:6px;display:flex;align-items:center;gap:8px;">
@@ -9650,7 +9666,7 @@ function renderHome() {
   const pendingCount = ['admin','dispatch'].includes(SESSION.role)
     ? (STATE.calls||[]).reduce((s,c)=>{
         if(c.status==='done'||c.status==='draft'||c.status==='cancelled') return s;
-        return s + ((c.pendingResponders||[]).length) + ((c.pendingBackups||[]).length) + (c.completionRequest?1:0);
+        return s + ((c.pendingResponders||[]).length) + ((c.pendingBackups||[]).length) + (_tireAsk(c)?1:0) + (c.completionRequest?1:0);
       },0)
     : 0;
   const pendCard = document.getElementById('hs-pending-card');
@@ -10791,13 +10807,13 @@ const _etaCallsNow = () => (STATE.calls||[]).some(c=>c.status!=='done'&&c.status
 // Our own short explanation before iPhone's question (Dec 18 2026). cobc_loc = {s:'yes'|'later'|'off', until}
 // 'later' = they tapped Not now (no location asked until then); 'off' = iPhone said Don't Allow (banner on Open Calls).
 function _locPref(){ try{ return JSON.parse(localStorage.getItem('cobc_loc')||'null')||{}; }catch(e){ return {}; } }
-function _locSet(s, days){ try{ localStorage.setItem('cobc_loc', JSON.stringify({ s, until: days ? Date.now()+days*86400000 : 0 })); }catch(e){} try{ _locBanner(); }catch(e){} }
+function _locSet(s, days){ const was=_locPref().s; try{ localStorage.setItem('cobc_loc', JSON.stringify({ s, until: days ? Date.now()+days*86400000 : 0 })); }catch(e){} try{ _locBanner(); }catch(e){} if(was!==s) setTimeout(maybePromptLiveShare,0); }
 function _locWaiting(){ const p=_locPref(); return p.s==='later' && p.until>Date.now(); }
 function _locDenied(err){ if(err && err.code===1){ _locSet('off'); } }
 // What the member lets the app use location for (owner, Dec 23 2026). This phone only.
 const _LOC_USES=[
   ['drive','Show my drive time to calls','The "Your ETA" pill on each call, and your suggested ETA.'],
-  ['share','Let dispatch ask to see me on a call','You will have to approve every time a dispatcher wants to track you. Off means you are never asked.'],
+  ['share','Let dispatch ask to see me on a call','You will have to approve every time a dispatcher wants to track you. Off means you are never asked, and dispatch sees "Location off".'],
   ['scene','Mark me on scene by itself','When you reach the call, so you don\'t have to tap.']];
 function _locSettings(){ try{ return JSON.parse(localStorage.getItem('cobc_settings')||'{}')||{}; }catch(e){ return {}; } }
 function _locUse(k){ const s=_locSettings(); return k==='share' ? s.locationSharing!==false : (s.locUse||{})[k]!==false; }
@@ -10815,6 +10831,7 @@ function _locUseSet(k,v){
   } else {
     if(k==='share' && !v) Object.keys(_locationWatchers||{}).forEach(id=>stopLocationSharing(id));   // takes my dot off dispatch's map right away
     try{ syncLocationWatchers(); }catch(e){}
+    setTimeout(maybePromptLiveShare,0);
   }
   try{ _locBanner(); }catch(e){}
   if(v && _locPref().s!=='yes' && navigator.geolocation) navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); try{ startAutoETA(); fillCardETAs(); }catch(e){} }, err=>{ _locDenied(err); try{ renderSettingsTab(); showToast('Location is off on this phone. Turn it on in the phone settings.'); }catch(e){} }, { timeout:10000 });
@@ -10869,8 +10886,8 @@ function _locIntro(){
       <button class="metal-gold" id="locIntroYes" style="width:100%;margin-top:18px;padding:14px;border-radius:12px;font-size:16px;font-weight:800;cursor:pointer;">Turn on</button>
       <button id="locIntroNo" style="width:100%;margin-top:8px;padding:11px;background:transparent;border:none;color:rgba(255,255,255,.55);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit;">Not now</button></div>`;
     const close=()=>{ if(el.parentNode) el.parentNode.removeChild(el); };
-    el.querySelector('#locIntroYes').onclick=()=>{ close(); _locSet('yes');
-      navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); _locChoices(); }, err=>_locDenied(err), { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
+    el.querySelector('#locIntroYes').onclick=()=>{ close(); window._locTurningOn=Date.now(); _locSet('yes');   // one question at a time: the choices come first
+      navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locSet('yes'); _locChoices(); window._locTurningOn=0; }, err=>{ window._locTurningOn=0; _locDenied(err); }, { enableHighAccuracy:true, maximumAge:30000, timeout:15000 }); };
     el.querySelector('#locIntroNo').onclick=()=>{ close(); _locSet('later', 3); };
     document.body.appendChild(el);
   };
@@ -11301,7 +11318,7 @@ function renderCalls() {
   const _pcount = ['admin','dispatch'].includes(SESSION.role)
     ? (STATE.calls||[]).reduce((s,c)=>{
         if(c.status==='done'||c.status==='draft'||c.status==='cancelled') return s;
-        return s + ((c.pendingResponders||[]).length) + ((c.pendingBackups||[]).length) + (c.completionRequest?1:0);
+        return s + ((c.pendingResponders||[]).length) + ((c.pendingBackups||[]).length) + (_tireAsk(c)?1:0) + (c.completionRequest?1:0);
       },0) : 0;
   if(dsPendNum) dsPendNum.textContent = _pcount;
   if(dsPendCard) dsPendCard.style.display = 'none'; // stub — kept for compat
@@ -13732,6 +13749,10 @@ function tryOpenPendingDeepLink() {
 // EZ Spare Protocol pop-up (owner, Dec 14 2026). Change the amounts here.
 // zelle = number/email to show, qr = image file name (like donate-qr.png). Both empty = the pop-up says "Upcoming".
 const EZ_SPARE_PROTOCOL = { local:'$250', out:'$500', zelle:'', qr:'' };
+// A member's tire lookup waiting for dispatch: call.ezSpareAsk = {unit,name,size,fit,at}. Nothing goes on the call until dispatch adds it.
+function _tireAsk(call){ const a=call&&call.ezSpareAsk; return a&&a.unit&&a.fit&&(call.status==='active'||call.status==='open')?a:null; }
+function _tireCar(f){ return [f.year,String(f.make||'').replace(/_/g,' '),String(f.model||'').trim(),f.option].filter(Boolean).join(' '); }
+function _tireAskText(a){ return [a.size,_tireCar(a.fit||{})].filter(Boolean).join(' · '); }
 function _isEzSpareCall(call){ return !!(call && (call.noSpareAction==='ezspare' || call.ezSpareFitment)); }
 // Call-card button: members on the call + dispatch, while the call is open/active.
 function _ezProtoCardBtn(call){
@@ -13871,6 +13892,13 @@ function _openCallDetailInner(id) {
     });
   }
 
+  // ── EZ Spare a member asked to add (owner, Dec 25 2026) ──
+  { const ta=_tireAsk(call); if(ta) html+=`<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:11px 14px;margin-bottom:8px;">
+      <div style="font-size:14px;font-weight:700;color:#1f2937;">🛞 BC-${_normU(ta.unit)} ${ta.name||''} asks to add an EZ Spare</div>
+      <div style="font-size:12px;color:#6b7280;margin-top:2px;">${_tireAskText(ta)}</div>
+      ${isDispatch?`<button data-tireask onclick="openEzSpareFitment('${id}',false,true)" style="width:100%;margin-top:9px;padding:11px;background:var(--green);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">Review</button>`:'<div style="font-size:12px;color:#92400e;font-weight:600;margin-top:4px;">⏳ Waiting for dispatch</div>'}
+    </div>`; }
+
   // ── Approved Responders ──
   const resp=call.responders||[];
   html+=`<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 8px;"><div class="section-label" style="margin:0;">✅ Responders (${resp.length})</div><div id="detail-eta-${call.id}" style="display:none;flex-shrink:0;"></div></div>`;
@@ -13955,7 +13983,8 @@ function _openCallDetailInner(id) {
   // Missing Person not yet dispatched: keep the screen to the details + the approval box (Nov 2026)
   const _mpDraft = call.type==='missing_person' && call.status==='draft';
   if(call.address && !_mpDraft) html+=`<button class="btn-sm btn-ghost" onclick="openMaps('${escapeHTML(String((call.address||'')+' '+(call.town||'')+' NJ').replace(/\\/g,'').replace(/'/g,'’'))}')">🗺 Navigation</button>`;
-  if(!_isEzSpareCall(call) && !_mpDraft) html+=`<button class="btn-sm btn-ghost" id="ezProtoSm" onclick="openEzSpareProtocol()">🛞 EZ Spare Protocol</button>`;
+  // Only on tire calls (owner, Dec 25 2026); it is always in Info too.
+  if(!_isEzSpareCall(call) && ['flat_tire_spare','flat_tire_no_spare'].includes(call.type)) html+=`<button class="btn-sm btn-ghost" id="ezProtoSm" onclick="openEzSpareProtocol()">🛞 EZ Spare Protocol</button>`;
   // Dispatch tab: the caller's phone is a tappable row in the details above (owner, Dec 7 2026); members keep the button.
   if(false) html+=`<button class="btn-sm btn-ghost" onclick="callCaller('${String(call.phone).replace(/'/g,'')}','${String(call.caller||'').replace(/'/g,'')}')">📞 Call caller</button>`;
   // Share my location — for approved responders who are on their way
@@ -13970,6 +13999,8 @@ function _openCallDetailInner(id) {
   }
   if(_iAmApprovedDetail && call.status!=='done') html+=`<button class="btn-sm" style="background:#25d366;color:#fff;border:none;" onclick="shareMyLocationOnCall('${id}')">📍 Send Live Location</button>`;
 
+  // Members on a tire call: same tire lookup, but they always confirm the car first (owner, Dec 25 2026).
+  if(!isDispatch && ['flat_tire_spare','flat_tire_no_spare'].includes(call.type) && (call.status==='open'||call.status==='active')) html+=`<button class="btn-sm" id="ezFindBtn" style="background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0f2540;border:none;font-weight:800;" onclick="openEzSpareFitment('${id}',true)">🛞 Find EZ Spare</button>`;
   if(isDispatch && !_mpDraft) {
     if(['flat_tire_spare','flat_tire_no_spare'].includes(call.type) && call.status!=='draft') html+=`<button class="btn-sm" style="background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0f2540;border:none;font-weight:800;" onclick="openEzSpareFitment('${id}')">🛞 EZ Spare Fit</button>`;
     if(call.status==='draft') html+=``;
@@ -15098,7 +15129,10 @@ function _watchCallLocs(callId){
   if(!callId || _locSubs[callId] || typeof firebase==='undefined') return;
   try{
     _locSubs[callId]=firebase.firestore().collection('calls').doc(String(callId)).collection('locs').onSnapshot(snap=>{
-      const m={}; snap.forEach(d=>{ m[d.id]=d.data(); }); window._liveLocs[callId]=m;
+      const m={}, old=window._liveLocs[callId]||{}; snap.forEach(d=>{ m[d.id]=d.data(); }); window._liveLocs[callId]=m;
+      try{ const c=(STATE.calls||[]).find(x=>x.id===callId), offs=Object.keys(m).filter(u=>{ const a=c&&c.locAsk&&c.locAsk[u]; return m[u].ans==='off' && a && _normU(a.by)===_normU(SESSION.unit) && m[u].ansAt!==(old[u]||{}).ansAt && Date.now()-a.at<600000 && Date.now()-m[u].ansAt<60000; });
+        if(offs.length && _isRealDispatchRole()) showToast('📍 '+offs.map(u=>'BC-'+u).join(', ')+': location is off on their phone'); }catch(e){}
+      try{ const s=document.getElementById('locAskSheet'); if(s && s._call===callId) s._paint(); }catch(e){}
       try{ if(_liveMapCallId===callId) _refreshLiveMap(); }catch(e){}
       try{
         const dm=document.getElementById('callDetailModal');
@@ -15114,7 +15148,8 @@ function _sweepCallLocs(){
     const dm=document.getElementById('callDetailModal');
     Object.keys(_locSubs).forEach(id=>{
       const detailOpen=dm && !dm.classList.contains('hidden') && window._openDetailId===id;
-      if(!detailOpen && _liveMapCallId!==id) _unwatchCallLocs(id);
+      const c=(STATE.calls||[]).find(x=>x.id===id), waiting=c && c.status==='active' && Object.values(c.locAsk||{}).some(a=>a && _normU(a.by)===_normU(SESSION&&SESSION.unit) && Date.now()-a.at<300000);   // I just asked: stay on the line for the answer
+      if(!detailOpen && _liveMapCallId!==id && !waiting) _unwatchCallLocs(id);
     });
   }catch(e){}
 }
@@ -15139,7 +15174,31 @@ function _locationSharingEnabled(){
 // A dispatcher asks from the Live Map (Ask one, or Ask all): call.locAsk[unit]={at,by}. The answer sits in the member's own dot record
 // (calls/{id}/locs/{unit}): a location = sharing, ans:'no' = said no or tapped Stop, ans:'off' = turned off on their phone.
 const _locKey = u => String(_normU(u)).replace(/[^A-Za-z0-9_-]/g,'');
-function _locAnswer(callId,ans){ try{ firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(String(SESSION.unit).replace(/^BC-?/i,'')).set({ans,ansAt:Date.now()}).catch(()=>{}); }catch(e){} }
+function _locAnswer(callId,ans,fail){ try{ firebase.firestore().collection('calls').doc(String(callId)).collection('locs').doc(String(SESSION.unit).replace(/^BC-?/i,'')).set({ans,ansAt:Date.now()}).catch(()=>{ if(fail) fail(); }); }catch(e){ if(fail) fail(); } }
+// Location off on this phone → dispatch sees "Location off" by this member's name right away: as soon as they are on the call,
+// and again if a dispatcher asks (owner, Dec 25 2026). Turned back on → that note is taken away. Never sends a location.
+function _locIsOff(){ return !navigator.geolocation || !_locationSharingEnabled() || _locPref().s!=='yes'; }
+function _locOffSync(){
+  try{
+    if(!SESSION || !SESSION.unit) return;
+    const me=_normU(SESSION.unit), key='cobc_loc_off_'+me, off=_locIsOff(), chose=!_locationSharingEnabled() || !!_locPref().s;
+    let m={}; try{ m=JSON.parse(localStorage.getItem(key)||'{}')||{}; }catch(e){}
+    const was=JSON.stringify(m), live={};
+    const put=()=>{ try{ localStorage.setItem(key,JSON.stringify(m)); }catch(e){} };
+    (STATE.calls||[]).forEach(c=>{
+      if(!c || c.status!=='active' || !(c.responders||[]).some(r=>_normU(r.unit)===me && !_isOnScene(r))) return;
+      live[c.id]=1; const a=_locAskOf(c,SESSION.unit), k=a?a.at:1, x=_locOkFor(c.id);
+      if(off){
+        if(m[c.id]===k || (!a && (!chose || m[c.id] || (x && x.v===false)))) return;
+        m[c.id]=k; _locAnswer(c.id,'off',()=>{ delete m[c.id]; put(); clearTimeout(window._locLater); window._locLater=setTimeout(maybePromptLiveShare,5000); });
+      } else if(m[c.id]){
+        delete m[c.id]; firebase.firestore().collection('calls').doc(String(c.id)).collection('locs').doc(String(SESSION.unit).replace(/^BC-?/i,'')).delete().catch(()=>{});
+      }
+    });
+    if((STATE.calls||[]).length) Object.keys(m).forEach(id=>{ if(!live[id]) delete m[id]; });
+    if(JSON.stringify(m)!==was) put();
+  }catch(e){ console.warn('location off note',e); }
+}
 function _locAskOf(call,unit){ const a=call&&call.locAsk&&call.locAsk[_locKey(unit)]; return a && Date.now()-a.at<_LOC_SHARE_MS ? a : null; }
 // Where each responder stands, for the Live Map: live | no | off | asked | none
 function _locState(call,rsp){
@@ -15160,14 +15219,14 @@ function _locAskSend(callId, unit){
   showToast('Asked '+list.map(r=>'BC-'+_locKey(r.unit)).join(', '));
   try{ _refreshLiveMap(); }catch(e){}
 }
-// ✓ = approved. Anyone who hasn't approved shows nothing (owner, Dec 23 2026): no "said no", no "waiting".
+// ✓ = approved. Location turned off = "Location off" (owner, Dec 25 2026). Anyone else who hasn't approved shows nothing (owner, Dec 23 2026): no "said no", no "waiting".
 function _locAskBtn(call,r){ const st=_locState(call,r), a=_locAskOf(call,r.unit); return st==='none'?'Ask':st==='asked'&&a&&Date.now()-a.at>120000?'Ask again':''; }
 const _LOC_ASK_NOTE='If someone joins later, they are not asked by themselves. Tap Ask next to their name.';
 function _locAskRows(call){
   const l=_locAskable(call); if(!l.length) return '';
   const free=l.filter(r=>_locState(call,r)==='none').length, B='border:none;border-radius:8px;background:#2563eb;color:#fff;font-size:12.5px;font-weight:800;padding:7px 14px;cursor:pointer;font-family:inherit;';
   return '<div id="locAskBox" style="flex-basis:100%;font-size:13px;font-weight:700;color:#1f2937;"><div style="display:flex;align-items:center;gap:8px;"><span style="flex:1;">📍 Location requests</span>'+(free>1?`<button type="button" onclick="_locAskSend('${call.id}')" style="${B}">Ask all ${free}</button>`:'')+'</div>'
-    +l.map(r=>{ const k=_locKey(r.unit), b=_locAskBtn(call,r); return `<div data-u="${k}" style="display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid #e5e7eb;"><span style="flex:1;">BC-${k}${_locState(call,r)==='live'?' <span style="color:#16a34a;" aria-label="approved">✓</span>':''}</span>${b?`<button type="button" onclick="_locAskSend('${call.id}','${k}')" style="${B}">${b}</button>`:''}</div>`; }).join('')
+    +l.map(r=>{ const k=_locKey(r.unit), b=_locAskBtn(call,r); return `<div data-u="${k}" style="display:flex;align-items:center;gap:8px;min-height:36px;border-top:1px solid #e5e7eb;"><span style="flex:1;">BC-${k}${_locState(call,r)==='live'?' <span style="color:#16a34a;" aria-label="approved">✓</span>':''}</span>${_locState(call,r)==='off'?'<span data-off style="color:#b45309;font-weight:700;">Location off</span>':''}${b?`<button type="button" onclick="_locAskSend('${call.id}','${k}')" style="${B}">${b}</button>`:''}</div>`; }).join('')
     +`<div style="font-size:12px;font-weight:500;color:#6b7280;line-height:1.4;padding-top:6px;border-top:1px solid #e5e7eb;">${_LOC_ASK_NOTE}</div></div>`;
 }
 // Opening the Live Map asks the DISPATCHER first: whom to send a request to. Nothing goes out until they tap.
@@ -15178,17 +15237,17 @@ function _locAskSheet(callId){
   const ov=document.createElement('div'); ov.id='locAskSheet'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
   ov.style.cssText='position:fixed;inset:0;z-index:100010;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:22px;';
   const nm=r=>{ const m=(STATE.members||[]).find(x=>_normU(x.unit)===_normU(r.unit)); return escapeHTML((m?((m.first||m.firstName||'')+' '+(m.last||m.lastName||'')).trim():'')||r.name||''); };
-  const paint=()=>{ const w=wait(); if(all.length && !w.length){ setTimeout(()=>ov.remove(),700); }
+  const paint=tap=>{ const w=wait(); if(tap && all.length && !w.length){ setTimeout(()=>ov.remove(),700); }
     ov.innerHTML=`<div style="width:100%;max-width:340px;max-height:80vh;overflow-y:auto;background:linear-gradient(170deg,#26210f,#121110 60%);border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:18px 16px;color:#fff;">
       <div style="font-size:17px;font-weight:800;">📍 Ask to see their location?</div>
       <div style="font-size:13px;color:rgba(255,255,255,.7);line-height:1.4;margin:4px 0 8px;">They get an alert and choose. A ✓ means they approved. Only for this call.</div>
-      ${all.map(r=>{ const st=_locState(call,r), k=_locKey(r.unit); return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">BC-${k} <span style="font-weight:500;color:rgba(255,255,255,.65);">${nm(r)}</span></div>${st==='live'?'<span style="font-size:17px;font-weight:800;color:#86efac;" aria-label="approved">✓</span>':_locAskBtn(call,r)?`<button type="button" data-ask="${k}" style="border:none;border-radius:9px;background:#2563eb;color:#fff;font-size:13px;font-weight:800;padding:8px 18px;cursor:pointer;font-family:inherit;">${_locAskBtn(call,r)}</button>`:''}</div>`; }).join('')}
+      ${all.map(r=>{ const st=_locState(call,r), k=_locKey(r.unit); return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(255,255,255,.12);"><div style="flex:1;min-width:0;font-size:14px;font-weight:700;">BC-${k} <span style="font-weight:500;color:rgba(255,255,255,.65);">${nm(r)}</span></div>${st==='live'?'<span style="font-size:17px;font-weight:800;color:#86efac;" aria-label="approved">✓</span>':st==='off'?'<span data-off style="font-size:13px;font-weight:700;color:#fcd34d;">Location off</span>':_locAskBtn(call,r)?`<button type="button" data-ask="${k}" style="border:none;border-radius:9px;background:#2563eb;color:#fff;font-size:13px;font-weight:800;padding:8px 18px;cursor:pointer;font-family:inherit;">${_locAskBtn(call,r)}</button>`:''}</div>`; }).join('')}
       ${w.length>1?`<button type="button" data-ask="*" class="metal-gold" style="width:100%;margin-top:12px;padding:12px;border-radius:12px;font-size:15px;font-weight:800;cursor:pointer;">Ask all ${w.length}</button>`:''}
       <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.4;margin-top:10px;">${_LOC_ASK_NOTE}</div>
       <button type="button" data-x style="width:100%;margin-top:8px;padding:10px;background:none;border:none;color:rgba(255,255,255,.65);font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;">${w.length?'Just show the map':'Done'}</button></div>`;
     ov.querySelector('[data-x]').onclick=()=>ov.remove();
-    ov.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{ _locAskSend(callId, b.dataset.ask==='*'?null:b.dataset.ask); paint(); }); };
-  paint(); document.body.appendChild(ov);
+    ov.querySelectorAll('[data-ask]').forEach(b=>b.onclick=()=>{ _locAskSend(callId, b.dataset.ask==='*'?null:b.dataset.ask); paint(true); }); };
+  ov._call=callId; ov._paint=paint; paint(); document.body.appendChild(ov);
 }
 const _LOC_SHARE_MS = 30*60000;    // a yes lasts 30 minutes; after that dispatch has to ask again (owner, Dec 23 2026)
 const _LOC_MAX_MS = 2*3600*1000;   // how long a no, and "mark me on scene by itself", count for a call
@@ -15357,18 +15416,17 @@ async function _writeLiveLocation(callId, lat, lng){
 // prompt is the real privacy gate. Replaces the buried Settings-only toggle.
 let _liveSharePromptOpen = false;
 function maybePromptLiveShare(){
-  if (_liveSharePromptOpen || document.getElementById('locChoices') || document.getElementById('locIntro')) return;
   if (!SESSION || !SESSION.unit) return;
+  if (document.getElementById('locChoices') || document.getElementById('locIntro') || Date.now()-(window._locTurningOn||0)<20000){ clearTimeout(window._locLater); window._locLater=setTimeout(maybePromptLiveShare,2000); return; }   // still choosing: look again, so dispatch always gets an answer
+  _locOffSync();
+  if (_liveSharePromptOpen) return;
   // Only when a dispatcher asked (owner, Dec 23 2026). Being added to a call never brings this up.
   const call = (STATE.calls||[]).find(c => {
     if(c.status!=='active' || !(c.responders||[]).some(r => _normU(r.unit)===_normU(SESSION.unit) && !_isOnScene(r))) return false;
     const a=_locAskOf(c,SESSION.unit), x=_locOkFor(c.id); return !!a && (!x || x.v===undefined || (x.v && a.at>x.t && !_locMaySend(c)));
   });
   if (!call) return;
-  if (!navigator.geolocation || !_locationSharingEnabled() || _locPref().s!=='yes'){   // turned off on this phone: tell the dispatcher, don't bother the member
-    const k=call.id+'|'+_locAskOf(call,SESSION.unit).at; if(window._locOffSent!==k){ window._locOffSent=k; _locAnswer(call.id,'off'); }
-    return;
-  }
+  if (_locIsOff()) return;   // turned off on this phone: _locOffSync told the dispatcher, don't bother the member
   _liveSharePromptOpen = true;
 
   const typeLabel = cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
@@ -27079,13 +27137,15 @@ function fmtMemberBadgeD(memberStr) {
   const setBody = h => { const b=body(); if(b) b.innerHTML=h; };
   const vehLabel = c => [c.carYear,(c.carMake||'').replace(/_/g,' '),c.carModel].filter(Boolean).join(' ');
 
-  window.openEzSpareFitment = function(arg){
+  window.openEzSpareFitment = function(arg, confirmCar, review){
     let c, callId=null;
     if(typeof arg==='string'){ c = STATE.calls.find(x=>x.id===arg); if(!c) return; callId=arg; }
     else if(arg && typeof arg==='object'){ c = arg; callId = arg.id||null; }
     else return;
-    const saved = (callId && c.ezSpareFitment) ? c.ezSpareFitment : null;
-    st = { callId, fromSaved:!!saved, lookupOnly:!!(arg&&arg._lookup),
+    const ask = callId && confirmCar!==true && isDispatchRole() ? _tireAsk(c) : null;   // dispatch: a member's result to check first
+    if(review && !ask){ showToast('Already answered'); return; }
+    const saved = ask ? ask.fit : (callId && c.ezSpareFitment) ? c.ezSpareFitment : null;
+    st = { callId, review:ask, confirm:!!callId && (confirmCar===true || !isDispatchRole()), fromSaved:!!saved, lookupOnly:!!(arg&&arg._lookup),
       year:(saved&&saved.year)||(c.carYear?String(c.carYear):''),
       make:(saved&&saved.make)||'', model:(saved&&saved.model)||'', option:(saved&&saved.option)||'',
       spec: saved };
@@ -27137,7 +27197,8 @@ function fmtMemberBadgeD(memberStr) {
     if(!md) return showPicker(c, {makes, models});
     st.model = md;
     const opts = extract(await api('/api/get-options', st.year, mk, md));
-    if(opts.length>1) return showPicker(c, {makes, models, opts});
+    if(opts.length===1) st.option = iVal(opts[0]);
+    if(opts.length>1 || st.confirm) return showPicker(c, {makes, models, opts});
     st.option = opts.length===1 ? iVal(opts[0]) : '';
     await showInfo();
   }
@@ -27151,6 +27212,8 @@ function fmtMemberBadgeD(memberStr) {
     }catch(e){ showErr(e); }
   }
 
+  // Dispatch / admin put it on the call. A member on the call can only ask dispatch to (the database checks the same).
+  const canSave = ()=>{ if(!st.confirm || _isRealDispatchRole()) return true; const c=call(); return !!(c && c.status==='active' && (c.responders||[]).some(r=>_normU(r.unit)===_normU(SESSION.unit))); };
   function renderSpec(s){
     if(!s) return '<div class="ezf-err">No fitment data found for this vehicle.</div>';
     const c = call() || {};
@@ -27177,14 +27240,24 @@ function fmtMemberBadgeD(memberStr) {
       }
     }
     let buttons='';
-    if(st.callId){
+    const mine = st.confirm && !_isRealDispatchRole(), wait = mine && _tireAsk(c);
+    if(st.review){
+      buttons = `<button class="ezf-save" id="ezfAdd" onclick="ezfAnswer(true)">✓ Add to call</button>${document.getElementById('ezfYear')?'':'<button class="ezf-relookup" id="ezfChange" onclick="ezfChangeCar()" style="margin-top:8px;">✏️ Change the car</button>'}<button class="ezf-relookup" id="ezfNo" onclick="ezfAnswer(false)" style="margin-top:8px;">✕ Don't add</button>`;
+    } else if(mine && wait && _normU(wait.unit)!==_normU(SESSION.unit)){
+      buttons = `<div class="ezf-note" style="margin:4px 0 0;">⏳ BC-${_normU(wait.unit)} already asked dispatch to add a tire.</div>`;
+    } else if(mine && wait && wait.fit.year===st.year && wait.fit.model===st.model && (wait.fit.option||'')===(st.option||'')){
+      buttons = '<div class="ezf-note" id="ezfWait" style="margin:4px 0 0;">⏳ Waiting for dispatch to add it to the call.</div>';
+    } else if(mine && !st.fromSaved){
+      buttons = s.size_1&&canSave()?`<button class="ezf-save" id="ezfAsk" onclick="ezfAskDispatch()">Ask dispatch to add it to the call</button>`:'';
+    } else if(st.callId){
       buttons = st.fromSaved
         ? `<button class="ezf-relookup" onclick="ezfRelookup()">↻ Look up again</button>`
-        : (s.size_1?`<button class="ezf-save" onclick="ezfSaveToCall()">💾 Save to call</button>`:'');
+        : (s.size_1&&canSave()?`<button class="ezf-save" onclick="ezfSaveToCall()">💾 Save to call</button>`:'');
     } else if(!st.lookupOnly) {
       buttons = s.size_1?`<button class="ezf-save" onclick="ezfApplyToForm()">💾 Save to call</button>`:'';
     }
     return `
+      ${st.review?`<div class="ezf-note" style="margin-bottom:10px;"><b>BC-${_normU(st.review.unit)}${st.review.name?' '+st.review.name:''}</b> looked this up. Check the car before you add it.</div>`:''}
       ${resolved?`<div class="ezf-resolved">${resolved}</div>`:''}
       ${availBlock}
       <div class="ezf-card">
@@ -27223,7 +27296,7 @@ function fmtMemberBadgeD(memberStr) {
   function showPicker(c, lists){
     lists = lists||{};
     const years=[]; const cy=new Date().getFullYear()+1; for(let y=cy;y>=1995;y--) years.push(String(y));
-    const note = (st.make && st.model) ? 'Multiple trims for this vehicle — pick the trim to get the exact kit.' : 'Confirm this vehicle’s details to pull the exact kit.';
+    const note = st.confirm ? 'Check the car. The year and trim decide which tire fits.' : (st.make && st.model) ? 'Multiple trims for this vehicle — pick the trim to get the exact kit.' : 'Confirm this vehicle’s details to pull the exact kit.';
     setBody(`
       <div class="ezf-note">${note}</div>
       <div class="ezf-fields">
@@ -27234,10 +27307,17 @@ function fmtMemberBadgeD(memberStr) {
       </div>
       <div id="ezfResult"></div>`);
     const yEl=document.getElementById('ezfYear'), mEl=document.getElementById('ezfMake'), dEl=document.getElementById('ezfModel'), tEl=document.getElementById('ezfTrim');
-    yEl.onchange = async ()=>{ st.year=yEl.value; st.make=st.model=st.option=''; resetSel(mEl,'Make'); resetSel(dEl,'Model'); resetSel(tEl,'Trim / Option'); clearResult(); if(st.year) await loadInto(mEl,'Make','/api/get-makes',st.year); };
-    mEl.onchange = async ()=>{ st.make=mEl.value; st.model=st.option=''; resetSel(dEl,'Model'); resetSel(tEl,'Trim / Option'); clearResult(); if(st.make) await loadInto(dEl,'Model','/api/get-models',st.year,st.make); };
-    dEl.onchange = async ()=>{ st.model=dEl.value; st.option=''; resetSel(tEl,'Trim / Option'); clearResult(); if(!st.model) return; const opts=await loadInto(tEl,'Trim / Option','/api/get-options',st.year,st.make,st.model); if(opts.length===1){ tEl.value=iVal(opts[0]); st.option=tEl.value; await showInfoInResult(); } };
-    tEl.onchange = async ()=>{ st.option=tEl.value; if(!st.option){ clearResult(); return; } await showInfoInResult(); };
+    let optN = (lists.opts||[]).length;
+    // Member: nothing is looked up until they tap that the car is right.
+    const ready = ()=>{ const r=document.getElementById('ezfResult'); if(!r) return;
+      r.innerHTML = (st.year && st.make && st.model && (st.option || !optN)) ? '<button class="ezf-save" id="ezfConfirm" onclick="ezfRetryResult()">Yes, this is the car. Find the tire</button>' : (st.model && optN>1 ? '<div class="ezf-note" style="margin:4px 0 0;">Pick the trim to continue.</div>' : ''); };
+    yEl.onchange = async ()=>{ st.year=yEl.value; st.make=st.model=st.option=''; resetSel(mEl,'Make'); resetSel(dEl,'Model'); resetSel(tEl,'Trim / Option'); clearResult(); if(!st.year) return;
+      const y=st.year, l=await loadInto(mEl,'Make','/api/get-makes',y); const m=c&&c.carMake&&st.year===y&&!st.make?matchVal(l,String(c.carMake).replace(/_/g,' ')):null; if(m){ mEl.value=m; await mEl.onchange(); } };
+    mEl.onchange = async ()=>{ st.make=mEl.value; st.model=st.option=''; resetSel(dEl,'Model'); resetSel(tEl,'Trim / Option'); clearResult(); if(!st.make) return;
+      const k=st.year+st.make, l=await loadInto(dEl,'Model','/api/get-models',st.year,st.make); const same=c&&c.carMake&&matchVal([st.make],String(c.carMake).replace(/_/g,' ')); const m=same&&c.carModel&&st.year+st.make===k&&!st.model?matchVal(l,c.carModel):null; if(m){ dEl.value=m; await dEl.onchange(); } };
+    dEl.onchange = async ()=>{ st.model=dEl.value; st.option=''; resetSel(tEl,'Trim / Option'); clearResult(); if(!st.model) return; const k=st.year+st.make+st.model, opts=await loadInto(tEl,'Trim / Option','/api/get-options',st.year,st.make,st.model); if(st.year+st.make+st.model!==k) return; optN=opts.length; if(opts.length===1){ tEl.value=iVal(opts[0]); st.option=tEl.value; if(!st.confirm) await showInfoInResult(); } if(st.confirm) ready(); };
+    tEl.onchange = async ()=>{ st.option=tEl.value; if(st.confirm){ ready(); return; } if(!st.option){ clearResult(); return; } await showInfoInResult(); };
+    if(st.confirm) ready();
   }
 
   async function showInfoInResult(){
@@ -27257,9 +27337,42 @@ function fmtMemberBadgeD(memberStr) {
   window.ezfRetry = function(){ const c=call(); if(!c) return; st.make=st.model=st.option=''; shell(c); autoResolve(c).catch(showErr); };
   window.ezfRetryResult = function(){ showInfoInResult(); };
 
-  window.ezfSaveToCall = function(){
+  const fitNow = ()=> JSON.parse(JSON.stringify(Object.assign({}, st.spec, { year:st.year||null, make:st.make||null, model:st.model||null, option:st.option||null, at:Date.now() })));
+  const callRef = id => firebase.firestore().collection('calls').doc(String(id));
+  // Member → dispatch: "please add this tire". Only the request is saved, and we say so only once it really is.
+  window.ezfAskDispatch = async function(){
+    const c=call(), b=document.getElementById('ezfAsk'); if(!c || !st.spec || !b || b.disabled) return; b.disabled=true; b.textContent='Sending…';
+    const fit=fitNow(), ask={ unit:String(SESSION.unit), name:String(SESSION.name||''), size:String(fit.size_1||''), fit, at:Date.now() };
+    try{ await callRef(c.id).update({ ezSpareAsk:ask, updatedAt:Date.now() }); }
+    catch(e){ console.warn('[EZ Spare] ask',e); b.disabled=false; b.textContent='Ask dispatch to add it to the call'; const m=document.getElementById('ezfMsg'); if(m) m.innerHTML='<div class="ezf-err">Could not send it. Try again, or tell dispatch the size: '+ask.size+'</div>'; return; }
+    (call()||c).ezSpareAsk=ask; { const m=document.getElementById('ezfMsg'); if(m) m.innerHTML=''; } b.outerHTML='<div class="ezf-note" id="ezfWait" style="margin:4px 0 0;">✓ Sent. It goes on the call when dispatch adds it.</div>';
+    _notifyStaff(`Call #${c.callNum||''} | Add EZ Spare?`, `BC-${_normU(SESSION.unit)} asks: ${ask.size}\n${_tireCar(fit)}`, '/cobc-dispatch/?page=dispatch', SESSION.unit);
+    try{ renderCalls(); renderHome(); }catch(e){}
+  };
+  // Dispatch answers. Two dispatchers at once: only the first answer counts.
+  window.ezfAnswer = async function(add){
+    const c=call(), ask=st.review||_tireAsk(c); if(!c || !ask || st.busy) return; if(add && !(st.spec&&st.spec.size_1)) return; st.busy=true;
+    const fit=add?fitNow():null, ref=callRef(c.id); let done=false;
+    try{ done=await firebase.firestore().runTransaction(async tx=>{ const d=(await tx.get(ref)).data()||{}; if(!d.ezSpareAsk || d.ezSpareAsk.at!==ask.at) return false;
+      tx.update(ref, Object.assign({ ezSpareAsk:firebase.firestore.FieldValue.delete(), updatedAt:Date.now() }, add?{ ezSpareFitment:fit, ezSpareSize:String(fit.size_1), ezSpareUnit:null }:{})); return true; }); }
+    catch(e){ console.warn('[EZ Spare] answer',e); st.busy=false; showToast('⚠️ Could not save. Check your signal and try again.'); return; }
+    st.busy=false; hideModal('ezSpareModal'); if(!done){ showToast('Already answered, or the member sent a new one'); return; }
+    const n=call()||c; delete n.ezSpareAsk; if(add){ n.ezSpareFitment=fit; n.ezSpareSize=fit.size_1; }
+    try{ save(); renderCalls(); renderHome(); const dm=document.getElementById('callDetailModal'); if(dm && !dm.classList.contains('hidden') && window._openDetailId===c.id) openCallDetail(c.id); }catch(e){}
+    showToast(add?'EZ Spare '+fit.size_1+' added to the call':'Not added');
+    const same=add && ask.size===fit.size_1 && _tireCar(ask.fit)===_tireCar(fit);
+    sendPush({ target:'unit', unit:_normU(ask.unit), callId:c.id, url:'/cobc-dispatch/', title:`Call #${c.callNum||''} | EZ Spare ${add?'added':'not added'}`, body: add ? (same?'':'Dispatch changed it: ')+fit.size_1+'\n'+_tireCar(fit) : 'Dispatch did not add '+ask.size+'. Check with dispatch.' });
+  };
+  // Member picked the wrong car: same lookup, filled in with what they chose.
+  window.ezfChangeCar = async function(){
+    const c=call()||{}; st.confirm=true; setBody('<div class="ezf-loading">Loading…</div>');
+    try{ const [mk,md,op]=await Promise.all([api('/api/get-makes',st.year),api('/api/get-models',st.year,st.make),api('/api/get-options',st.year,st.make,st.model)]); showPicker(c,{makes:extract(mk),models:extract(md),opts:extract(op)}); }
+    catch(e){ showErr(e); }
+  };
+  window.ezfSaveToCall = async function(){
     const c=call(); if(!c || !st.spec) return;
     const s=st.spec;
+    if(_tireAsk(c) && _isRealDispatchRole()) return ezfAnswer(true);   // answers the member's request at the same time
     c.ezSpareSize = s.size_1 || c.ezSpareSize || null;
     c.ezSpareUnit = null;
     c.ezSpareFitment = Object.assign({}, s, {
