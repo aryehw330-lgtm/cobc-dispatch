@@ -82,7 +82,7 @@ input.input[type="date"]::-webkit-date-and-time-value{text-align:center;}
 #dispatchFilters{align-items:stretch;}
 #dispatchFilters .chip,#dispatchFilters #schedFromDispatchBtn{display:inline-flex;align-items:center;justify-content:center;line-height:1.1;}
 /* Dec 2026: Equipment category + location are drop-downs side by side (no sideways scrolling) */
-#eqCatChips,#eqLocChips{display:block!important;flex:1 1 0;min-width:0;width:auto;overflow:visible!important;margin:0!important;padding:0!important;}
+#eqLocChips{display:block!important;flex:1 1 0;min-width:0;width:auto;overflow:visible!important;margin:0!important;padding:0!important;}
 .eq-filter-select{width:100%;min-width:0;padding:10px 30px 10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.18);
   background:rgba(255,255,255,.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23e6c463' stroke-width='2' fill='none'/%3E%3C/svg%3E") no-repeat right 12px center;
   color:#fff;font:600 14px/1.2 inherit;font-family:inherit;-webkit-appearance:none;appearance:none;text-overflow:ellipsis;}
@@ -108,13 +108,24 @@ select.eq-filter-select.cdd-on{display:none!important;}
 .cdd-clear{background:rgba(255,255,255,.1);color:#fff;}
 .cdd-done{background:linear-gradient(135deg,var(--gold-light,#e6c463),var(--gold-deep,#b8902a));color:#0f2540;}
 
-/* Dec 2026: Equipment status pills. Staff (6 pills): All / Out / In stay narrow and CNC / Missing /
-   Damaged share the rest, so all fit on one line. Responders (3 pills, .eq-mv): original sizes. */
-#eqFilters:not(.eq-mv){display:flex!important;flex-wrap:nowrap!important;gap:5px;overflow:visible!important;}
-#eqFilters:not(.eq-mv) .chip{display:inline-flex;align-items:center;justify-content:center;text-align:center;white-space:nowrap;
-  min-width:0;padding:7px 4px;font-size:clamp(10.5px,3.1vw,13px);}
-#eqFilters:not(.eq-mv) .chip:not(.eq-staff-chip){flex:0 0 auto;padding:7px 9px;}
-#eqFilters:not(.eq-mv) .chip.eq-staff-chip{flex:1 1 auto;}
+/* Checklist status pills: all six fit on one line */
+#chkFilterRow{display:flex!important;flex-wrap:nowrap!important;gap:5px;overflow:visible!important;}
+#chkFilterRow .chip{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;min-width:0;flex:1 1 auto;padding:7px 4px;font-size:clamp(10.5px,3.1vw,13px);}
+/* Equipment items (Dec 25 2026): the count boxes are the filter; one list for everyone */
+#eqStatGrid .stat-card.on{outline:2px solid #e6c463;outline-offset:-1px;}
+.eqr{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);cursor:pointer;}
+.eqr:last-child{border-bottom:none;}
+.eqr>div{flex:1;min-width:0;}
+.eqr b{font-size:14px;font-weight:700;color:#fff;line-height:1.25;}
+.eqr small{display:block;font-size:11.5px;color:rgba(255,255,255,.65);margin-top:2px;line-height:1.35;}
+.eqr small.w{color:#fcd34d;font-weight:700;}
+.eqr button{flex-shrink:0;min-height:38px;padding:7px 12px;border:none;border-radius:9px;font-size:12.5px;font-weight:800;color:#fff;cursor:pointer;font-family:inherit;}
+.eqr button.ok{background:transparent;color:#86efac;border:1.5px solid rgba(34,197,94,.6);}
+#eqFindRow .search-bar{overflow:hidden;border-radius:12px;}
+#eqFindRow .search-bar input{width:100%;min-width:0;box-sizing:border-box;}
+.eqr button.co-in{background:rgba(59,116,232,.32);border:1px solid rgba(122,166,245,.6);}
+.eqr button.co-out{background:rgba(220,38,38,.26);border:1px solid rgba(248,113,113,.55);}
+.eq-box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden;}
 </style>
 <script>
   // Set has-session BEFORE the body parses so the login screen never flashes for
@@ -332,7 +343,6 @@ html.kb-search .page{padding-bottom:75vh!important;}   /* room to keep the searc
 .section-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
 .section-title{font-size:20px;font-weight:700;color:var(--text);letter-spacing:-.4px;}
 .section-sub{font-size:13px;color:var(--text3);margin-top:2px;}
-@media(max-width:345px){#dispatchSubtitle{display:none;}}
 .btn-sm{padding:7px 14px;border-radius:8px;border:none;font-size:13px;font-weight:600;font-family:'DM Sans',sans-serif;cursor:pointer;transition:opacity .15s,transform .1s;}
 .btn-sm:active{opacity:.8;transform:scale(.97);}
 .btn-primary{background:linear-gradient(180deg,#7aa6f5 0%,#3b74e8 48%,#1f57d6 52%,#1746b8 100%);color:#fff;text-shadow:0 1px 1px rgba(0,0,0,.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 4px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.12),0 4px 10px rgba(37,99,235,.3);}
@@ -493,12 +503,6 @@ textarea.input{min-height:80px;resize:vertical;}
 .quick-actions-grid .card:active .qa-emoji{transform:scale(.92);}
 .alert-green{background:#f0fdf4;border:1px solid #bbf7d0;}
 /* Equipment dashboard alerts: dark reddish-black glass */
-#eq-alerts-list .alert-red{background:linear-gradient(135deg,rgba(220,38,38,.45),rgba(60,0,0,.92))!important;border:1.5px solid rgba(239,68,68,.7)!important;box-shadow:0 2px 18px rgba(220,38,38,.3);}
-#eq-alerts-list .alert-amber{background:linear-gradient(135deg,rgba(217,119,6,.45),rgba(60,25,0,.92))!important;border:1.5px solid rgba(251,191,36,.6)!important;box-shadow:0 2px 18px rgba(217,119,6,.25);}
-#eq-alerts-list .alert-red *,#eq-alerts-list .alert-red .alert-title,#eq-alerts-list .alert-red .alert-sub{color:#fff!important;}
-#eq-alerts-list .alert-amber *,#eq-alerts-list .alert-amber .alert-title,#eq-alerts-list .alert-amber .alert-sub{color:#fff!important;}
-#eq-alerts-list .alert-red .alert-title{color:#ffb3b3!important;font-weight:800!important;}
-#eq-alerts-list .alert-amber .alert-title{color:#fde68a!important;font-weight:800!important;}
 /* Home equipment alerts: see-through blue→purple gradient glass */
 #homeEqAlerts .alert{background:linear-gradient(135deg,rgba(59,130,246,.4),rgba(124,58,237,.42),rgba(10,10,16,.6))!important;-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);border:1px solid rgba(139,120,246,.5)!important;border-radius:14px;box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);}
 #homeEqAlerts .alert .alert-title{color:#fff!important;text-shadow:0 1px 2px rgba(0,0,0,.4);}
@@ -1518,7 +1522,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div id="shiftSlotDispatch" style="display:none;"></div>
       <div id="cmChatMountDispatch" class="cm-chat-mount"></div>
       <div class="section-header">
-        <div><div class="section-title">Dispatch</div><div class="section-sub" id="dispatchSubtitle" style="white-space:nowrap;font-size:clamp(9px,calc((100vw - 236px) * .087),13px);">Responding &amp; Open Calls</div></div>
+        <div><div class="section-title">Dispatch</div></div>
         <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;">
           <button id="telzioSignInBtn" onclick="openTelzio()" title="Open Telzio" style="display:none;background:linear-gradient(160deg,rgba(37,99,235,.55),rgba(37,99,235,.2));-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);color:#fff;border:1px solid rgba(147,197,253,.6);border-radius:10px;padding:9px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 2px 8px rgba(0,0,0,.15);">📞 Telzio</button>
           <button id="newCallBtn" class="metal-gold" onclick="showModal('newCallModal')" style="background:var(--red);color:#fff;border:none;border-radius:10px;padding:10px 20px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;letter-spacing:-.2px;display:none">+ New Call</button>
@@ -1598,131 +1602,46 @@ textarea.input{min-height:80px;resize:vertical;}
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div><div class="section-title">Equipment</div><div style="font-size:12px;color:var(--text3);" id="eqSyncStatus">Bergen County Chaverim</div></div>
         <div style="display:flex;gap:6px;">
-          <button class="btn-sm btn-ghost" onclick="loadInventoryFromSheet(true)" style="font-size:15px;padding:6px 10px;">&#8635;</button>
           <button class="btn-sm btn-ghost" onclick="showModal('scanModal')">Scan QR</button>
         </div>
       </div>
-      <div id="eqStatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;">
-        <div class="stat-card stat-red" role="button" onclick="openEqFilter('out')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-out" style="font-size:20px;">0</div><div class="stat-label">Out</div></div>
-        <div class="stat-card stat-green" role="button" onclick="openEqFilter('in')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-in" style="font-size:20px;">0</div><div class="stat-label">In</div></div>
-        <div class="stat-card stat-amber" role="button" onclick="openEqFilter('issues')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-issues" style="font-size:20px;">0</div><div class="stat-label">Issues</div></div>
-        <div class="stat-card stat-blue" role="button" onclick="openEqFilter('all')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-total" style="font-size:20px;">0</div><div class="stat-label">Total</div></div>
-      </div>
       <div class="sub-tabs" id="eqSubTabs">
-        <button class="sub-tab active eq-staff-sub" onclick="setEqTab('dashboard',this)">Dashboard</button>
-        <button class="sub-tab" id="eqInvTab" onclick="setEqTab('inventory',this)">Inventory</button>
-        <button class="sub-tab" id="eqLocTab" onclick="setEqTab('locations',this)">📍 Locations</button>
+        <button class="sub-tab active" id="eqInvTab" onclick="setEqTab('inventory',this)">Items</button>
+        <button class="sub-tab" id="eqLocTab" onclick="setEqTab('locations',this)">Locations</button>
+        <button class="sub-tab eq-staff-sub" onclick="setEqTab('reports',this)">Report</button>
         <button class="sub-tab eq-staff-sub" id="eqChecklistTab" onclick="setEqTab('checklist',this)">Checklist</button>
-        <button class="sub-tab eq-staff-sub" onclick="setEqTab('reports',this)">Reports</button>
         <button class="sub-tab" id="eqCarTab" onclick="setEqTab('car',this)">🚗 Car <span id="carReqBadge" style="display:none;background:#dc2626;color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:1px 6px;margin-left:2px;">0</span></button>
-        <button class="sub-tab" id="eqAdminTab" style="display:none;" onclick="setEqTab('admin',this)">⚙️ Admin</button>
+        <button class="sub-tab" id="eqAdminTab" style="display:none;" onclick="setEqTab('admin',this)">Manage</button>
       </div>
       <!-- Shift banner slot — shows on EVERY equipment sub-tab (above the panels) -->
       <div id="shiftSlotEquipment" style="display:none;"></div>
       <!-- LOCATIONS (everyone, Dec 21 2026) -->
-      <div id="eq-locations" style="display:none;margin-top:6px;"><div class="section-label">📍 Storage locations</div><div class="card" id="eqLocList" style="margin-bottom:12px;"></div></div>
-      <!-- DASHBOARD -->
-      <div id="eq-dashboard" style="margin-top:6px;">
-        <div id="eq-glance-wrap" style="margin-bottom:12px;"><div class="section-label">At a Glance</div><div id="eq-glance-list" style="display:flex;flex-direction:column;gap:6px;"></div></div>
-        <div class="eq-acc open" style="margin-bottom:10px;">
-          <button class="eq-acc-head" onclick="_toggleEqAcc(this)">
-            <span>🕒 Recent Activity</span>
-            <span class="eq-acc-arrow">▾</span>
-          </button>
-          <div class="eq-acc-body open">
-            <div id="eq-recent-list"></div>
-          </div>
-        </div>
-        <div id="eq-alerts-wrap" class="eq-acc" style="display:none;margin-bottom:10px;">
-          <button class="eq-acc-head" onclick="_toggleEqAcc(this)">
-            <span>🚨 Active Alerts</span>
-            <span class="eq-acc-arrow">▾</span>
-          </button>
-          <div class="eq-acc-body">
-            <div id="eq-alerts-list"></div>
-          </div>
-        </div>
-        <!-- Equipment Activity History — synced from Firestore (Apps Script writes events) -->
-        <div class="eq-acc eq-admin-only" style="margin-top:4px;display:none;">
-          <button class="eq-acc-head" onclick="_toggleEqAcc(this);_ensureEqActivityHistorySub();renderEqActivityHistory()">
-            <span>📋 Activity History</span>
-            <span class="eq-acc-arrow">▾</span>
-          </button>
-          <div class="eq-acc-body">
-            <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <div class="input-group" style="flex:1;margin-bottom:0;">
-                <label class="input-label">From</label>
-                <input class="input" type="date" id="eqActHistFrom" onchange="renderEqActivityHistory()"/>
-              </div>
-              <div class="input-group" style="flex:1;margin-bottom:0;">
-                <label class="input-label">To</label>
-                <input class="input" type="date" id="eqActHistTo" onchange="renderEqActivityHistory()"/>
-              </div>
-            </div>
-            <div id="eqActHistList"></div>
-          </div>
-        </div>
-        <!-- Dispatch Call History — look up a call (and its caller phone) to chase overdue equipment -->
-        <div class="eq-acc eq-admin-only" style="margin-top:4px;display:none;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
-          <button class="eq-acc-head" onclick="_toggleEqAcc(this);renderEqCallHistory()">
-            <span>📞 Dispatch Call History</span>
-            <span class="eq-acc-arrow">▾</span>
-          </button>
-          <div class="eq-acc-body">
-            <div style="display:flex;gap:8px;margin-bottom:10px;">
-              <div class="input-group" style="flex:1;margin-bottom:0;">
-                <label class="input-label">From</label>
-                <input class="input" type="date" id="eqHistFrom" onchange="renderEqCallHistory()"/>
-              </div>
-              <div class="input-group" style="flex:1;margin-bottom:0;">
-                <label class="input-label">To</label>
-                <input class="input" type="date" id="eqHistTo" onchange="renderEqCallHistory()"/>
-              </div>
-            </div>
-            <div class="filter-chips" id="eqHistChips" style="margin-bottom:10px;">
-              <div class="chip active" onclick="setEqHistRange('day',this)">Today</div>
-              <div class="chip" onclick="setEqHistRange('7',this)">7 Days</div>
-              <div class="chip" onclick="setEqHistRange('30',this)">30 Days</div>
-              <div class="chip" onclick="setEqHistRange('90',this)">90 Days</div>
-              <div class="chip" onclick="setEqHistRange('365',this)">1 Year</div>
-              <div class="chip" onclick="setEqHistRange('all',this)">All</div>
-            </div>
-            <div class="search-bar" style="margin-bottom:10px;"><span class="search-icon">🔍</span><input type="text" id="eqHistSearch" placeholder="Search call #, type, town, caller…" oninput="renderEqCallHistory()"/></div>
-            <div id="eqHistSummary" style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:10px;padding:10px 14px;margin-bottom:10px;font-size:12px;color:rgba(255,255,255,.82);"></div>
-            <div id="eqHistList"></div>
-          </div>
-        </div>
-      </div>
+      <div id="eq-locations" style="display:none;margin-top:6px;"><div class="card" id="eqStoreList" style="margin-bottom:12px;"></div></div>
       <!-- INVENTORY -->
       <div id="eq-inventory" style="display:none;">
-        <div class="search-bar"><span class="search-icon">&#128269;</span><input type="text" id="eqSearch" placeholder="Search items..." oninput="renderInventory()"/></div>
-        <div class="filter-chips" id="eqFilters">
-          <div class="chip active" onclick="setEqFilter('all',this)">All</div>
-          <div class="chip" onclick="setEqFilter('in',this)">In</div>
-          <div class="chip" onclick="setEqFilter('out',this)">Out</div>
-          <div class="chip eq-staff-chip" onclick="setEqFilter('cnc',this)">CNC</div>
-          <div class="chip eq-staff-chip" onclick="setEqFilter('missing',this)">Missing</div>
-          <div class="chip eq-staff-chip" onclick="setEqFilter('damaged',this)">Damaged</div>
+        <div id="eqStatGrid" style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:12px;">
+          <div class="stat-card stat-red" role="button" data-f="out" onclick="openEqFilter('out')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-out" style="font-size:20px;">0</div><div class="stat-label">Out</div></div>
+          <div class="stat-card stat-green" role="button" data-f="in" onclick="openEqFilter('in')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-in" style="font-size:20px;">0</div><div class="stat-label">In</div></div>
+          <div class="stat-card stat-amber" role="button" id="eqBoxIssues" data-f="issues" onclick="openEqFilter('issues')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-issues" style="font-size:20px;">0</div><div class="stat-label">Issues</div></div>
+          <div class="stat-card stat-blue" role="button" data-f="all" onclick="openEqFilter('all')" style="padding:8px 4px;text-align:center;cursor:pointer;"><div class="stat-num" id="eq-total" style="font-size:20px;">0</div><div class="stat-label">Total</div></div>
         </div>
-        <div id="eqFilterSelects" style="display:flex;gap:8px;margin-bottom:10px;">
-          <div class="filter-chips" id="eqCatChips"></div>
+        <div id="eqFindRow" style="display:flex;gap:8px;margin-bottom:10px;">
+          <div class="search-bar" style="flex:1.2 1 0;min-width:0;margin-bottom:0;"><span class="search-icon">&#128269;</span><input type="text" id="eqSearch" placeholder="Search" oninput="renderInventory()"/></div>
           <div class="filter-chips" id="eqLocChips"></div>
         </div>
         <div id="eqList"></div>
+        <div class="eq-acc eq-staff-only" style="margin-top:12px;display:none;">
+          <button class="eq-acc-head" onclick="_toggleEqAcc(this)">
+            <span>🕒 Recent activity</span>
+            <span class="eq-acc-arrow">▾</span>
+          </button>
+          <div class="eq-acc-body"><div id="eq-recent-list"></div></div>
+        </div>
       </div>
       <!-- CHECKLIST -->
       <div id="eq-checklist" style="display:none;">
         <div class="filter-chips" id="eqLocTabs"></div>
         <div id="chkAlertsWrap" style="display:none;margin-bottom:8px;"><div class="section-label">Alerts at this location</div><div id="chkAlertsList"></div></div>
-        <div class="eq-acc" style="margin-bottom:10px;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
-          <button class="eq-acc-head" onclick="_toggleEqAcc(this);_ensureChecklistHistorySub();renderChecklistHistoryFS()">
-            <span>📋 Checklist History</span>
-            <span class="eq-acc-arrow">▾</span>
-          </button>
-          <div class="eq-acc-body">
-            <div id="checklistHistList"></div>
-          </div>
-        </div>
         <div class="search-bar" style="margin-bottom:8px;"><span class="search-icon">&#128269;</span><input type="text" id="chkSearch" placeholder="Search items..." oninput="renderChkItems()"/></div>
         <div class="filter-chips" id="chkFilterRow">
           <div class="chip active" onclick="setChkFilter('all',this)">All</div>
@@ -1741,25 +1660,31 @@ textarea.input{min-height:80px;resize:vertical;}
           <button id="chkWaBtn" onclick="sendChkWhatsApp()" style="display:none;flex:1;padding:13px;background:#25d366;color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;"><svg class="wa-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></svg> Send WhatsApp Summary</button>
           <button id="chkSubmitBtn" onclick="submitChecklist()" style="display:none;flex:1;padding:13px;background:var(--navy);color:#fff;border:none;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer;">✅ Submit Checklist</button>
         </div>
+        <div class="eq-acc" style="margin-top:12px;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
+          <button class="eq-acc-head" onclick="_toggleEqAcc(this);_ensureChecklistHistorySub();renderChecklistHistoryFS()">
+            <span>📋 Checklist History</span>
+            <span class="eq-acc-arrow">▾</span>
+          </button>
+          <div class="eq-acc-body">
+            <div id="checklistHistList"></div>
+          </div>
+        </div>
       </div>
       <!-- REPORTS -->
       <div id="eq-reports" style="display:none;">
-        <div class="section-label">Report Type</div>
+        <div class="section-label">What's wrong?</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;" id="rptTypeBtns">
-          <button data-type="Missing" onclick="selRptType('Missing',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;"><span style="font-size:22px;display:block;margin-bottom:4px;">🔍 Missing Item</span></button>
-          <button data-type="Damaged" onclick="selRptType('Damaged',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;"><span style="font-size:22px;display:block;margin-bottom:4px;">🔧 Damaged Item</span></button>
-          <button data-type="Need More" onclick="selRptType('Need More',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;"><span style="font-size:22px;display:block;margin-bottom:4px;">📦 Need More</span></button>
-          <button data-type="Other" onclick="selRptType('Other',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;"><span style="font-size:22px;display:block;margin-bottom:4px;">📋 Other</span></button>
+          <button data-type="Missing" onclick="selRptType('Missing',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;">Missing</button>
+          <button data-type="Damaged" onclick="selRptType('Damaged',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;">Damaged</button>
+          <button data-type="Need More" onclick="selRptType('Need More',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;">Need more</button>
+          <button data-type="Other" onclick="selRptType('Other',this)" style="padding:14px 10px;border-radius:12px;border:2px solid var(--border);background:#fff;color:var(--text2);font-size:13px;font-weight:600;cursor:pointer;text-align:center;">Other</button>
         </div>
         <div class="input-group"><label class="input-label">Item</label><select class="input" id="reportItem"></select></div>
-        <div class="input-group"><label class="input-label">Your BC Member #</label><input class="input" type="text" inputmode="numeric" id="reportMember" placeholder="Unit number"/></div>
         <div class="input-group"><label class="input-label">Notes</label><textarea class="input" id="reportNotes" placeholder="Describe the issue..."></textarea></div>
         <button class="btn-full btn-primary" onclick="submitReport()">Submit Report</button>
-        <div class="section-label" style="margin-top:16px;">Open Reports</div>
-        <div id="reportsList"></div>
         <div class="eq-acc" style="margin-top:14px;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
           <button class="eq-acc-head" onclick="_toggleEqAcc(this);_ensureReportHistorySub();renderReportHistoryFS()">
-            <span>📋 Report History</span>
+            <span>📋 Report history</span>
             <span class="eq-acc-arrow">▾</span>
           </button>
           <div class="eq-acc-body">
@@ -1899,22 +1824,14 @@ textarea.input{min-height:80px;resize:vertical;}
           </div>
         </div>
         <div class="adm-acc">
-          <button class="adm-acc-head" onclick="toggleAdmAcc(this)"><span>🏠 Equipment Home Locations</span><span class="adm-acc-arrow">▾</span></button>
+          <button class="adm-acc-head" onclick="toggleAdmAcc(this)"><span>🏠 Item homes and QR codes (<span id="eqAdminCount">0</span>)</span><span class="adm-acc-arrow">▾</span></button>
           <div class="adm-acc-body">
-            <div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Change the home location for any item. Saves to Google Sheet.</div>
             <div class="search-bar" style="margin-bottom:10px;"><span class="search-icon">🔍</span><input type="text" id="hlocSearch" placeholder="Search equipment..." oninput="renderHlocList()"/></div>
             <div id="hlocList" style="max-height:420px;overflow-y:auto;"></div>
           </div>
         </div>
-        <div class="adm-acc">
-          <button class="adm-acc-head" onclick="toggleAdmAcc(this)"><span>📦 Equipment Status (<span id="eqAdminCount">0</span>)</span><span class="adm-acc-arrow">▾</span></button>
-          <div class="adm-acc-body">
-            <div class="search-bar" style="margin-bottom:10px;"><span class="search-icon">🔍</span><input type="text" id="eqAdminSearch" placeholder="Search equipment..." oninput="renderEqAdminList()"/></div>
-            <div id="eqAdminList" style="max-height:520px;overflow-y:auto;"></div>
-          </div>
-        </div>
-        <!-- Car Access accordion -->
-        <div class="adm-acc">
+        <!-- Car Access accordion (only while car booking is on) -->
+        <div class="adm-acc" id="eqCarAccessAcc" style="display:none;">
           <button class="adm-acc-head" onclick="toggleAdmAcc(this);if(this.classList.contains('open'))renderCarAccessAdmin()"><span>🚗 Car Access (<span id="car-access-count">0</span> approved)</span><span class="adm-acc-arrow">▾</span></button>
           <div class="adm-acc-body">
             <div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Control which members can sign COBC 4 in/out from inventory.</div>
@@ -1936,6 +1853,26 @@ textarea.input{min-height:80px;resize:vertical;}
             <div id="adm-car-hist-list"><div style="color:var(--text3);font-size:13px;">Open to load history.</div></div>
           </div>
         </div>
+        <!-- Equipment Activity History — synced from Firestore (Apps Script writes events) -->
+        <div class="adm-acc">
+          <button class="adm-acc-head" onclick="toggleAdmAcc(this);_ensureEqActivityHistorySub();renderEqActivityHistory()">
+            <span>🕒 Activity history</span>
+            <span class="adm-acc-arrow">▾</span>
+          </button>
+          <div class="adm-acc-body">
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <div class="input-group" style="flex:1;margin-bottom:0;">
+                <label class="input-label">From</label>
+                <input class="input" type="date" id="eqActHistFrom" onchange="renderEqActivityHistory()"/>
+              </div>
+              <div class="input-group" style="flex:1;margin-bottom:0;">
+                <label class="input-label">To</label>
+                <input class="input" type="date" id="eqActHistTo" onchange="renderEqActivityHistory()"/>
+              </div>
+            </div>
+            <div id="eqActHistList"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1943,7 +1880,7 @@ textarea.input{min-height:80px;resize:vertical;}
     <div class="page hidden" id="page-members">
       <div id="shiftSlotMembers" style="display:none;padding:0 16px;"></div>
       <div class="section-header">
-        <div><div class="section-title">Members</div><div class="section-sub">Directory &amp; Contact</div></div>
+        <div><div class="section-title">Members</div></div>
       </div>
       <div class="search-bar"><span class="search-icon">🔍</span><input type="text" id="memberSearch" placeholder="Search by name or unit #…" oninput="renderMemberDir()"/></div>
       <div class="filter-chips" id="memberFilters" style="display:flex;gap:8px;align-items:center;flex-wrap:nowrap;">   <!-- drop-down instead of pills (Dec 2026) -->
@@ -1971,7 +1908,6 @@ textarea.input{min-height:80px;resize:vertical;}
         <button class="sub-tab admin-strict-sub" onclick="setMoreTab('adminstats',this)">📈 Admin Stats</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('history',this)">📅 Call History</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('schedule',this)">📅 Dispatch Schedule</button>
-        <button class="sub-tab admin-strict-sub" onclick="setMoreTab('equipment',this)">📦 Equipment</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('stats',this)">📊 My Stats</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('numbers',this)">☎️ Numbers</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('info',this)">ℹ️ Info</button>
@@ -2757,7 +2693,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <!-- CHECKLIST HISTORY (removed standalone sub-tab; now an accordion inside Equipment) -->
 
       <div id="more-vehicles" style="display:none;">
-        <div class="section-label">Fleet Vehicles</div>        <div id="vehicleList"></div>
+        <div id="vehicleList"></div>
         <div id="adminVehiclesAdd" style="display:none;">
           <div class="card" style="margin-top:10px;">
             <div class="card-title" style="margin-bottom:10px;">Add Vehicle</div>
@@ -3586,11 +3522,12 @@ textarea.input{min-height:80px;resize:vertical;}
     <div class="modal-handle"></div>
     <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;">
       <div>
-        <div class="modal-title" style="margin-bottom:2px;">Check In / Out</div>
-        <div style="font-size:13px;color:var(--blue);font-weight:600;margin-bottom:14px;">All items share the same call info</div>
+        <div class="modal-title" id="coModalTitle" style="margin-bottom:8px;">Check In / Out</div>
+        <div id="coModalMany" style="display:none;font-size:13px;color:var(--blue);font-weight:600;margin-bottom:14px;">All items go on the same call</div>
       </div>
       <button onclick="hideModal('checkoutModal')" style="background:var(--border2);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);flex-shrink:0;">×</button>
     </div>
+    <div id="coModalItemList" style="margin-bottom:10px;max-height:160px;overflow-y:auto;"></div>
     <div class="input-group" id="coModalCallGroup"><label class="input-label">Call Number</label><input class="input" type="text" inputmode="numeric" id="coModalCall" placeholder="Dispatched call #" oninput="_renderCallPicks('coModalCall','coModalCallPicks')"/><div id="coModalCallPicks"></div></div>
     <div class="input-group"><label class="input-label">Status</label>
       <select class="input" id="coModalCCNC" onchange="coModalStatusChange()">
@@ -3610,23 +3547,20 @@ textarea.input{min-height:80px;resize:vertical;}
       <select class="input" id="coModalTruckSel" onchange="coModalTruckSelChange()"><option value="">-- Select vehicle --</option></select>
       <input class="input" id="coModalTruckOther" placeholder="Type vehicle name (ex. BC-38 Car)" style="display:none;margin-top:8px;"/>
     </div>
-    <div class="input-label" style="margin-bottom:6px;">Items Selected</div>
-    <div id="coModalItemList" style="margin-bottom:10px;max-height:160px;overflow-y:auto;"></div>
-    <div class="search-bar" style="margin-bottom:8px;"><span class="search-icon">🔍</span><input type="text" id="coModalSearch" placeholder="Search to add more items..." oninput="renderCOSearch()"/></div>
+    <div class="search-bar" style="margin-bottom:8px;"><span class="search-icon">🔍</span><input type="text" id="coModalSearch" placeholder="Add another item" oninput="renderCOSearch()"/></div>
     <div id="coModalSearchResults" style="display:none;max-height:140px;overflow-y:auto;background:#fff;border:1.5px solid var(--border);border-radius:8px;margin-bottom:10px;"></div>
-    <button type="button" onclick="coOpenScanner()" style="width:100%;margin-bottom:10px;padding:11px;background:#eef2f7;color:var(--navy);border:1.5px dashed var(--navy);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">📷 Scan QR to add item</button>
-    <div style="display:flex;align-items:center;gap:8px;background:#eef2f7;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--navy);"><span>👤</span><span id="coModalLoggedAs">Logged in as —</span></div>
+    <button type="button" onclick="coOpenScanner()" style="width:100%;margin-bottom:10px;padding:11px;background:#eef2f7;color:var(--navy);border:1.5px dashed var(--navy);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">📷 Scan another item</button>
+    <div id="coModalLoggedRow" style="display:flex;align-items:center;gap:8px;background:#eef2f7;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--navy);"><span>👤</span><span id="coModalLoggedAs">Logged in as —</span></div>
     <div class="input-group" id="coModalForWrap" style="display:none;margin-bottom:8px;">
-      <label class="input-label">📋 Logging for unit #</label>
+      <label class="input-label" id="coModalForLbl">Who has it</label>
       <select class="input" id="coModalForUnit" onchange="updateCoModalForNote()"></select>
     </div>
     <div id="coModalForNote" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 11px;margin-bottom:10px;font-size:12px;font-weight:700;color:#b45309;line-height:1.4;"></div>
     <input type="hidden" id="coModalMember"/>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;" id="coModalBtnRow">
-      <button id="coModalBtnIn" class="btn-full btn-green" onclick="submitCO('IN')">✓ Check IN All</button>
-      <button id="coModalBtnOut" class="btn-full btn-danger" onclick="submitCO('OUT')">↓ Check OUT All</button>
+      <button id="coModalBtnIn" class="btn-full btn-green" onclick="submitCO('IN')">Check IN</button>
+      <button id="coModalBtnOut" class="btn-full btn-danger" onclick="submitCO('OUT')">Check OUT</button>
     </div>
-    <button class="btn-full btn-ghost" style="margin-top:8px;" onclick="hideModal('checkoutModal')">Cancel</button>
   </div>
 </div>
 
@@ -3952,10 +3886,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612251455';
-const APP_BUILD = 'Build 2026-12-25 14:55';
+const APP_BUILD_ID = '202612261746';
+const APP_BUILD = 'Build 2026-12-26 17:46';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
   { date:'2026-12-25', notes:['Dispatchers: Group Message now goes to phones as well as the WhatsApp group.'] },
   { date:'2026-12-25', notes:['Flood calls: dispatchers can add or change the equipment in Details after the call is out. Everyone is notified.'] },
   { date:'2026-12-25', notes:['Flat tire calls: "Tire options" (Nail/plug, EZ-Spare, Tow) now shows with or without a spare. Nail/plug puts "Possible nail, bring plug kit" in the notes and the new-call notification.'] },
@@ -5707,7 +5642,6 @@ function _applyEqCache(cache) {
   if (currentTab === 'equipment') {
     if (eqTab === 'inventory')  renderInventory&&renderInventory();
     if (eqTab === 'checklist')  renderChkFull&&renderChkFull();
-    if (eqTab === 'dashboard')  renderEquipmentDashboard&&renderEquipmentDashboard();
     if (eqTab === 'car')        { renderCarItemStatus&&renderCarItemStatus(); if(carSelectedDate) try{renderCarDay&&renderCarDay(carSelectedDate);}catch(e){} }
   }
   updateGlobalShiftBanner&&updateGlobalShiftBanner();
@@ -5784,7 +5718,6 @@ async function loadInventoryFromSheet(forceRefresh=false){
     if (currentTab === 'equipment') {
       if (eqTab === 'inventory')  renderInventory&&renderInventory();
       if (eqTab === 'checklist')  renderChkFull&&renderChkFull();
-      if (eqTab === 'dashboard')  renderEquipmentDashboard&&renderEquipmentDashboard();
       if (eqTab === 'car') { renderCarItemStatus&&renderCarItemStatus(); if(carSelectedDate) try{renderCarDay&&renderCarDay(carSelectedDate);}catch(e){} }
     }
     try{ if(currentTab!=='equipment' && typeof renderCalls==='function') renderCalls(); }catch(e){}
@@ -8072,17 +8005,15 @@ function _applyRoleUI(role) {
   { const mv=_eqMemberView();
     document.querySelectorAll('#eqSubTabs .eq-staff-sub').forEach(b=>{ b.style.display = mv ? 'none' : ''; });
     setTimeout(_eqTabsTidy, 0); setTimeout(_eqTabsTidy, 1500);
-    { const sg=document.getElementById('eqStatGrid'); if(sg) sg.style.display = mv ? 'none' : 'grid'; }   // keep the 4 boxes in one row
-    // Members get All / Out / In pills (no CNC / Missing / Damaged)
-    { const ef=document.getElementById('eqFilters'); if(ef){ ef.style.display = ''; ef.classList.toggle('eq-mv', !!mv); }
-      document.querySelectorAll('#eqFilters .eq-staff-chip').forEach(c=>{ c.style.display = mv ? 'none' : ''; });
-      if(mv && !['all','in','out'].includes(eqFilter)){ eqFilter='all'; document.querySelectorAll('#eqFilters .chip').forEach((c,i)=>c.classList.toggle('active',i===0)); } }
-    const it=document.getElementById('eqInvTab'); if(it) it.textContent = 'Inventory'; }
+    { const bi=document.getElementById('eqBoxIssues'), sg=document.getElementById('eqStatGrid'); if(bi) bi.style.display = mv ? 'none' : ''; if(sg) sg.style.gridTemplateColumns = 'repeat('+(mv?3:4)+',minmax(0,1fr))'; }   // boxes in one row; no Issues for members
+    document.querySelectorAll('.eq-staff-only').forEach(b=>{ b.style.display = mv ? 'none' : ''; });
+    { const ca=document.getElementById('eqCarAccessAcc'); if(ca) ca.style.display = CAR_BOOKING_ENABLED ? '' : 'none'; }
+    if(mv && eqFilter==='issues') eqFilter='all';
+    const it=document.getElementById('eqInvTab'); if(it) it.textContent = 'Items'; }
   // Equip tab: Car sub-tab = admin & dispatch only (Nov 2026)
   { const ct=document.getElementById('eqCarTab'); if(ct) ct.style.display = (CAR_BOOKING_ENABLED && (role==='admin'||role==='dispatch')) ? '' : 'none'; }
   // Equip tab: Active Alerts, Activity History, Dispatch Call History = admin only (Nov 2026)
   document.querySelectorAll('.eq-admin-only').forEach(b => { b.style.display = (role==='admin') ? '' : 'none'; });
-  { const aw=document.getElementById('eq-alerts-wrap'); if(aw && role!=='admin') aw.style.display='none'; }
   const chkSubmitBtn = document.getElementById('chkSubmitBtn');
   if (chkSubmitBtn) chkSubmitBtn.style.display = (role.includes('admin')||role.includes('equipment')) ? 'block' : 'none';
   const alltimeBanner1 = document.getElementById('alltimeBanner');
@@ -8921,7 +8852,6 @@ function initApp() {
   populateReportItemSelect();
   renderHome();
   renderCalls();
-  renderEquipmentDashboard();
   renderInventory();
   renderMemberDir();
   renderNumbers();
@@ -9148,7 +9078,7 @@ function showTab(tab) {
   try { renderPendingRespondersBanner(null); } catch(e){}
   if(tab==='home') renderHome();
   if(tab==='dispatch') { renderCalls(); try{updateOnDutyBanner();}catch(e){} }
-  if(tab==='equipment') { if(_eqMemberView()){ try{ setEqTab('inventory', document.getElementById('eqInvTab')); }catch(e){} } else renderEquipmentDashboard(); loadInventoryFromSheet(); }
+  if(tab==='equipment') { try{ setEqTab('inventory', document.getElementById('eqInvTab')); }catch(e){} loadInventoryFromSheet(); }
   if(tab==='members') renderMemberDir();
   // Admin page opens on Settings - or straight on the sub-page asked for (Numbers / Schedule), no flash.
   if(tab==='more') { const _want=window._moreNext||'settings'; window._moreNext=null; const _lbl={settings:'Settings',numbers:'Numbers',schedule:'Schedule'}[_want]||'Settings';
@@ -10007,66 +9937,6 @@ function reopenCall(id){
   showToast('🔄 Call re-opened');
 }
 // ── Equipment-page Dispatch Call History (look up caller phone for overdue gear) ──
-function setEqHistRange(r, el){
-  document.querySelectorAll('#eqHistChips .chip').forEach(c=>c.classList.remove('active'));
-  if(el) el.classList.add('active');
-  const fromEl=document.getElementById('eqHistFrom'), toEl=document.getElementById('eqHistTo');
-  const todayIso=_localIso(new Date());
-  if(r==='day'){ if(fromEl)fromEl.value=todayIso; if(toEl)toEl.value=todayIso; }
-  else if(r==='7'){ const f=new Date();f.setDate(f.getDate()-6); if(fromEl)fromEl.value=_localIso(f); if(toEl)toEl.value=todayIso; }
-  else if(r==='30'){ const f=new Date();f.setDate(f.getDate()-29); if(fromEl)fromEl.value=_localIso(f); if(toEl)toEl.value=todayIso; }
-  else if(r==='90'){ const f=new Date();f.setDate(f.getDate()-89); if(fromEl)fromEl.value=_localIso(f); if(toEl)toEl.value=todayIso; }
-  else if(r==='365'){ const f=new Date();f.setDate(f.getDate()-364); if(fromEl)fromEl.value=_localIso(f); if(toEl)toEl.value=todayIso; }
-  else if(r==='all'){ if(fromEl)fromEl.value=''; if(toEl)toEl.value=todayIso; }
-  renderEqCallHistory();
-}
-function renderEqCallHistory(){
-  if(!(SESSION&&SESSION.role==='admin')) return;   // admin only (Nov 2026)
-  const list=document.getElementById('eqHistList');
-  const summary=document.getElementById('eqHistSummary');
-  if(!list) return;
-  if(!_archiveLoaded){ ensureFullCallHistory().then(()=>{ try{renderEqCallHistory();}catch(e){} }); }
-  const fromEl=document.getElementById('eqHistFrom'), toEl=document.getElementById('eqHistTo');
-  if(fromEl && toEl && !fromEl.value && !toEl.value){ const t=_localIso(new Date()); fromEl.value=t; toEl.value=t; }
-  const fromStr=fromEl?.value, toStr=toEl?.value;
-  const dayMs=864e5;
-  const fmt=d=>d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
-  const aMs=fromStr?new Date(fromStr+'T00:00:00').getTime():null;
-  const bMs=toStr?new Date(toStr+'T00:00:00').getTime():null;
-  let startMs,endMs,label;
-  if(aMs===null&&bMs===null){ list.innerHTML='<div style="text-align:center;padding:1.2rem;color:rgba(255,255,255,.5);">Pick a date range above</div>'; if(summary)summary.textContent=''; return; }
-  if(aMs!==null&&bMs!==null){ const lo=Math.min(aMs,bMs),hi=Math.max(aMs,bMs); startMs=lo;endMs=hi+dayMs; label=lo===hi?new Date(lo).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}):fmt(new Date(lo))+' – '+fmt(new Date(hi)); }
-  else if(aMs!==null){ const t=_todayStartMs(),lo=Math.min(aMs,t),hi=Math.max(aMs,t); startMs=lo;endMs=hi+dayMs; label=lo===hi?fmt(new Date(lo)):fmt(new Date(lo))+' – '+fmt(new Date(hi)); }
-  else { startMs=0;endMs=bMs+dayMs; label='All time through '+fmt(new Date(bMs)); }
-  const calls=(_allCalls()).filter(c=>{ const ts=c.completedAt||c.createdAt||0; return ts>=startMs&&ts<endMs; }).sort((a,b)=>(Number(b.callNum)||0)-(Number(a.callNum)||0));
-  // Search filter (call #, type, town, caller, phone)
-  const q=(document.getElementById('eqHistSearch')?.value||'').trim().toLowerCase();
-  const shown = q ? calls.filter(c=>{
-    const typeRaw=c.type||'';
-    const tl=cleanLabel(typeRaw.startsWith('other:')?typeRaw.replace('other:',''):(CALL_TYPE_LABELS[typeRaw]||typeRaw)).toLowerCase();
-    return String(c.callNum||'').includes(q) || tl.includes(q) || (c.town||'').toLowerCase().includes(q) || (fmtLoc(c)||'').toLowerCase().includes(q) || (c.caller||c.callerName||'').toLowerCase().includes(q) || String(c.phone||c.callerPhone||'').includes(q);
-  }) : calls;
-  if(summary) summary.innerHTML=`<b>${label}</b> · ${shown.length}${q?(' of '+calls.length):''} call${shown.length===1?'':'s'} — tap 📞 to reach the caller`;
-  if(!shown.length){ list.innerHTML='<div style="text-align:center;padding:1.5rem;color:rgba(255,255,255,.5);">No calls'+(q?' match “'+q+'”':' in this range')+'.</div>'; return; }
-  list.innerHTML=shown.map(c=>{
-    const typeRaw=c.type||'other';
-    const typeLabel=cleanLabel(typeRaw.startsWith('other:')?typeRaw.replace('other:',''):(CALL_TYPE_LABELS[typeRaw]||typeRaw));
-    const t=new Date(c.completedAt||c.createdAt);
-    const time=t.toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
-    const phone=c.phone||c.callerPhone||'';
-    const caller=c.caller||c.callerName||'';
-    const callBtn=phone?`<a href="tel:${phone}" onclick="event.stopPropagation();" style="flex-shrink:0;background:var(--green);color:#fff;text-decoration:none;border-radius:8px;padding:8px 12px;font-size:13px;font-weight:800;white-space:nowrap;">📞 Caller</a>`:'';
-    return `<div onclick="openCallDetail('${c.id}')" style="background:rgba(255,255,255,.95);border-radius:10px;padding:11px 13px;margin-bottom:6px;cursor:pointer;border-left:3px solid var(--blue);display:flex;justify-content:space-between;align-items:center;gap:10px;">
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:700;color:var(--text);">#${c.callNum||''} · ${typeLabel}</div>
-        <div style="font-size:11px;color:var(--text2);margin-top:2px;">${fmtLoc(c)||'—'}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:2px;">${time}${caller?' · '+caller:''}${phone?' · '+formatPhone(phone):''}</div>
-      </div>
-      ${callBtn}
-    </div>`;
-  }).join('');
-}
-// ── Equipment Activity History (synced from Firestore via Apps Script) ──
 function renderEqActivityHistory(){
   if(!(SESSION&&SESSION.role==='admin')) return;   // admin only (Nov 2026)
   const list=document.getElementById('eqActHistList');
@@ -10647,7 +10517,6 @@ function _callCardHTMLInner(call, mini=false) {
           <div class="call-card-type cc-strip" style="color:${townColor};flex:1 1 100%;"><span class="cc-ic">ℹ️</span><span>${typeLabelDisp}</span></div>
           ${unsafeBar.replace('margin:7px','margin:-3px')}
           ${isDraft?'<span style="background:#a855f7;color:#fff;padding:3px 12px;border-radius:8px;font-size:14px;font-weight:800;letter-spacing:.5px;text-shadow:0 1px 2px rgba(0,0,0,.3);">DRAFT</span>':''}
-          ${isDispatch&&pending>0?`<span class="pending-badge">${pending} pending</span>`:''}
         </div>
         ${carInfoLine?`<div class="call-card-vehicle" style="font-size:13.5px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.45);margin-top:2px;">${carInfoLine}</div>`:''}
         ${ezFitBadge}
@@ -10657,7 +10526,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
         ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
-      ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
+      ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending&&!isDispatch?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
     <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
     <div class="call-card-footer" style="flex-direction:column;gap:5px;align-items:stretch;">
@@ -11430,7 +11299,6 @@ function renderCalls() {
   try{ _renderInterstate(); }catch(e){}
   try{ fitCardAddresses(); }catch(e){}   // size cards before the screen paints, so they don't jump on redraw (owner, Dec 11 2026)
   setTimeout(fitCardAddresses, 0);
-  document.getElementById('dispatchSubtitle').textContent=`${list.filter(c=>c.status==='active').length} responding · ${list.filter(c=>c.status==='open').length} open`;
   setTimeout(fillCardETAs, 50); // async fill ETAs after cards render
   setTimeout(_checkPendingApprovals, 0);
 }
@@ -14074,7 +13942,7 @@ function _openCallDetailInner(id) {
       assignedEq.forEach(name=>{
         eIn+=`<button class="btn-sm btn-primary" onclick="toggleEquipmentOnCall('${id}','${_esc(name)}')" title="Remove">✓ ${name} <span style="opacity:.7;">✕</span></button>`;
       });
-      eIn+=`<button class="btn-sm btn-ghost" onclick="hideModal('callDetailModal');showTab('equipment');setTimeout(()=>setEqTab('inventory',document.querySelector('#eqSubTabs .sub-tab:nth-child(2)')),60)">📦 ${assignedEq.length?'Add / Manage':'Check In/Out Equipment'}</button>`;
+      eIn+=`<button class="btn-sm btn-ghost" onclick="hideModal('callDetailModal');showTab('equipment');setTimeout(()=>setEqTab('inventory',document.getElementById('eqInvTab')),60)">📦 ${assignedEq.length?'Add / Manage':'Check In/Out Equipment'}</button>`;
       const vLbl=av.length?`🚚 ${av.join(', ')}`:'🚚 Fleet vehicle', eLbl=assignedEq.length?`📦 Equipment (${assignedEq.length})`:'📦 Equipment';
       html+=`</div><div class="cd-fold-row">`
         +(vIn?`<button class="cd-fold-btn${fo==='v'?' on':''}" onclick="_cdFold('v')"><span>${vLbl}</span> <span class="cd-fold-car">▾</span></button>`:'')
@@ -17390,7 +17258,7 @@ function renderInfoTab(){
     </div>
     <div class="section-label">📱 Phone notification setup</div>
     <div class="card" style="margin-bottom:12px;font-size:13.5px;line-height:1.5;">
-      <details id="infoAndroidSetup" style="margin-bottom:8px;"><summary style="font-weight:800;cursor:pointer;padding:4px 0;">🤖 Android — make sure alerts come through</summary>
+      <details id="infoAndroidSetup" style="margin-bottom:8px;"><summary style="font-weight:800;cursor:pointer;padding:4px 0;">🤖 Android</summary>
         <ol style="margin:6px 0 4px 18px;padding:0;">
           <li>Use the <b>COBC Dispatch app from the Play Store</b> (ask Aryeh or Sol to add your Play Store Gmail, then open the tester link). If you still have the old COBC from Chrome, <b>delete it</b> — otherwise you get every alert twice.</li>
           <li><b>Battery — most important:</b> Settings → Apps → <b>COBC Dispatch</b> → Battery (or App battery usage) → turn <b>Allow background usage ON</b> → choose <b>Unrestricted</b>. Without this, Android can put COBC to sleep and alerts stop coming.</li>
@@ -17400,7 +17268,7 @@ function renderInfoTab(){
           <li>Calls screen empty or alerts stopped? Tap <b>↻</b> at the top; if that doesn't fix it, sign out and back in.</li>
         </ol>
       </details>
-      <details><summary style="font-weight:800;cursor:pointer;padding:4px 0;">🍎 iPhone — get alerts with the app closed</summary>
+      <details><summary style="font-weight:800;cursor:pointer;padding:4px 0;">🍎 iPhone</summary>
         <ol style="margin:6px 0 4px 18px;padding:0;">
           <li>In <b>Safari</b>, open the app → tap <b>Share</b> → <b>Add to Home Screen</b>. Always open COBC from that <b>home-screen icon</b> (not from Safari).</li>
           <li>Settings tab in the app → turn on <b>Notifications</b> → tap <b>Allow</b>.</li>
@@ -17837,7 +17705,7 @@ function renderSettingsTab() {
   }
   // Sign-out user
   const sob = document.getElementById('settings-signout-desc');
-  if(sob && SESSION) sob.textContent = `Signed in as ${SESSION.name || 'BC-'+SESSION.unit} (${(SESSION.role||'member').toUpperCase()})`;
+  if(sob && SESSION) sob.textContent = `Signed in as ${SESSION.name || 'BC-'+SESSION.unit}`;
   // Build date
   const bd = document.getElementById('settings-build-date');
   if(bd) bd.textContent = APP_BUILD;
@@ -18286,7 +18154,7 @@ async function setAdminEqStatus(id,status){
   const prevStatus = eq.equipStatus;
   eq.equipStatus=status;
   if(status==='OK') eq.equipNote='';
-  renderEqAdminList&&renderEqAdminList();
+  renderHlocList&&renderHlocList();
   renderEqAdminList2&&renderEqAdminList2();
   renderInventory&&renderInventory();
   save();
@@ -18295,7 +18163,7 @@ async function setAdminEqStatus(id,status){
       if(!r||!r.success){
         eq.equipStatus=prevStatus; // rollback
         showToast('Sync error — reverted');
-        renderEqAdminList&&renderEqAdminList();
+        renderHlocList&&renderHlocList();
         renderInventory&&renderInventory();
       }
     })
@@ -20132,7 +20000,7 @@ function subscribeEquipmentHistoryFromFirestore() {
       snap.forEach(d=>{ const x=d.data()||{}; x._id=d.id; rows.push(x); });
       STATE.equipmentHistory = rows;
       try { save&&save(); } catch(e){}
-      try { if(document.getElementById('eqHistList') && document.querySelector('#page-equipment:not(.hidden)')) renderEqActivityHistory(); } catch(e){}
+      try { if(document.getElementById('eqActHistList') && document.querySelector('#page-equipment:not(.hidden)')) renderEqActivityHistory(); } catch(e){}
       try { _notifyEquipEvents(rows); } catch(e){}
     }, err => console.warn('equipmentHistory snapshot:', err));
   } catch(e) { console.warn('subscribeEquipmentHistory failed:', e); }
@@ -22852,7 +22720,7 @@ function subscribeVehiclesFromFirestore(){
 // ──────────────────────────────────────────────
 //  EQUIPMENT
 // ──────────────────────────────────────────────
-let eqFilter='all', eqTab='dashboard';
+let eqFilter='all', eqTab='inventory';
 
 
 // Equipment page text-size control (Normal / Large / X-Large), persisted to localStorage.
@@ -22888,6 +22756,7 @@ function _canUseChecklist(){
   return r.includes('admin') || r.includes('equipment');
 }
 function setEqTab(tab,el) {
+  if(tab==='dashboard'){ tab='inventory'; el=document.getElementById('eqInvTab'); }   // old name (dashboard and inventory are one list now)
   if(_eqMemberView() && tab!=='inventory' && tab!=='locations'){ tab='inventory'; el=document.getElementById('eqInvTab'); }
   if(tab==='car' && !_carTabAllowed()){ showToast(CAR_BOOKING_ENABLED?'Car is for admin & dispatch':'Car booking is turned off for now'); return; }
   if(tab==='checklist') {
@@ -22895,7 +22764,7 @@ function setEqTab(tab,el) {
     if(!_canUseChecklist()){ showToast('Checklist is for the equipment team'); return; }
   }
   eqTab=tab;
-  ['dashboard','inventory','locations','checklist','reports','admin','car'].forEach(t=>{
+  ['inventory','locations','checklist','reports','admin','car'].forEach(t=>{
     const e=document.getElementById(`eq-${t}`);
     if(e) e.style.display=t===tab?'':'none';
   });
@@ -22906,11 +22775,10 @@ function setEqTab(tab,el) {
   // Defer the per-tab render one frame so the panel switches INSTANTLY on tap
   // (prevents the "stuck" feeling on phones while a background sheet-sync is in flight).
   requestAnimationFrame(()=>{
-    if(tab==='dashboard') renderEquipmentDashboard();
-    if(tab==='inventory')  { renderEqCatChips(); renderEqLocChips(); renderInventory(); }
-    if(tab==='locations')  { const l=document.getElementById('eqLocList'); if(l) l.innerHTML=_storageLocRows()||'<div style="font-size:13px;color:var(--text3);">Loading…</div>'; }
+    if(tab==='inventory')  { renderEqLocChips(); renderInventory(); }
+    if(tab==='locations')  { const l=document.getElementById('eqStoreList'); if(l) l.innerHTML=_storageLocRows()||'<div style="font-size:13px;color:var(--text3);">Loading…</div>'; }
     if(tab==='checklist')  renderChkFull();
-    if(tab==='reports')    { renderReports(); populateReportItemSelect(); }
+    if(tab==='reports')    { populateReportItemSelect(); }
     if(tab==='admin')      { renderEqAdminTab(); }
     if(tab==='car')        { renderCarPage(); }
   });
@@ -22933,7 +22801,6 @@ function renderEqAdminTab() {
   renderEqLocList();
   renderHlocList();
   renderEqMemberList();
-  renderEqAdminList();
 }
 function renderEqLocList() {
   const el = document.getElementById('eqLocList');
@@ -22993,12 +22860,10 @@ function deleteMemberEq(unit){
 }
 function addMemberFromEq(){const unit=(document.getElementById('newMemberUnitEq')?.value||'').trim().toUpperCase();const first=(document.getElementById('newMemberFirstEq')?.value||'').trim();const last=(document.getElementById('newMemberLastEq')?.value||'').trim();const phone=(document.getElementById('newMemberPhoneEq')?.value||'').trim();const role=(document.getElementById('newMemberRoleEq')?.value||'Member').trim();if(!unit||!first||!last){showToast('Unit, first and last required');return;}let norm=unit;if(/^\d+$/.test(unit))norm='BC-'+unit.padStart(2,'0');else if(/^BC\d+$/i.test(unit))norm='BC-'+unit.replace(/^BC/i,'').padStart(2,'0');sheetPOST({action:'addMember',memberId:norm,firstName:first,lastName:last,phone,role}).then(r=>{ if(r&&r.success&&r.newPin) _showNewPin(norm,r.newPin);if(r&&r.success){['newMemberUnitEq','newMemberFirstEq','newMemberLastEq','newMemberPhoneEq'].forEach(id=>{const el=document.getElementById(id);if(el)el.value='';});showToast('Member added');loadMembersFromSheet();}else{showToast('Error: '+(r&&r.error||'Failed'));}}).catch(e=>{showToast('Error');console.error(e);});}
 
-// The count boxes on top open the Inventory list on that filter (Dec 23 2026; replaced the "Currently Out" cards).
+// The count boxes are the filter of the Items list (Dec 25 2026: they replaced the pills). Tapping the lit one goes back to everything.
 function openEqFilter(f){
-  const s=document.getElementById('eqSearch'); if(s) s.value='';
-  eqCurCat='all'; eqCurLoc='all'; try{ renderEqCatChips(); renderEqLocChips(); }catch(e){}
-  setEqTab('inventory', document.getElementById('eqInvTab'));
-  setEqFilter(f, [...document.querySelectorAll('#eqFilters .chip')].find(c=>c.textContent.trim().toLowerCase()===f));
+  eqFilter=(f===eqFilter)?'all':f;
+  renderInventory();
 }
 // Out 2+ days: how long, and who to call (CNC = the member who has it, otherwise the caller).
 function _eqOutLong(e){
@@ -23009,18 +22874,9 @@ function _eqOutLong(e){
   else if(e.callNum){ const c=(_allCalls()||[]).find(x=>String(x.callNum)===String(e.callNum)); ph=(c&&(c.phone||c.callerPhone))||''; }
   return `<div style="font-size:12px;font-weight:800;color:#fca5a5;margin-top:4px;">⏰ Out ${days} days${ph?` · <a href="tel:${escapeHTML(ph)}" style="color:#e6c463;text-decoration:none;white-space:nowrap;">📞 ${escapeHTML(formatPhone(ph)||ph)}</a>`:''}</div>`;
 }
-function setEqFilter(f,el) {
-  eqFilter=f;
-  document.querySelectorAll('#eqFilters .chip').forEach(c=>c.classList.remove('active'));
-  if(el) el.classList.add('active');
-  renderInventory();
-}
-
-let eqCurCat='all';
 let eqCurLoc='all';
-// Category / Location can be several at once ("select all that apply", Dec 2026): 'all' or an array.
+// Locations can be several at once ("select all that apply", Dec 2026): 'all' or an array.
 function _eqPick(cur,v){ return cur==='all' || (Array.isArray(cur) ? cur.includes(v) : cur===v); }
-function setEqCatMulti(vals){ eqCurCat=(vals&&vals.length)?vals:'all'; renderEqCatChips(); renderInventory(); }
 function setEqLocMulti(vals){ eqCurLoc=(vals&&vals.length)?vals:'all'; renderEqLocChips(); renderInventory(); }
 const EQ_CATS=['Fan','Heater','Light Tower','Shop Vac','A/C','EZ Spare','Generator','Wheel Chair Ramp','Sump Pump'];
 function getCat(name) {
@@ -23029,18 +22885,6 @@ function getCat(name) {
   return 'Other';
 }
 
-function renderEqCatChips() {
-  const present={};
-  STATE.equipment.filter(e=>e.equipStatus!=='Not Active').forEach(e=>{ const c=getCat(e.name); present[c]=(present[c]||0)+1; });
-  const cats=['all'];
-  EQ_CATS.forEach(c=>{ if(present[c]) cats.push(c); });
-  if(present['Other']) cats.push('Other');
-  const el=document.getElementById('eqCatChips');
-  if(!el) return;
-  // Drop-down instead of a sideways-scrolling row of chips (owner, Dec 2026)
-  el.innerHTML=`<select class="eq-filter-select" aria-label="Category" data-multi="setEqCatMulti" data-plural="categories" multiple onchange="setEqCat(this.value)">`
-    +cats.map(c=>`<option value="${String(c).replace(/"/g,'&quot;')}"${(c==='all'?eqCurCat==='all':(eqCurCat!=='all'&&_eqPick(eqCurCat,c)))?' selected':''}>${c==='all'?'All Categories':c}${c!=='all'&&present[c]?' ('+present[c]+')':''}</option>`).join('')+`</select>`;
-}
 function renderEqLocChips() {
   const present={};
   STATE.equipment.filter(e=>e.equipStatus!=='Not Active' && e.location).forEach(e=>{ present[e.location]=(present[e.location]||0)+1; });
@@ -23048,7 +22892,7 @@ function renderEqLocChips() {
   const el=document.getElementById('eqLocChips');
   if(!el) return;
   el.innerHTML=`<select class="eq-filter-select" aria-label="Location" data-multi="setEqLocMulti" data-plural="locations" multiple onchange="setEqLoc(this.value)">`
-    +locs.map(l=>`<option value="${String(l).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${(l==='all'?eqCurLoc==='all':(eqCurLoc!=='all'&&_eqPick(eqCurLoc,l)))?' selected':''}>${l==='all'?'📍 All Locations':String(l).replace(/</g,'&lt;')+' ('+present[l]+')'}</option>`).join('')+`</select>`;
+    +locs.map(l=>`<option value="${String(l).replace(/&/g,'&amp;').replace(/"/g,'&quot;')}"${(l==='all'?eqCurLoc==='all':(eqCurLoc!=='all'&&_eqPick(eqCurLoc,l)))?' selected':''}>${l==='all'?'All locations':String(l).replace(/</g,'&lt;')+' ('+present[l]+')'}</option>`).join('')+`</select>`;
 }
 function setEqLoc(loc,el) {
   eqCurLoc=loc;
@@ -23056,14 +22900,7 @@ function setEqLoc(loc,el) {
   if(el) el.classList.add('active');
   renderInventory();
 }
-function setEqCat(cat,el) {
-  eqCurCat=cat;
-  document.querySelectorAll('#eqCatChips .chip').forEach(c=>c.classList.remove('active'));
-  if(el) el.classList.add('active');
-  renderInventory();
-}
-
-// ── EQUIPMENT DASHBOARD ──
+// ── EQUIPMENT ITEMS ──
 
 async function deleteEquipmentItem(id){
   const eq=STATE.equipment.find(e=>e.id===id);
@@ -23074,137 +22911,84 @@ async function deleteEquipmentItem(id){
     await sheetPOST({action:'updateEquipmentStatus',row:eq.row,status:'Not Active',note:''});
     eq.equipStatus='Not Active';
     showToast('Marked Not Active');
-    renderEqAdminList&&renderEqAdminList();renderInventory&&renderInventory();save();
+    renderHlocList&&renderHlocList();renderInventory&&renderInventory();save();
   }catch(e){showToast('Error');console.error(e);}
 }
 function _eqGlanceCat(n){ n=String(n||''); if(/ez.?spare/i.test(n)) return 'EZ Spares'; if(/\bac\b|a\/c|air cond/i.test(n)) return 'AC Units'; if(/heat/i.test(n)) return 'Heaters'; if(/\bfan/i.test(n)) return 'Fans'; if(/spare/i.test(n)) return 'Spares'; if(/generator/i.test(n)) return 'Generators'; if(/light tower|tower light/i.test(n)) return 'Light Towers'; if(/shop.?vac/i.test(n)) return 'Shop Vacs'; if(/pump/i.test(n)) return 'Pumps'; if(/chainsaw|chain saw/i.test(n)) return 'Chainsaws'; if(/truck/i.test(n)) return 'Trucks'; return n.replace(/\s*[-#(]?\s*[A-Z]{0,3}-?\d+\)?\s*$/i,'').trim()||n.trim()||'Other'; }
 window._eqGlanceOpen = window._eqGlanceOpen || {};
-function _eqGlanceToggle(k){ window._eqGlanceOpen[k]=!window._eqGlanceOpen[k]; renderEqGlance(); }
-function renderEqGlance(){
-  // Members: in + out items (no missing / broken, no names), with Check IN / OUT buttons on each row.
-  const _mv=_eqMemberView();
-  const el=document.getElementById(_mv?'eq-glance-list-m':'eq-glance-list'); if(!el) return;
-  // Members: follows the All / Out / In pills, category, location and search above it.
-  const _mSearch=_mv?(document.getElementById('eqSearch')?.value||'').toLowerCase():'';
-  const items=(STATE.equipment||[]).filter(e=>e.equipStatus!=='Not Active'
-    && !(typeof isCarItem==='function'&&isCarItem(e.name))   // no trucks / COBC vehicles in At a Glance (owner, Nov 23)
-    && (!_mv || (!['Damaged','Missing'].includes(e.equipStatus)
-        && ((e.status==='out' && eqFilter!=='in') || (e.status==='in' && !e.isCNC && eqFilter!=='out'))
-        && _eqPick(eqCurCat,getCat(e.name))
-        && _eqPick(eqCurLoc,e.location)
-        && (!_mSearch || (e.name||'').toLowerCase().includes(_mSearch) || (e.location||'').toLowerCase().includes(_mSearch)))));
-  if(!items.length){ el.innerHTML=`<div style="font-size:13px;color:var(--text3);padding:8px 2px;">${_mv?'No items match':'No equipment loaded'}</div>`; return; }
-  const groups={};
-  items.forEach(e=>{ const k=_eqGlanceCat(e.name); (groups[k]=groups[k]||[]).push(e); });
-  const state=e=>['Damaged','Missing'].includes(e.equipStatus)?'broken':(e.status==='out'?'out':'avail');
-  const pill=(n,label,fg,bg,bd)=>n?`<span style="display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap;color:${fg};background:${bg};border:1px solid ${bd};">${n} ${label}</span>`:'';
-  const order=['AC Units','EZ Spares','Heaters','Fans','Spares'];
-  const keys=Object.keys(groups).sort((a,b)=>{ const ia=order.indexOf(a), ib=order.indexOf(b); if(ia>-1||ib>-1) return (ia<0?99:ia)-(ib<0?99:ib); return a.localeCompare(b); });
-  el.innerHTML=keys.map(k=>{
-    const g=groups[k]; const c={avail:0,out:0,broken:0}; g.forEach(e=>c[state(e)]++);
-    const open=!!window._eqGlanceOpen[k] || (_mv && !!_mSearch);   /* searching opens the groups */ const kEsc=k.replace(/'/g,"\\'").replace(/"/g,'&quot;');
-    let h=`<div style="background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:12px;overflow:hidden;">`
-      +`<button type="button" onclick="_eqGlanceToggle('${kEsc}')" style="width:100%;display:flex;align-items:center;gap:8px;padding:11px 12px;background:transparent;border:none;color:#fff;cursor:pointer;font-family:inherit;text-align:left;">`
-      +`<span style="flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.25;">${k} <span style="font-size:11px;opacity:.55;display:inline-block;transition:transform .15s;${open?'transform:rotate(180deg);':''}">▾</span></span>`
-      +`<span style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;">`
-      +pill(c.avail,'in','#86efac','rgba(34,197,94,.14)','rgba(34,197,94,.35)')
-      +pill(c.out,'out','#e6c463','rgba(212,169,58,.16)','rgba(212,169,58,.45)')
-      +(_mv?'':pill(c.broken,'broken','#fca5a5','rgba(220,38,38,.16)','rgba(248,113,113,.45)'))
-      +(_mv?'':pill(g.length,'total','rgba(255,255,255,.7)','rgba(255,255,255,.06)','rgba(255,255,255,.14)'))
-      +`</span></button>`;
-    if(open){
-      const rank={out:0,broken:1,avail:2};
-      h+=`<div style="border-top:1px solid rgba(255,255,255,.08);padding:4px 12px 8px;">`+g.slice().sort((a,b)=>rank[state(a)]-rank[state(b)]||String(a.name).localeCompare(String(b.name))).map(e=>{
-        const s=state(e);
-        const tag=s==='out'?'<span class="badge badge-amber" style="font-size:10px;">OUT</span>':s==='broken'?`<span class="badge badge-red" style="font-size:10px;">${String(e.equipStatus).toUpperCase()}</span>`:'<span class="badge badge-green" style="font-size:10px;">IN</span>';
-        const meta=[e.location, !_mv&&s==='out'&&e.checkedOutBy?fmtEqHolder(e):'', s==='out'&&e.callNum?'Call #'+e.callNum:''].filter(Boolean).join(' · ');   // members never see who has it
-        const act=_mv&&s!=='broken'?`<button type="button" onclick="event.stopPropagation();openCheckout(${e.row||0},'${s==='out'?'IN':'OUT'}')" style="flex-shrink:0;padding:7px 11px;border:none;border-radius:8px;font-size:12px;font-weight:800;color:#fff;cursor:pointer;font-family:inherit;background:${s==='out'?'var(--navy)':'var(--red)'};">${s==='out'?'Check IN':'Check OUT'}</button>`:tag;
-        // Staff (Dec 21 2026, owner): tap a row to open the same sign in/out card as Inventory, set to the right action.
-        // Members too (owner, Dec 21): the whole row works like their Check IN / OUT button.
-        const tap=` onclick="openCheckout(${e.row||0}${s==='out'?",'IN'":s==='avail'?",'OUT'":''})" role="button" tabindex="0"`;
-        return `<div${tap} style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer;"><div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:600;color:#fff;line-height:1.25;">${e.name}</div><div style="font-size:11px;color:rgba(255,255,255,.6);margin-top:1px;line-height:1.3;">${meta}</div></div>${act}${_mv?'':'<span style="flex-shrink:0;font-size:18px;line-height:1;color:rgba(255,255,255,.4);margin-left:2px;">›</span>'}</div>`;
-      }).join('')+`</div>`;
-    }
-    return h+`</div>`;
-  }).join('');
+function _eqGlanceToggle(k){ window._eqGlanceOpen[k]=!window._eqGlanceOpen[k]; renderInventory(); }
+function renderEquipmentDashboard(){ renderInventory(); }   // older callers
+// Everything this person sees in Equip. Members: nothing missing or broken. Vehicles: admins only.
+function _eqPool(){
+  const mv=_eqMemberView(), adm=!!(SESSION&&SESSION.role==='admin');
+  return (STATE.equipment||[]).filter(e=>e.equipStatus!=='Not Active' && (adm||!isCarItem(e.name))
+    && (!mv || (!_eqBad(e) && (e.status==='out'||!e.isCNC))));
 }
-function renderEquipmentDashboard() {
-  if(_eqMemberView()) return;   // members: no dashboard (Nov 2026)
-  try{ renderEqGlance(); }catch(e){ console.warn('glance',e); }
-  const active=STATE.equipment.filter(e=>e.equipStatus!=='Not Active');
-  const total=active.length;
-  const out=active.filter(e=>e.status==='out').length;
-  const issues=active.filter(e=>e.isCNC||['Missing','Damaged'].includes(e.equipStatus)).length;
-  const inn=active.filter(e=>e.status==='in').length;
-  document.getElementById('eq-total').textContent=total;
-  document.getElementById('eq-out').textContent=out;
-  document.getElementById('eq-issues').textContent=issues;
-  document.getElementById('eq-in').textContent=inn;
-
-  // Alerts — Missing / Damaged / CNC items. Always show the section (with an
-  // "all clear" state when empty) so it's visible/discoverable on the dashboard.
-  const alerts=STATE.equipment.filter(e=>e.isCNC||['Missing','Damaged','Need More'].includes(e.equipStatus))
-    .sort((a,b)=>{ const ta=a.lastUpdated?new Date(a.lastUpdated).getTime():0, tb=b.lastUpdated?new Date(b.lastUpdated).getTime():0; return tb-ta; }); // newest first
-  const aw=document.getElementById('eq-alerts-wrap');
-  if(aw) aw.style.display=(SESSION&&SESSION.role==='admin')?'block':'none';   // admin only (Nov 2026)
-  const al=document.getElementById('eq-alerts-list');
-  if(al){
-    if(alerts.length){
-      al.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;';
-      al.innerHTML=alerts.map(e=>{
-        const cls=(['Missing','Damaged'].includes(e.equipStatus))?'alert-red':'alert-amber';
-        return `<div class="alert ${cls}" style="margin-bottom:0;display:block;min-width:0;">
-          <div style="font-weight:700;font-size:13px;line-height:1.25;">${e.name}</div>
-          <div style="font-size:11px;margin-top:2px;line-height:1.35;"><b style="font-weight:800;">${e.location}</b>${e.equipStatus==='Missing'?'':((e.checkedOutBy?' · '+fmtEqHolder(e):'')+(e.callNum?' · Call #'+e.callNum:''))}</div>
-          ${e.equipStatus==='Missing'?`<div style="font-size:11px;margin-top:2px;line-height:1.35;">${e.status==='out'?'Last signed out by ':'Not signed out — last checked in by '}${e.checkedOutBy?fmtEqHolder(e):'unknown'}${e.callNum?' · Call #'+e.callNum:''}</div>`:''}
-          ${e.equipStatus&&e.equipStatus!=='OK'?`<div style="font-size:11px;font-weight:700;margin-top:3px;line-height:1.3;">${e.equipStatus}${e.equipNote?' — '+e.equipNote.replace(/^[A-Z ]+\s*-\s*/i,''):''}</div>`:''}
-          ${e.isCNC?`<div style="font-size:11px;color:var(--amber);margin-top:2px;line-height:1.3;">CNC — wrong location — ${(e.cncNote||e.ccnc||'').replace(/^in vehicle:\s*/i,'in vehicle ')}</div>`:''}
-          ${e.lastUpdated?`<div style="font-size:10px;font-weight:600;opacity:.7;margin-top:4px;white-space:nowrap;">🕒 ${fmtEqTime(e.lastUpdated)}</div>`:''}
-        </div>`;
-      }).join('');
-    } else {
-      al.style.cssText='';
-      al.innerHTML='<div style="display:flex;align-items:center;gap:11px;padding:13px 15px;border-radius:12px;background:linear-gradient(135deg,rgba(34,197,94,.16),rgba(18,24,18,.5));border:1px solid rgba(34,197,94,.3);"><div style="width:34px;height:34px;border-radius:50%;background:rgba(34,197,94,.22);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;">✅</div><div style="min-width:0;"><div style="font-size:14px;font-weight:700;color:#86efac;">All equipment OK</div><div style="font-size:12px;color:rgba(255,255,255,.6);margin-top:1px;">No missing, damaged, or misplaced items</div></div></div>';
-    }
+function _eqBad(e){ return ['Missing','Damaged','Need More'].includes(e.equipStatus); }
+// The number on a box is always the number of items it opens. An item can be Out and an Issue (left somewhere else).
+function _eqIs(e,f){
+  if(f==='out') return e.status==='out';
+  if(f==='issues') return !!e.isCNC||_eqBad(e);
+  if(f==='in') return e.status!=='out'&&!e.isCNC&&!_eqBad(e);
+  return true;
+}
+function _eqCounts(pool){
+  [['out','out'],['in','in'],['issues','issues'],['total','all']].forEach(([id,f])=>{ const x=document.getElementById('eq-'+id); if(x) x.textContent=pool.filter(e=>_eqIs(e,f)).length; });
+  document.querySelectorAll('#eqStatGrid .stat-card').forEach(c=>c.classList.toggle('on',c.dataset.f===eqFilter));
+  // 🎉 Confetti when everything JUST came back in
+  const n=(STATE.equipment||[]).filter(e=>e.status==='out').length;
+  if(!_eqMemberView() && currentTab==='equipment' && _prevEqOutCount>0 && n===0) fireConfetti();
+  _prevEqOutCount=n;
+}
+const _eqNote=s=>escapeHTML(String(s||'').replace(/^(CNC|[A-Z ]+)\s*-\s*/i,'').replace(/^in vehicle:\s*/i,'In vehicle: '));
+// Not at its home: "In vehicle: BC-45 truck" or "Wrong location: Walraven garage"
+function _eqWhere(e){ const t=_eqNote(e.cncNote||e.ccnc); return /^In vehicle/.test(t)?t:'Wrong location'+(t&&!/^cnc$/i.test(t)?': '+t:''); }
+// One item: what it is, where it is, and the one button that makes sense right now.
+function _eqRow(e,mv){
+  const h=v=>escapeHTML(String(v==null?'':v)), out=e.status==='out', bad=_eqBad(e), miss=e.equipStatus==='Missing', who=!mv&&e.checkedOutBy?fmtEqHolder(e):'', call=e.callNum?'Call #'+e.callNum:'', at=e.lastUpdated?fmtEqTime(e.lastUpdated):'';
+  const note=_eqNote;
+  let sub='', warn='';
+  if(miss) sub=[h(e.location),who?h((out?'Last signed out by ':'Last checked in by ')+who):'',h(call),h(at)].filter(Boolean).join(' · ');
+  else sub=[h(e.location),out?h(who):'',out?h(call):'',out&&!mv?h(at):''].filter(Boolean).join(' · ');
+  if(!mv){
+    if(bad) warn=h(e.equipStatus==='Need More'?'Need more':e.equipStatus)+(e.equipNote?': '+note(e.equipNote):'');
+    else if(e.isCNC) warn=_eqWhere(e);
   }
-
-  const outItems=STATE.equipment.filter(e=>(e.status||'').toUpperCase()==='OUT');
-  // 🎉 Confetti when everything JUST came back in (transition from some-out → all-in)
-  if (typeof _prevEqOutCount === 'number' && _prevEqOutCount > 0 && outItems.length === 0) {
-    fireConfetti();
+  const act=out?`<button type="button" class="co-in" onclick="event.stopPropagation();openCheckout(${e.row||0},'IN')">Check IN</button>`
+    :!bad?`<button type="button" class="co-out" onclick="event.stopPropagation();openCheckout(${e.row||0},'OUT')">Check OUT</button>`:'';
+  const ok=!mv&&bad&&_canUseChecklist()?`<button type="button" class="ok" onclick="event.stopPropagation();resetEqStatus(${e.row||0})">Mark OK</button>`:'';
+  return `<div class="eqr" data-row="${e.row||0}" role="button" tabindex="0" onclick="openCheckout(${e.row||0},'${out?'IN':'OUT'}')"><div><b>${h(e.name)}</b>${_eqSaveBadgeD(e.row)}<small>${sub}</small>${warn?`<small class="w">⚠️ ${warn}</small>`:''}${!mv&&!miss?_eqOutLong(e):''}</div>${ok}${act}</div>`;
+}
+// Items: one list for everyone (Dec 25 2026; it replaced the Dashboard and the long Inventory cards).
+// Total and In: folded by kind. Out, Issues and a search: the items themselves.
+function renderInventory(){
+  const el=document.getElementById('eqList'); if(!el) return;
+  const mv=_eqMemberView(), pool=_eqPool(), q=(document.getElementById('eqSearch')?.value||'').toLowerCase().trim();
+  _eqCounts(pool); if(!mv) _eqRecent();
+  const items=pool.filter(e=>_eqIs(e,eqFilter)&&_eqPick(eqCurLoc,e.location)&&(!q||(e.name||'').toLowerCase().includes(q)||(e.location||'').toLowerCase().includes(q)));
+  if(!items.length){ el.innerHTML=`<div style="font-size:14px;color:rgba(255,255,255,.65);padding:18px 2px;text-align:center;">${!pool.length?'Equipment is loading…':q||eqCurLoc!=='all'?'No items match':eqFilter==='out'?'Nothing is out':eqFilter==='issues'?'No issues':'No items'}</div>`; return; }
+  const byName=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}), t=e=>(e.lastUpdated&&new Date(e.lastUpdated).getTime())||Infinity;
+  if(q||eqFilter==='out'||eqFilter==='issues'){
+    items.sort((a,b)=>eqFilter==='out'&&t(a)!==t(b)?t(a)-t(b):byName(a,b));   // Out: longest out first
+    el.innerHTML=`<div class="eq-box" style="padding:2px 12px;">${items.map(e=>_eqRow(e,mv)).join('')}</div>`; return;
   }
-  _prevEqOutCount = outItems.length;
-
-  // Recent activity — derived from the live inventory (shared across all devices).
-  const recent=[...STATE.equipment]
-    .filter(e=>e.equipStatus!=='Not Active' && e.lastUpdated)
-    .map(e=>({e, t:new Date(e.lastUpdated).getTime()}))
-    .filter(x=>!isNaN(x.t))
-    .sort((a,b)=>b.t-a.t)
-    .slice(0,10)
-    .map(x=>x.e);
-  const rl=document.getElementById('eq-recent-list');
-  if(rl){
-    if(recent.length){
-      rl.style.cssText='';
-      rl.innerHTML=recent.map(e=>{
-        const isOut=e.status==='out';
-        const who=e.checkedOutBy?('BC-'+String(e.checkedOutBy).replace(/^BC-?/i,'')):'';
-        return `
-        <div style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin-bottom:7px;border-radius:11px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);">
-          <div style="width:9px;height:9px;border-radius:50%;background:${isOut?'#ef4444':'#22c55e'};flex-shrink:0;box-shadow:0 0 8px ${isOut?'rgba(239,68,68,.6)':'rgba(34,197,94,.6)'};"></div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:13px;font-weight:700;color:#fff;">${e.name}</div>
-            <div style="font-size:11px;color:rgba(255,255,255,.62);">${isOut?'Checked OUT':'Checked IN'}${who?' · '+who:''}${e.callNum?' · Call #'+e.callNum:''}${e.lastUpdated?' · '+fmtEqTime(e.lastUpdated):''}</div>
-          </div>
-          <span style="font-size:10px;font-weight:800;padding:3px 9px;border-radius:8px;background:${isOut?'rgba(239,68,68,.2)':'rgba(34,197,94,.2)'};color:${isOut?'#fca5a5':'#86efac'};">${isOut?'OUT':'IN'}</span>
-        </div>`;
-      }).join('');
-    } else {
-      rl.style.cssText='';
-      rl.innerHTML='<div style="font-size:13px;color:rgba(255,255,255,.5);padding:8px 0;">No recent activity</div>';
-    }
-  }
+  const groups={}; items.forEach(e=>{ const k=isCarItem(e.name)?'Vehicles':_eqGlanceCat(e.name); (groups[k]=groups[k]||[]).push(e); });
+  const st=e=>_eqBad(e)?1:e.status==='out'?0:e.isCNC?1:2;
+  const pill=(n,label,fg,bg,bd)=>n?`<span style="display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:800;white-space:nowrap;color:${fg};background:${bg};border:1px solid ${bd};">${n} ${label}</span>`:'';
+  const order=['AC Units','EZ Spares','Heaters','Fans','Spares'], rk=k=>k==='Vehicles'?999:order.indexOf(k)<0?99:order.indexOf(k);
+  el.innerHTML='<div style="display:flex;flex-direction:column;gap:6px;">'+Object.keys(groups).sort((a,b)=>rk(a)-rk(b)||a.localeCompare(b)).map(k=>{
+    const g=groups[k], c=[0,0,0]; g.forEach(e=>c[st(e)]++); const open=!!window._eqGlanceOpen[k], kEsc=k.replace(/\\/g,'').replace(/'/g,"\\'").replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    return `<div class="eq-box"><button type="button" aria-expanded="${open}" onclick="_eqGlanceToggle('${kEsc}')" style="width:100%;min-height:46px;display:flex;align-items:center;gap:8px;padding:9px 12px;background:transparent;border:none;color:#fff;cursor:pointer;font-family:inherit;text-align:left;">`
+      +`<span style="flex:1;min-width:0;font-size:14px;font-weight:700;line-height:1.25;">${escapeHTML(k)} <span style="font-size:11px;opacity:.55;display:inline-block;${open?'transform:rotate(180deg);':''}">▾</span></span>`
+      +`<span style="display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;">`+pill(c[2],'in','#86efac','rgba(34,197,94,.14)','rgba(34,197,94,.35)')+pill(c[0],'out','#e6c463','rgba(212,169,58,.16)','rgba(212,169,58,.45)')+pill(c[1],c[1]>1?'issues':'issue','#fca5a5','rgba(220,38,38,.16)','rgba(248,113,113,.45)')+`</span></button>`
+      +(open?`<div style="border-top:1px solid rgba(255,255,255,.08);padding:2px 12px;">`+g.sort((a,b)=>st(a)-st(b)||byName(a,b)).map(e=>_eqRow(e,mv)).join('')+`</div>`:'')+`</div>`;
+  }).join('')+'</div>';
+}
+// Recent activity: the last items that moved (from the live list, same on every phone).
+function _eqRecent(){
+  const rl=document.getElementById('eq-recent-list'); if(!rl) return;
+  const L=(STATE.equipment||[]).filter(e=>e.equipStatus!=='Not Active'&&e.lastUpdated).map(e=>({e,t:new Date(e.lastUpdated).getTime()})).filter(x=>!isNaN(x.t)).sort((a,b)=>b.t-a.t).slice(0,10);
+  rl.innerHTML=L.length?L.map(({e})=>{ const out=e.status==='out'; return `<div class="eqr" style="cursor:default;"><div><b>${escapeHTML(e.name)}</b><small>${escapeHTML([e.checkedOutBy?'BC-'+String(e.checkedOutBy).replace(/^BC-?/i,''):'',e.callNum?'Call #'+e.callNum:'',fmtEqTime(e.lastUpdated)].filter(Boolean).join(' · '))}</small></div><span style="font-size:11px;font-weight:800;padding:3px 9px;border-radius:8px;background:${out?'rgba(212,169,58,.18)':'rgba(34,197,94,.2)'};color:${out?'#e6c463':'#86efac'};">${out?'OUT':'IN'}</span></div>`; }).join(''):'<div style="font-size:13px;color:rgba(255,255,255,.6);padding:8px 0;">No recent activity</div>';
 }
 
 function fmtEqTime(s) {
@@ -23216,7 +23000,7 @@ function fmtEqTime(s) {
 }
 
 // ── INVENTORY ──
-let _prevEqOutCount; // tracks last out-count so we only fire confetti on the some-out → all-in transition
+var _prevEqOutCount; // tracks last out-count so we only fire confetti on the some-out → all-in transition
 function fireConfetti() {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const c = document.createElement('canvas');
@@ -23261,74 +23045,6 @@ function fireConfetti() {
   requestAnimationFrame(frame);
   try { haptic && haptic('success'); } catch(e){}
 }
-function _renderInventoryMember(){
-  // Members (Nov 2026): one grouped list (the old "At a Glance") with Check IN / OUT on each item.
-  // It follows the All / Out / In pills, category, location and search — see renderEqGlance().
-  const el=document.getElementById('eqList'); if(!el) return;
-  if(!document.getElementById('eq-glance-list-m'))
-    el.innerHTML='<div id="eq-glance-list-m" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;"></div>';
-  try{ renderEqGlance(); }catch(e){}
-}
-function renderInventory() {
-  if(_eqMemberView()) return _renderInventoryMember();
-  const search=(document.getElementById('eqSearch')?.value||'').toLowerCase();
-  let items=STATE.equipment.filter(e=>e.equipStatus!=='Not Active');
-  if(eqFilter==='out') items=items.filter(e=>e.status==='out');
-  else if(eqFilter==='in') items=items.filter(e=>e.status==='in');
-  else if(eqFilter==='cnc') items=items.filter(e=>e.isCNC);
-  else if(eqFilter==='issues') items=items.filter(e=>e.isCNC||['Missing','Damaged'].includes(e.equipStatus));   // the Issues box
-  else if(eqFilter==='missing') items=items.filter(e=>e.equipStatus==='Missing');
-  else if(eqFilter==='damaged') items=items.filter(e=>e.equipStatus==='Damaged');
-  if(eqCurCat!=='all') items=items.filter(e=>_eqPick(eqCurCat,getCat(e.name)));
-  if(eqCurLoc!=='all') items=items.filter(e=>_eqPick(eqCurLoc,e.location));
-  if(search) items=items.filter(e=>e.name.toLowerCase().includes(search)||e.location.toLowerCase().includes(search));
-  // Sort: OUT first, then CNC, then name. The Out list: longest out first.
-  const _outAt=e=>(e.lastUpdated&&new Date(e.lastUpdated).getTime())||Infinity;
-  items=[...items].sort((a,b)=>{
-    if(eqFilter==='out' && _outAt(a)!==_outAt(b)) return _outAt(a)-_outAt(b);
-    const pa=(a.status==='out'?0:2)+(a.isCNC?0:1);
-    const pb=(b.status==='out'?0:2)+(b.isCNC?0:1);
-    return pa!==pb?pa-pb:a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
-  });
-  const el=document.getElementById('eqList');
-  if(!el) return;
-  if(!items.length){el.innerHTML='<div class="empty-state"><div class="empty-icon">0</div><div class="empty-text">No items found</div></div>';return;}
-  const canEdit = true; // all logged-in members can check in/out
-  el.innerHTML=items.map(e=>{
-    const isOut=e.status==='out';
-    const _miss=e.equipStatus==='Missing';   // Missing: no IN/OUT badge (an item can't be "in" and missing) — Nov 2026
-    const statusBadge=_miss?'':(isOut?'<span class="badge badge-red">OUT</span>':'<span class="badge badge-green">IN</span>');
-    const equipBadge=e.equipStatus&&e.equipStatus!=='OK'?`<span class="badge ${e.equipStatus==='Missing'?'badge-red':e.equipStatus==='Damaged'?'badge-amber':e.equipStatus==='Need More'?'badge-blue':'badge-blue'}" style="font-size:10px;">${e.equipStatus}</span>`:'';
-    const _inVeh=/^in vehicle/i.test(e.cncNote||'');
-    const cncBadge=e.isCNC?`<span class="badge badge-amber" style="font-size:10px;">${_inVeh?'IN VEHICLE':'CNC'}</span>`:'';
-    // Card background tint by status
-    const _bg = e.equipStatus==='Missing'   ? 'background:linear-gradient(135deg,rgba(220,38,38,.22),rgba(10,0,0,.88));border-left:4px solid rgba(239,68,68,.85);'
-      : e.equipStatus==='Damaged'            ? 'background:linear-gradient(135deg,rgba(217,119,6,.22),rgba(10,5,0,.88));border-left:4px solid rgba(251,191,36,.85);'
-      : e.equipStatus==='Need More'          ? 'background:linear-gradient(135deg,rgba(37,99,235,.22),rgba(0,5,20,.88));border-left:4px solid rgba(96,165,250,.85);'
-      : e.equipStatus==='Not Active'         ? 'background:linear-gradient(135deg,rgba(90,90,90,.18),rgba(10,10,10,.88));border-left:4px solid rgba(150,150,150,.55);'
-      : e.isCNC                              ? 'background:linear-gradient(135deg,rgba(217,119,6,.16),rgba(10,5,0,.88));border-left:4px solid rgba(251,191,36,.7);'
-      : isOut                                ? 'background:linear-gradient(135deg,rgba(239,68,68,.13),rgba(10,10,10,.88));border-left:4px solid rgba(239,68,68,.5);'
-      : 'background:#fff;';
-    const _tc = (e.equipStatus&&e.equipStatus!=='OK')||e.isCNC ? 'color:#fff;' : '';
-    return `<div data-row="${e.row||0}" class="eq-inv-card" style="${_bg}border-radius:12px;padding:13px;margin-bottom:9px;box-shadow:var(--shadow);${_tc}">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
-        <div style="font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${e.name}</div>
-        <div style="display:flex;gap:4px;flex-shrink:0;">${_eqSaveBadgeD(e.row)}${statusBadge}${equipBadge}${cncBadge}</div>
-      </div>
-      <div style="font-size:12px;color:var(--text3);"><b style="color:#fff;font-weight:800;">${e.location}</b>${_miss?'':((e.checkedOutBy?' · '+fmtEqHolder(e):'')+(e.callNum?' · Call #'+e.callNum:'')+(e.lastUpdated?' · '+fmtEqTime(e.lastUpdated):''))}</div>
-      ${_miss?`<div style="font-size:12px;font-weight:700;color:#fecaca;margin-top:4px;">${isOut?'Last signed out by ':'Not signed out — last checked in by '}${e.checkedOutBy?fmtEqHolder(e):'unknown'}${e.callNum?' · Call #'+e.callNum:''}${e.lastUpdated?' · '+fmtEqTime(e.lastUpdated):''}</div>`:''}
-      ${_miss?'':_eqOutLong(e)}
-      ${e.isCNC?`<div style="font-size:12px;color:var(--amber);background:#fff3e0;border-radius:6px;padding:4px 8px;margin-top:6px;">CNC — wrong location — ${(e.cncNote||e.ccnc||'').replace(/^in vehicle:\s*/i,'in vehicle ')}</div>`:''}
-      ${canEdit?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
-        <button style="padding:11px;background:var(--navy);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;" onclick="openCheckout(${e.row||0},'IN')">Check IN</button>
-        <button style="padding:11px;background:var(--red);color:#fff;border:none;border-radius:9px;font-size:14px;font-weight:700;cursor:pointer;" onclick="openCheckout(${e.row||0},'OUT')">Check OUT</button>
-      </div>`:''}
-      ${canEdit&&_canUseChecklist()&&['Missing','Damaged','Need More'].includes(e.equipStatus)?`<button style="width:100%;margin-top:6px;padding:8px;background:#fff;color:var(--green);border:2px solid var(--green);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;" onclick="resetEqStatus(${e.row||0})">Mark as OK</button>`:''}
-      ${SESSION.role==='admin'?'':''}
-    </div>`;
-  }).join('');
-}
-
 // ── CHECKOUT MODAL ──
 let coModalItems=[];
 
@@ -23465,6 +23181,7 @@ function openCheckout(row, defaultAction) {
       const effectivelyOUT = (defaultAction === 'OUT') || (!defaultAction && !carIsOut);
       if (effectivelyOUT) {
         const booking = getMyActiveCarBookingForInventory(_veh);
+        if (!booking && !CAR_BOOKING_ENABLED) { alert('🔑 Ask an admin to sign out '+_veh+'.'); return; }
         if (!booking) {
           alert('🔑 Please go to the 🚗 Car tab, pick '+_veh+', and tap "Start Shift" before signing it out.\n\nThe Start Shift button appears 1 hour before your scheduled time.\n\nIf you don\'t have a shift booked, go to the 🚗 Car tab to schedule one.');
           return;
@@ -23522,7 +23239,7 @@ function openCheckout(row, defaultAction) {
   const _forSel=document.getElementById('coModalForUnit');
   if(_canForOthers && _myUnit && _forSel){
     _forWrap.style.display='block';
-    const myOpt='<option value="">— My own unit (BC-'+String(_myUnit||'').replace(/^BC-?/i,'')+') —</option>';
+    const myOpt='<option value="">Me (BC-'+String(_myUnit||'').replace(/^BC-?/i,'')+')</option>';
     const opts=(STATE.members||[]).filter(m=>m.unit||m.id)
       .sort((a,b)=>String(a.unit||a.id||'').localeCompare(String(b.unit||b.id||''),undefined,{numeric:true}))
       .map(m=>{const mid=String(m.unit||m.id||'').replace(/^BC-?/i,'');const mn=((m.firstName||m.name||'')+' '+(m.lastName||'')).trim();return '<option value="'+mid+'">BC-'+mid+(mn?' — '+mn:'')+'</option>';}).join('');
@@ -23532,6 +23249,7 @@ function openCheckout(row, defaultAction) {
     _forWrap.style.display='none';
     if(_forSel) _forSel.innerHTML='';
   }
+  { const lr=document.getElementById('coModalLoggedRow'); if(lr) lr.style.display=(_forWrap&&_forWrap.style.display==='block')?'none':'flex'; }   // the "Who has it" list already says it
   updateCoModalForNote();
   renderCOModalList();
   showModal('checkoutModal');
@@ -23563,9 +23281,12 @@ function coModalTruckSelChange(){
   other.style.display=isOther?'block':'none';
   if(isOther) setTimeout(()=>{ try{ other.focus(); }catch(e){} },50);
 }
+const _coAll=()=>coModalItems.length>1?' all '+coModalItems.length:'';
 function updateCoModalButtons(){
   const bIn=document.getElementById('coModalBtnIn'), bOut=document.getElementById('coModalBtnOut'), row=document.getElementById('coModalBtnRow');
   if(!bIn||!bOut) return;
+  if(!bIn.disabled) bIn.textContent='Check IN'+_coAll(); if(!bOut.disabled) bOut.textContent='Check OUT'+_coAll();
+  { const m=document.getElementById('coModalMany'); if(m) m.style.display=coModalItems.length>1?'block':'none'; }
   const nonCar=coModalItems.filter(it=>!isCarItem(it.name));
   const hasCar=coModalItems.some(it=>isCarItem(it.name));
   // "Moving item between calls" only makes sense if an item is already OUT.
@@ -23606,6 +23327,7 @@ function updateCoModalButtons(){
       }
     }
   }
+  { const t=document.getElementById('coModalTitle'); if(t) t.textContent=show==='in'?'Check In':show==='out'?'Check Out':'Check In / Out'; const l=document.getElementById('coModalForLbl'); if(l) l.textContent=show==='in'?'Who brought it back':'Who has it'; }
   bIn.style.display  = show==='out' ? 'none' : 'block';
   bOut.style.display = show==='in'  ? 'none' : 'block';
   if(row) row.style.gridTemplateColumns = (show==='both') ? '1fr 1fr' : '1fr';
@@ -23806,7 +23528,6 @@ async function submitCO(action){
   hideModal('checkoutModal');
   showToast(action==='OUT'?'✅ Checked out':'✅ Checked in');
   renderInventory&&renderInventory();
-  renderEquipmentDashboard&&renderEquipmentDashboard();
   save();
   try{ _logEquipEvent(itemsSnapshot, action, memberDisplay, call, ccnc, cncNote, loggedBy); }catch(le){}
   if(_miss.length) _missingFound(_miss, member, loggedBy, call);
@@ -23832,8 +23553,8 @@ async function submitCO(action){
     try { localStorage.removeItem(CAR_SCHED_CACHE_KEY); } catch(e){}
   }
   updateGlobalShiftBanner&&updateGlobalShiftBanner();
-  if(inBtn){inBtn.disabled=false;inBtn.textContent='✓ Check IN All';}
-  if(outBtn){outBtn.disabled=false;outBtn.textContent='↓ Check OUT All';}
+  if(inBtn){inBtn.disabled=false;inBtn.textContent='Check IN'+_coAll();}
+  if(outBtn){outBtn.disabled=false;outBtn.textContent='Check OUT'+_coAll();}
 
   // BACKGROUND PERSIST: fire the sheet writes; reconcile on failure.
   Promise.all(itemsSnapshot.map(it=>sheetPOST({action:'checkInOut',row:it.row,status:action,member,call,ccSel:ccnc,cncNote,loggedBy:loggedBy||null})))
@@ -23970,7 +23691,7 @@ function renderChkItems() {
     <div class="alert ${['Missing','Damaged'].includes(e.equipStatus)?'alert-red':'alert-amber'}" style="margin-bottom:6px;">
       <div style="flex:1;"><div style="font-weight:700;font-size:13px;">${e.name}</div>
       <div style="font-size:12px;">${e.equipStatus||''}${e.checkedOutBy?' · '+fmtEqHolder(e):''}${e.callNum?' · Call #'+e.callNum:''}</div>
-      ${e.isCNC?`<div style="font-size:11px;color:var(--amber);">CNC — wrong location — ${(e.cncNote||e.ccnc||'').replace(/^in vehicle:\s*/i,'in vehicle ')}</div>`:''}
+      ${e.isCNC?`<div style="font-size:11px;color:var(--amber);">${_eqWhere(e)}</div>`:''}
       ${e.equipNote?`<div style="font-size:11px;color:var(--red);font-weight:600;">Note: ${e.equipNote.replace(/^[A-Z ]+\s*-\s*/i,'')}</div>`:''}
       </div>
     </div>`).join('');
@@ -24522,7 +24243,7 @@ async function addEquipment(){
   STATE.equipment.push(newItem);
   if(nameEl) nameEl.value='';
   renderInventory&&renderInventory();
-  renderEqAdminList&&renderEqAdminList();
+  renderHlocList&&renderHlocList();
   try{
     const r=await sheetPOST({action:'addItem',name,location:loc});
     if(r&&r.success){
@@ -24608,34 +24329,11 @@ function printQR() {
 }
 
 // ── ADMIN: All Equipment list ──
-function renderEqAdminList() {
-  const list = document.getElementById('eqAdminList');
-  const count = document.getElementById('eqAdminCount');
-  if(!list) return;
-  const q = (document.getElementById('eqAdminSearch')?.value||'').toLowerCase().trim();
-  const items = STATE.equipment
-    .filter(e => !q || e.name.toLowerCase().includes(q) || (e.location||'').toLowerCase().includes(q))
-    .sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'}));
-  if(count) count.textContent = STATE.equipment.length;
-  if(!items.length) { list.innerHTML='<div style="padding:14px;color:var(--text3);font-size:13px;">No equipment yet</div>'; return; }
-  list.innerHTML = items.slice(0,200).map(e => {
-    const sb = e.status==='out' ? '<span class="badge badge-red">OUT</span>' : '<span class="badge badge-green">IN</span>';
-    const eb = (e.equipStatus && e.equipStatus!=='OK') ? `<span class="badge badge-amber" style="font-size:10px;">${e.equipStatus}</span>` : '';
-    const qrBtn = `<button class="btn-sm btn-ghost" style="font-size:11px;padding:5px 10px;" onclick="showQRForItem(STATE.equipment.find(x=>x.id==='${e.id}'))">QR</button>`;
-    return `<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border2);">
-      <div style="flex:1;min-width:0;">
-        <div style="font-size:13px;font-weight:600;">${e.name}</div>
-        <div style="font-size:11px;color:var(--text3);">${e.location} · ${e.id}</div>
-      </div>
-      <div style="display:flex;gap:4px;flex-shrink:0;align-items:center;">${sb}${eb}${qrBtn}</div>
-    </div>`;
-  }).join('') + (items.length>200 ? `<div style="padding:10px;color:var(--text3);font-size:12px;text-align:center;">Showing first 200 of ${items.length}</div>` : '');
-}
-
 // ── ADMIN: Home Locations editor ──
 function renderHlocList() {
   const el = document.getElementById('hlocList');
   if(!el) return;
+  { const n=document.getElementById('eqAdminCount'); if(n) n.textContent=STATE.equipment.length; }
   const q = (document.getElementById('hlocSearch')?.value||'').toLowerCase().trim();
   const locs = STATE.locations || ['COBC'];
   const items = STATE.equipment
@@ -24650,6 +24348,7 @@ function renderHlocList() {
         ${locs.map(l => `<option value="${l}" ${l===e.location?'selected':''}>${l}</option>`).join('')}
       </select>
       <button id="hloc-btn-${e.id}" class="btn-sm btn-primary" style="display:none;font-size:11px;padding:6px 10px;" onclick="saveHloc('${e.id}')">Save</button>
+      <button class="btn-sm btn-ghost" style="font-size:11px;padding:6px 10px;flex-shrink:0;" onclick="showQRForItem(STATE.equipment.find(x=>x.id==='${e.id}'))">QR</button>
       <span id="hloc-ok-${e.id}" style="display:none;color:var(--green);font-size:11px;font-weight:700;">✓</span>
     </div>`).join('') + (items.length>200 ? `<div style="padding:10px;color:var(--text3);font-size:12px;text-align:center;">Showing first 200 of ${items.length} — use search to narrow</div>` : '');
 }
@@ -24711,28 +24410,10 @@ function populateReportItemSelect() {
 // ═══════════════════════════════════════════════════════════════════════════
 // §REPORTS  Reports tab, checklist log
 // ═══════════════════════════════════════════════════════════════════════════
-function renderReports() {
-  const el=document.getElementById('reportsList');
-  if(!el) return;
-  const open=STATE.reports.filter(r=>!r.resolved);
-  el.innerHTML=open.length?[...open].reverse().map(r=>`
-    <div class="card">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-        <div>
-          <div style="font-size:13px;font-weight:700;">${r.type.replace('_',' ').toUpperCase()} — ${r.item}</div>
-          <div style="font-size:12px;color:var(--text2);margin-top:3px;">${r.notes}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:4px;">${new Date(r.time).toLocaleString()}</div>
-        </div>
-        <button class="btn-sm btn-ghost" style="font-size:11px;" onclick="resolveReport('${r.id}')">Resolve</button>
-      </div>
-    </div>`).join(''):
-    '<div class="alert alert-green"><span class="alert-icon">+</span><div class="alert-body"><div class="alert-title">No open reports</div></div></div>';
-}
-
 async function submitReport(){
   const btn = document.querySelector('#eq-reports .btn-primary') || document.querySelector('[onclick="submitReport()"]');
   const itemName=(document.getElementById('reportItem')?.value||'');
-  const member=(document.getElementById('reportMember')?.value||SESSION?.unit||'').trim();
+  const member=(SESSION?.unit||'').trim();
   const notes=(document.getElementById('reportNotes')?.value||'').trim();
   // Mirror the equipment app's proven flow: validate up-front with guaranteed
   // feedback, then fire postJ with .then/.catch/.finally so the button always
@@ -24761,11 +24442,9 @@ async function submitReport(){
         STATE.reports=STATE.reports||[];
         STATE.reports.push({id:'RPT-'+Date.now(),item:itemName,location:loc,type:savedType,notes,member,time:Date.now(),resolved:false});
         const notesEl=document.getElementById('reportNotes');if(notesEl)notesEl.value='';
-        const memberEl=document.getElementById('reportMember');if(memberEl)memberEl.value='';
         rptCurType='';
         document.querySelectorAll('#rptTypeBtns button').forEach(b=>{b.style.borderColor='var(--border)';b.style.color='var(--text2)';b.style.background='#fff';});
         _showSuccessModal('📋','Report Submitted', itemName + (savedType?' · '+savedType:''));
-        renderReports&&renderReports();
         renderInventory&&renderInventory();
         save();
       } else {
@@ -24774,14 +24453,6 @@ async function submitReport(){
     })
     .catch(function(e){ showToast('❌ Network error — report not saved'); console.error(e); })
     .finally(function(){ unlock(); });
-}
-
-function resolveReport(reportId){
-  const r=(STATE.reports||[]).find(r=>r.id===reportId);
-  if(r){r.resolved=true;}
-  showToast('Report resolved');
-  renderReports&&renderReports();
-  save();
 }
 
 // ── QR Scanner ────────────────────────────────────────────────
@@ -24888,7 +24559,7 @@ function lookupScan() {
   if(!eq){showToast('Item not found — try syncing first');return;}
   hideModal('scanModal');
   document.getElementById('scanInput').value='';
-  showTab('equipment'); setEqTab('inventory',document.querySelector('#eqSubTabs .sub-tab:nth-child(2)'));
+  showTab('equipment'); setEqTab('inventory',document.getElementById('eqInvTab'));
   setTimeout(()=>{
     renderInventory();
     showToast(`Found: ${eq.name}`);
@@ -25952,7 +25623,7 @@ function navigateToCarCheckout(direction, vehicle) {
   if (!carItem) { showToast((vehicle||'Vehicle')+' not found in inventory'); return; }
   // Authorize the next vehicle checkout action — consumed by submitCO
   window._carCobc4Auth = direction || 'OUT';
-  showTab('equipment'); setEqTab('inventory', document.querySelector('#eqSubTabs .sub-tab:nth-child(2)'));
+  showTab('equipment'); setEqTab('inventory', document.getElementById('eqInvTab'));
   setTimeout(function(){ renderInventory(); openCheckout(carItem.row, direction||'OUT'); }, 200);
 }
 
@@ -25980,7 +25651,7 @@ function showCobc4Warning(type) {
       btn.onclick = function() {
         hideModal('cobc4WarnModal');
         showTab('equipment');
-        setEqTab('car', document.querySelector('#eqSubTabs .sub-tab:nth-child(5)'));
+        setEqTab('car', document.getElementById('eqCarTab'));
       };
     }
   } else if (type === 'noAuth') {
@@ -26432,7 +26103,7 @@ function _showBanner(banner, html) {
 // Called from the "Book New Shift" button on the overdue car banner.
 function openCarTabAndBook(dateStr) {
   showTab('equipment');
-  var carTabBtn = document.querySelector('#eqSubTabs .sub-tab:nth-child(5)');
+  var carTabBtn = document.getElementById('eqCarTab');
   setEqTab('car', carTabBtn);
   setTimeout(function(){
     if (dateStr) {
@@ -27568,8 +27239,8 @@ function fmtMemberBadgeD(memberStr) {
    scrolling row that hid most sections). Role-hidden buttons stay hidden. (Nov 2026) */
 #page-more #more-sub-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible!important;flex-wrap:wrap!important;padding:4px;}
 #page-more #more-sub-tabs .sub-tab{width:100%;white-space:normal;line-height:1.2;min-height:44px;padding:8px 4px;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;}
-#page-equipment #eqSubTabs{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:6px;overflow:visible!important;padding:4px;}
-#page-equipment #eqSubTabs .sub-tab{width:100%;white-space:nowrap;min-height:40px;padding:8px 4px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:4px;}
+#page-equipment #eqSubTabs{display:flex!important;flex-wrap:wrap;gap:6px;overflow:visible!important;padding:4px;}
+#page-equipment #eqSubTabs .sub-tab{flex:1 1 30%;white-space:nowrap;min-height:40px;padding:8px 4px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:4px;}
 #callDetailContent .detail-actions.cd-v2{display:block;}
 #callDetailContent .cd-primary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;}
 #callDetailContent .cd-primary .btn-sm{min-height:50px;font-size:14px!important;font-weight:800;}
