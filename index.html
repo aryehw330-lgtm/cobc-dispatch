@@ -3886,10 +3886,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612261746';
-const APP_BUILD = 'Build 2026-12-26 17:46';
+const APP_BUILD_ID = '202612261846';
+const APP_BUILD = 'Build 2026-12-26 18:46';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['Fixed: Checklist and Manage in Equip open again.'] },
   { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
   { date:'2026-12-25', notes:['Dispatchers: Group Message now goes to phones as well as the WhatsApp group.'] },
   { date:'2026-12-25', notes:['Flood calls: dispatchers can add or change the equipment in Details after the call is out. Everyone is notified.'] },
@@ -24744,7 +24745,9 @@ function _admAcc(bodyId, caretId, onOpen){
 // non-staff dispatchers only have Inventory) - a single tab button does nothing.
 function _eqTabsTidy(){
   const bar=document.getElementById('eqSubTabs'); if(!bar) return;
-  const shown=[...bar.querySelectorAll('.sub-tab')].filter(b=>b.style.display!=='none' && getComputedStyle(b).display!=='none').length;
+  const list=[...bar.querySelectorAll('.sub-tab')].filter(b=>b.style.display!=='none' && getComputedStyle(b).display!=='none'), shown=list.length;
+  const last=shown%3;   // 3 per row; a short last row is stretched to the full width
+  list.forEach((b,i)=>{ b.style.gridColumn = last && i>=shown-last ? 'span '+(6/last) : ''; });
   bar.style.setProperty('display', shown<=1 ? 'none' : '', shown<=1 ? 'important' : '');
 }
 // Shown name for a role (owner, Dec 2026): "member" is displayed as "Responder". Data is unchanged.
@@ -27239,8 +27242,9 @@ function fmtMemberBadgeD(memberStr) {
    scrolling row that hid most sections). Role-hidden buttons stay hidden. (Nov 2026) */
 #page-more #more-sub-tabs{display:grid!important;grid-template-columns:repeat(3,1fr);gap:6px;overflow:visible!important;flex-wrap:wrap!important;padding:4px;}
 #page-more #more-sub-tabs .sub-tab{width:100%;white-space:normal;line-height:1.2;min-height:44px;padding:8px 4px;font-size:12px;display:flex;align-items:center;justify-content:center;text-align:center;}
-#page-equipment #eqSubTabs{display:flex!important;flex-wrap:wrap;gap:6px;overflow:visible!important;padding:4px;}
-#page-equipment #eqSubTabs .sub-tab{flex:1 1 30%;white-space:nowrap;min-height:40px;padding:8px 4px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:4px;}
+/* must stay a GRID: the tab-bar touch code only leaves plain taps alone in grid bars (it ignores rows) */
+#page-equipment #eqSubTabs{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;overflow:visible!important;padding:4px;}
+#page-equipment #eqSubTabs .sub-tab{grid-column:span 2;white-space:nowrap;min-height:40px;padding:8px 4px;font-size:12.5px;display:flex;align-items:center;justify-content:center;gap:4px;}
 #callDetailContent .detail-actions.cd-v2{display:block;}
 #callDetailContent .cd-primary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:8px;}
 #callDetailContent .cd-primary .btn-sm{min-height:50px;font-size:14px!important;font-weight:800;}
