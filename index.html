@@ -1608,7 +1608,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="sub-tabs" id="eqSubTabs">
         <button class="sub-tab active" id="eqInvTab" onclick="setEqTab('inventory',this)">Items</button>
         <button class="sub-tab" id="eqLocTab" onclick="setEqTab('locations',this)">Locations</button>
-        <button class="sub-tab eq-staff-sub" onclick="setEqTab('reports',this)">Report</button>
+        <button class="sub-tab" onclick="setEqTab('reports',this)">Report</button>
         <button class="sub-tab eq-staff-sub" id="eqChecklistTab" onclick="setEqTab('checklist',this)">Checklist</button>
         <button class="sub-tab" id="eqCarTab" onclick="setEqTab('car',this)">🚗 Car <span id="carReqBadge" style="display:none;background:#dc2626;color:#fff;border-radius:10px;font-size:10px;font-weight:800;padding:1px 6px;margin-left:2px;">0</span></button>
         <button class="sub-tab" id="eqAdminTab" style="display:none;" onclick="setEqTab('admin',this)">Manage</button>
@@ -1682,7 +1682,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <div class="input-group"><label class="input-label">Item</label><select class="input" id="reportItem"></select></div>
         <div class="input-group"><label class="input-label">Notes</label><textarea class="input" id="reportNotes" placeholder="Describe the issue..."></textarea></div>
         <button class="btn-full btn-primary" onclick="submitReport()">Submit Report</button>
-        <div class="eq-acc" style="margin-top:14px;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
+        <div class="eq-acc eq-staff-only" style="margin-top:14px;background:linear-gradient(160deg,rgba(37,99,235,.18),rgba(18,18,22,.5));border-color:rgba(37,99,235,.4);">
           <button class="eq-acc-head" onclick="_toggleEqAcc(this);_ensureReportHistorySub();renderReportHistoryFS()">
             <span>📋 Report history</span>
             <span class="eq-acc-arrow">▾</span>
@@ -3886,10 +3886,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612261846';
-const APP_BUILD = 'Build 2026-12-26 18:46';
+const APP_BUILD_ID = '202612261851';
+const APP_BUILD = 'Build 2026-12-26 18:51';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.'] },
   { date:'2026-12-26', notes:['Fixed: Checklist and Manage in Equip open again.'] },
   { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
   { date:'2026-12-25', notes:['Dispatchers: Group Message now goes to phones as well as the WhatsApp group.'] },
@@ -22758,7 +22759,8 @@ function _canUseChecklist(){
 }
 function setEqTab(tab,el) {
   if(tab==='dashboard'){ tab='inventory'; el=document.getElementById('eqInvTab'); }   // old name (dashboard and inventory are one list now)
-  if(_eqMemberView() && tab!=='inventory' && tab!=='locations'){ tab='inventory'; el=document.getElementById('eqInvTab'); }
+  if(_eqMemberView() && !['inventory','locations','reports'].includes(tab)){   // members report too (owner, Dec 26 2026)
+    tab='inventory'; el=document.getElementById('eqInvTab'); }
   if(tab==='car' && !_carTabAllowed()){ showToast(CAR_BOOKING_ENABLED?'Car is for admin & dispatch':'Car booking is turned off for now'); return; }
   if(tab==='checklist') {
     // Checklist: admins and the equipment team only (from their role in the member sheet). No shared password.
