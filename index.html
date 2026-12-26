@@ -3886,11 +3886,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612261851';
-const APP_BUILD = 'Build 2026-12-26 18:51';
+const APP_BUILD_ID = '202612261854';
+const APP_BUILD = 'Build 2026-12-26 18:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.'] },
+  { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.','Dispatchers and admins get a notification when equipment is reported.'] },
   { date:'2026-12-26', notes:['Fixed: Checklist and Manage in Equip open again.'] },
   { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
   { date:'2026-12-25', notes:['Dispatchers: Group Message now goes to phones as well as the WhatsApp group.'] },
@@ -24413,6 +24413,13 @@ function populateReportItemSelect() {
 // ═══════════════════════════════════════════════════════════════════════════
 // §REPORTS  Reports tab, checklist log
 // ═══════════════════════════════════════════════════════════════════════════
+// Equipment report → dispatcher on duty (all if nobody is) + admins, never members, not the sender (owner, Dec 26 2026).
+// For a member, the alert server adds "· Sent by BC-x" itself, so it is only written here for staff.
+function _notifyEqReport(type,item,note,loc){
+  const title=({Missing:'Equipment Missing: ',Damaged:'Equipment Damaged: ','Need More':'Need More: '}[type]||'Equipment Report: ')+item;
+  const staff=/admin|dispatch|search/.test(String((SESSION&&(SESSION.roleStr||SESSION.role))||'').toLowerCase());
+  _notifyStaff(title,[note,loc,staff?'Sent by BC-'+_normU(SESSION.unit):''].filter(Boolean).join(' · '),'/cobc-dispatch/?page=equipment',SESSION.unit);
+}
 async function submitReport(){
   const btn = document.querySelector('#eq-reports .btn-primary') || document.querySelector('[onclick="submitReport()"]');
   const itemName=(document.getElementById('reportItem')?.value||'');
@@ -24447,6 +24454,7 @@ async function submitReport(){
         const notesEl=document.getElementById('reportNotes');if(notesEl)notesEl.value='';
         rptCurType='';
         document.querySelectorAll('#rptTypeBtns button').forEach(b=>{b.style.borderColor='var(--border)';b.style.color='var(--text2)';b.style.background='#fff';});
+        try{ _notifyEqReport(savedType,itemName,notes,loc); }catch(e){}
         _showSuccessModal('📋','Report Submitted', itemName + (savedType?' · '+savedType:''));
         renderInventory&&renderInventory();
         save();
