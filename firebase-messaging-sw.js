@@ -63,6 +63,8 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return; // writes always hit the network
 
   const href = req.url;
+  // Videos go straight to the network: an iPhone refuses to play one that passes through here (How To videos, Dec 26 2026).
+  if (req.headers.has('range') || req.destination === 'video' || req.destination === 'audio' || /\/howToVideo(\?|$)/.test(href)) return;
   if (/\/version\.json(\?|$)/.test(href)) return; // update check — always the network
   if (/script\.google\.com|script\.googleusercontent\.com|firestore\.googleapis\.com|maps\.googleapis\.com|fcmregistrations|firebaseinstallations|firebaseremoteconfig/.test(href)) {
     return; // live data — don't cache or serve stale

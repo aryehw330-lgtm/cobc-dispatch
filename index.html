@@ -617,6 +617,7 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .btn-ghost.btn-primary,#callDetailModal .modal.dd-dark .btn-primary{background:linear-gradient(180deg,#3b82f6,#1d4ed8)!important;color:#fff!important;}
 .dd-waiver{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;background:rgba(230,196,99,.08);border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0 12px;color:#fff;}
 .dd-waiver b{color:#fbbf24;font-weight:800;} .dd-waiver b.ok{color:#4ade80;} .dd-waiver.ok{background:rgba(22,163,74,.1);border-color:rgba(74,222,128,.45);}
+.dd-waiver-t{display:block;font-size:12px;font-weight:600;opacity:.8;margin-top:2px;}
 .dd-waiver-btns{display:flex;gap:6px;flex-shrink:0;}
 .dd-mini{font:inherit;font-size:12.5px;font-weight:800;padding:7px 11px;border-radius:9px;border:1px solid rgba(230,196,99,.6);color:#f2d27a;background:rgba(230,196,99,.1);text-decoration:none;white-space:nowrap;cursor:pointer;}
 .detail-actions.dd-actions{display:block;margin-top:12px;}
@@ -2299,6 +2300,16 @@ textarea.input{min-height:80px;resize:vertical;}
               <button id="isSwitchBtn" style="flex-shrink:0;padding:11px 18px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="_isSwitch()">Turn on</button>
             </div>
           </div>
+          <!-- AUTOMATIC WAIVER TEXT (test app only for now) -->
+          <div id="autoTextCard" hidden style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+              <div style="flex:1;min-width:0;">
+                <div style="font-size:15px;font-weight:800;color:#fff;">📝 Automatic Waiver Text <span id="autoTextState" style="font-size:12px;font-weight:700;color:var(--gold-light,#e6c463);">OFF</span></div>
+                <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.5;margin-top:2px;">ON: when a call goes out, the caller gets one text with the waiver link.</div>
+              </div>
+              <button id="autoTextBtn" style="flex-shrink:0;padding:11px 18px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="toggleAutoText()">Turn on</button>
+            </div>
+          </div>
           <!-- DISPATCHER CHAT (hidden while CHAT_ON is false) -->
           <div id="chatAdminCard" hidden style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
@@ -3884,10 +3895,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612262228';
-const APP_BUILD = 'Build 2026-12-26 22:28';
+const APP_BUILD_ID = '202612271142';
+const APP_BUILD = 'Build 2026-12-27 11:42';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['Fixed: How To videos now play on iPhones.'] },
   { date:'2026-12-26', notes:['Equip: after you send a report, the form clears for the next one.'] },
   { date:'2026-12-26', notes:['Dispatchers can now mark equipment OK: Equip, then Issues, then Mark OK.'] },
   { date:'2026-12-26', notes:['The old Equipment Team role is gone. Admins run the Checklist. Dispatchers sign equipment in and out and see Issues.','Equip: a reported item shows right away, and Mark OK reacts as soon as you tap it.'] },
@@ -14029,6 +14041,12 @@ function _waiverUrl(c){
   if(c.callNum) q.push('call='+encodeURIComponent(c.callNum));
   return WAIVER_URL+(q.length?'?'+q.join('&'):'');
 }
+// The server texts the caller this call's waiver link by itself, once, when the call goes out (functions-auth/autoText.js). TEST app only until the owner says so.
+const AUTO_TEXT_ON=IS_TEST_APP;
+function _waiverTextLine(c){   // what really happened to that text, or nothing
+  const w=AUTO_TEXT_ON&&c&&c.waiverText; if(!w||!w.at||_waiverSigned(c)) return ''; const t=new Date(w.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+  return w.state==='sent'?'Text sent · '+t:w.state==='failed'?'Text didn\'t go through':w.state==='unsure'?'Text may not have gone through':'';
+}
 function _waiverSigned(c){ return !!(c && c.waiver && c.waiver.signedAt); }
 // Call details light/dark (owner, Dec 10 2026): 'auto' (default) follows the phone's light/dark mode.
 function _cdThemePref(){ try{ const v=localStorage.getItem('cobc_cd_theme'); return (v==='light'||v==='dark')?v:'auto'; }catch(e){ return 'auto'; } }
@@ -14043,9 +14061,9 @@ function _waiverBoxHTML(call){
   if(true){
     const signed=_waiverSigned(call);
     const t=signed?new Date(call.waiver.signedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'';
-    return `<div class="dd-waiver ${signed?'ok':''}"><span>📝 Waiver ${signed?`<b class="ok">signed · ${t}</b>`:'<b>not signed</b>'}</span><span class="dd-waiver-btns">`
+    return `<div class="dd-waiver ${signed?'ok':''}"><span>📝 Waiver ${signed?`<b class="ok">signed · ${t}</b>`:'<b>not signed</b>'}${_waiverTextLine(call)?`<small class="dd-waiver-t">${_waiverTextLine(call)}</small>`:''}</span><span class="dd-waiver-btns">`
       +`<button class="dd-mini" onclick="_openWaiver('${call.id}')">Open</button>`
-      +(ph?`<a class="dd-mini" href="${_waiverSmsHref(call)}">${signed?'Send again':'Text caller'}</a>`:'')+`</span></div>`;
+      +(ph?`<a class="dd-mini" href="${_waiverSmsHref(call)}">${signed||(AUTO_TEXT_ON&&(call.waiverText||{}).state==='sent')?'Send again':'Text caller'}</a>`:'')+`</span></div>`;
   }
   if(_waiverSigned(call)){
     const w=call.waiver; const t=new Date(w.signedAt).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
@@ -14083,7 +14101,7 @@ function _waiverChoice(id){
   ov.innerHTML='<div style="background:var(--card,#16140d);border-radius:18px 18px 0 0;width:100%;max-width:480px;padding:20px 18px calc(18px + env(safe-area-inset-bottom));box-shadow:0 -8px 30px rgba(0,0,0,.5);">'
     +'<div style="font-size:18px;font-weight:900;color:var(--text,#fff);margin-bottom:4px;">📝 Caller waiver'+(c.callNum?' · Call #'+escapeHTML(String(c.callNum)):'')+'</div>'
     +(signed?'<div style="font-size:13px;font-weight:700;color:var(--green);margin-bottom:12px;">✅ Already signed · '+t+(c.waiver.name?' · '+escapeHTML(String(c.waiver.name)):'')+'</div>'
-            :'<div style="font-size:13px;color:var(--text2,#bbb);margin-bottom:12px;">Have the caller sign before we help.</div>')
+            :'<div style="font-size:13px;color:var(--text2,#bbb);margin-bottom:12px;">Have the caller sign before we help.'+(_waiverTextLine(c)?'<br><b>'+_waiverTextLine(c)+'</b>':'')+'</div>')
     +'<button style="'+bs+'background:var(--blue,#2563eb);color:#fff;" onclick="document.getElementById(\'waiverChoiceModal\').remove();_openWaiver(\''+c.id+'\')">✍️ Sign waiver now</button>'
     +(ph?'<a style="'+bs+'background:#dcfce7;color:#15803d;" href="'+_waiverSmsHref(c)+'" onclick="setTimeout(()=>{const m=document.getElementById(\'waiverChoiceModal\'); if(m) m.remove();},300)">💬 Send waiver to caller (text)</a>'
         :'<div style="font-size:12.5px;color:var(--text3,#999);text-align:center;margin-bottom:10px;">No caller phone number on this call — use "Sign waiver now".</div>')
@@ -17188,7 +17206,7 @@ async function _howToOwn(vid){
   try{ const r=await fetch(HOWTO_VIDEO_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id:vid,authToken:await _pushAuth()}),signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined}); j=await r.json(); }catch(e){ console.warn('howTo video',e); }
   if(!box.isConnected) return; if(!j||!j.ok) return fail((j&&j.error)||'The video did not load. Check your connection.');
   const v=document.createElement('video'); v.controls=true; v.autoplay=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('controlsList','nodownload'); v.preload='auto'; v.style.cssText='max-width:100%;max-height:100%;border-radius:12px;background:#111;';
-  v.onerror=()=>{ if(!v.isConnected||!v.getAttribute('src')) return; v.replaceWith(box); fail('The video stopped loading. Check your connection.'); };
+  v.onerror=()=>{ if(!v.isConnected||!v.getAttribute('src')) return; v.replaceWith(box); fail('The video did not play.'); };
   v.src=HOWTO_VIDEO_URL+j.q; box.replaceWith(v);
 }
 // Admin: add / edit / delete / move. Each save reads the shared list first, so two admins can't undo each other.
@@ -17626,7 +17644,7 @@ function _setBuild(){
   const at=$('settingsAdminTools');
   if(at){
     const kid=e=>{ while(e && e.parentNode!==at) e=e.parentNode; return e; }, byBtn=q=>kid(at.querySelector(q));
-    const secs=[['Operations',[byBtn('[onclick="openCommandModeAdmin()"]'),kid($('mpSettingsStatus')),kid($('isSwitchBtn'))]],
+    const secs=[['Operations',[byBtn('[onclick="openCommandModeAdmin()"]'),kid($('mpSettingsStatus')),kid($('isSwitchBtn')),kid($('autoTextCard'))]],
       ['Members and locations',[kid($('alertsStatusBody')),kid($('presenceBody')),kid($('openSlotTo')),$('settingsCommonCalls')]],
       ['System',[kid($('testModeToggleState')),kid($('auditLogBody')),kid($('backupBody'))]]];
     const lab=at.querySelector(':scope > .section-label'); if(lab) lab.remove();
@@ -24058,11 +24076,20 @@ function subscribeAppFlags(){
       const d = doc.exists ? (doc.data()||{}) : {};
       window._testMode = !!d.testMode;
       window._openSlots = d.openSlots||{to:'off',units:[]}; _openSlotPaint();
+      window._autoText = d.autoWaiver===true; _autoTextPaint();
       window._chatOff = !!d.chatOff; _chatTick(); _chatSwitchPaint();
       try{ _renderTestModeBanner(); }catch(e){}
       try{ const t=document.getElementById('testModeToggleState'); if(t) t.textContent = window._testMode?'ON':'OFF'; }catch(e){}
     });
   }catch(e){ console.warn('appFlags sub:', e); }
+}
+// Admin on/off switch: the server texts the caller the waiver link when a call goes out.
+function _autoTextPaint(){ const c=document.getElementById('autoTextCard'); if(c) c.hidden=!AUTO_TEXT_ON; const t=document.getElementById('autoTextState'), b=document.getElementById('autoTextBtn'); if(t) t.textContent=window._autoText?'ON':'OFF'; if(b) b.textContent=window._autoText?'Turn off':'Turn on'; }
+async function toggleAutoText(){
+  if((SESSION.role||'')!=='admin'){ showToast('Admin only'); return; }
+  const on=!window._autoText; if(!confirm(on?'Text every new caller the waiver link by itself?':'Stop the automatic waiver text?')) return;
+  try{ await firebase.firestore().collection('config').doc('appFlags').set({autoWaiver:on},{merge:true}); window._autoText=on; _autoTextPaint(); showToast(on?'✅ Automatic waiver text is on':'Automatic waiver text is off'); }
+  catch(e){ console.warn('auto text switch',e); showToast('⚠️ Not saved — check your connection and try again'); }
 }
 // Admin on/off switch for the dispatcher chat (hides it on every phone; messages are kept).
 function _chatSwitchPaint(){ const c=document.getElementById('chatAdminCard'); if(c) c.hidden=!CHAT_ON; const t=document.getElementById('chatToggleState'), b=document.getElementById('chatToggleBtn'); if(t) t.textContent=window._chatOff?'OFF':'ON'; if(b) b.textContent=window._chatOff?'Turn on':'Turn off'; }
