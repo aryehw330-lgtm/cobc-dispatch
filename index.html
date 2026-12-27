@@ -3895,10 +3895,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271142';
-const APP_BUILD = 'Build 2026-12-27 11:42';
+const APP_BUILD_ID = '202612271254';
+const APP_BUILD = 'Build 2026-12-27 12:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-27', notes:['Asked to go on a call and changed your mind? Tap Cancel my request while you wait for approval.'] },
   { date:'2026-12-26', notes:['Fixed: How To videos now play on iPhones.'] },
   { date:'2026-12-26', notes:['Equip: after you send a report, the form clears for the next one.'] },
   { date:'2026-12-26', notes:['Dispatchers can now mark equipment OK: Equip, then Issues, then Mark OK.'] },
@@ -10462,7 +10463,7 @@ function _callCardHTMLInner(call, mini=false) {
       ? (iAmApproved
           ? ``
           : iAmPending
-            ? `<div class="pending-badge" style="padding:7px 12px;font-size:12px;flex:1 1 calc(50% - 3px);text-align:center;">⏳ Pending approval…</div>`
+            ? `<div class="pending-badge" style="padding:7px 12px;font-size:12px;flex:1 1 calc(50% - 3px);text-align:center;">⏳ Pending approval…</div><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#fee2e2;color:#b91c1c;" onclick="event.stopPropagation();cancelMyRequest('${call.id}')">✕ Cancel my request</button>`
             : `<button class="call-action" style="background:${isUrgent?'var(--red)':'var(--green)'};color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openRespondModal('${call.id}')">${isUrgent?'Respond Now':'Request to Respond'}</button>`)
       : '';
     // Completion-request state (member reports CC/CNC, dispatch must approve)
@@ -12647,7 +12648,7 @@ function confirmRespond() {
   // Atomic add so two members requesting at the same time don't clobber each other
   // (a full-doc upsert is last-write-wins and drops the other person's request).
   try{
-    const _prSend=(n)=>firebase.firestore().collection('calls').doc(call.id).update({
+    const _prSend=(n)=>(window._reqOff||{})[_pendReq.time]?null:firebase.firestore().collection('calls').doc(call.id).update({
       pendingResponders: firebase.firestore.FieldValue.arrayUnion(_pendReq), updatedAt: Date.now()
     }).catch(e=>{ if(n<3) setTimeout(()=>_prSend(n+1), 1500*(n+1)+Math.random()*1000); else { console.warn('request save',e); showToast('⚠️ Request not sent — check signal and tap again'); } });
     _prSend(0);
@@ -12671,6 +12672,25 @@ function confirmRespond() {
 
 // ── Dispatcher approves a pending responder ──
 
+// Still waiting for approval and changed your mind: your own request comes off right away, nobody has to approve it (owner, Dec 27 2026).
+async function cancelMyRequest(id){
+  const me=_normU(SESSION.unit), mine=c=>((c&&c.pendingResponders)||[]).find(r=>_normU(r.unit)===me);
+  let call=(STATE.calls||[]).find(c=>c.id===id); const req=mine(call); if(!req){ showToast('Your request is not waiting anymore'); return; }
+  if(!await _askPop({title:'Cancel your request?', text:`Call #${call.callNum||''} · ${_nType(call)}`, no:'Keep it', yes:'Yes, cancel', danger:true})) return;
+  const off=window._reqOff=window._reqOff||{}; off[req.time]=1;   // a request still being re-sent on bad signal must not come back
+  try{
+    const res=await firebase.firestore().runTransaction(async tx=>{
+      const ref=firebase.firestore().collection('calls').doc(String(id)), sn=await tx.get(ref), d=sn.exists?(sn.data()||{}):{};
+      if((d.responders||[]).some(r=>_normU(r.unit)===me)) return 'on';
+      if(mine(d)) tx.update(ref,{ pendingResponders:d.pendingResponders.filter(r=>_normU(r.unit)!==me), updatedAt:Date.now() });
+      return 'off';
+    });
+    if(res==='on'){ _requestTakenPopup('You were just approved','You are on this call now. Can’t go? Open Details and tap Not Responding.'); return; }
+    call=(STATE.calls||[]).find(c=>c.id===id);
+    if(call){ call.pendingResponders=(call.pendingResponders||[]).filter(r=>_normU(r.unit)!==me); logCallEvent(call,'request_cancelled',{responder:SESSION.unit}); save(); }
+    hideModal('callDetailModal'); renderCalls(); renderHome(); showToast('Your request is cancelled');
+  }catch(e){ delete off[req.time]; console.warn('cancel request',e); showToast('⚠️ Not cancelled. Check your signal and try again'); }
+}
 // Member requests to come OFF a call (needs dispatch approval).
 function requestWithdraw(id){
   const call=STATE.calls.find(c=>c.id===id); if(!call) return;
@@ -13917,6 +13937,7 @@ function _openCallDetailInner(id) {
       }
     } else if((call.pendingResponders||[]).some(r=>_normU(r.unit)===_normU(SESSION.unit))){   // already asked: no second Respond button (Dec 23 2026)
       html+=`<button class="btn-sm" style="background:rgba(217,119,6,.15);color:var(--amber);font-weight:700;" disabled>⏳ Waiting for approval</button>`;
+      if(!(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))) html+=`<button class="btn-sm btn-danger" onclick="cancelMyRequest('${id}')">✕ Cancel my request</button>`;
     } else {
       html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Respond'}</button>`;
     }
@@ -14221,7 +14242,7 @@ function _cdCleanDispatch(call){
     const box=document.createElement('div'); box.className='dd-morebox'; box.style.display='none';
     const _map=[[/openLiveMap\(/,'nav','Live Map'],[/resendCallAlert\(/,'mega','Any Units'],[/openMaps\(/,'nav','Navigate'],[/shareDispatchWA\(/,'share','Share Info'],[/i911\.com/,'link','i911 Site'],[/cancelCall\(/,'cancel','Cancel Call'],[/deleteCall\(/,'trash','Delete'],
       [/sendCallToInterstate\(/,'globe','Interstate'],[/openEzSpareFitment\(/,'tire','EZ Spare'],[/openEzSpareProtocol\(/,'tire','EZ Spare Protocol'],[/openBackupModal\(/,'sos','Backup'],[/reopenCall\(/,'reopen','Re-open'],
-      [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/openGroupWAMessage\(/,'group','Group Message'],
+      [/shareMyLocationOnCall\(/,'live','Live Location'],[/openCreditAdd\(/,'plus','Add Credit'],[/requestWithdraw\(/,'out','Not Responding'],[/cancelMyRequest\(/,'out','Cancel my request'],[/openGroupWAMessage\(/,'group','Group Message'],
       [/openCallEdit\(/,'edit','Edit Call'],[/openRespondModal\(/,'respond','Respond']];
     rest.forEach(b=>{ const m=_map.find(x=>x[0].test(on(b))); const lbl=m?m[2]:b.textContent.replace(/[^\w\s()'-]/g,'').trim();
       const dis=b.disabled; _ddIconBtn(b, m?m[1]:'more', lbl); b.disabled=dis; if(m&&(m[1]==='cancel'||m[1]==='trash')) b.classList.add('dd-ic-red'); box.appendChild(b); });
@@ -14253,7 +14274,7 @@ function _cdTidyActions(){
   if(btns.length<3) return;
   const on=b=>(b.getAttribute('onclick')||'');
   const isDanger=b=>/cancelCall\(|deleteCall\(/.test(on(b));
-  const isPrimary=b=>/openRadioModal\(|openCompleteModal\(|openRespondModal\(|requestWithdraw\(|resendCallAlert\(|openBackupModal\(/.test(on(b))||b.disabled;
+  const isPrimary=b=>/openRadioModal\(|openCompleteModal\(|openRespondModal\(|requestWithdraw\(|cancelMyRequest\(|resendCallAlert\(|openBackupModal\(/.test(on(b))||b.disabled;
   const danger=btns.filter(isDanger), primary=btns.filter(b=>!isDanger(b)&&isPrimary(b)), rest=btns.filter(b=>!isDanger(b)&&!isPrimary(b));
   wrap.innerHTML='';
   wrap.classList.add('cd-v2');
