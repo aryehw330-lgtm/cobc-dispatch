@@ -3540,7 +3540,7 @@ textarea.input{min-height:80px;resize:vertical;}
     </div>
     <div id="coModalItemList" style="margin-bottom:10px;max-height:160px;overflow-y:auto;"></div>
     <div id="coModalAlso"></div>
-    <div class="input-group" id="coModalCallGroup"><label class="input-label" id="coModalCallLbl">Call Number <span style="font-weight:500;text-transform:none;letter-spacing:0">(type it, or tap a call)</span></label><input class="input" type="text" inputmode="numeric" id="coModalCall" placeholder="Dispatched call #" oninput="_coTyped=true;_renderCallPicks('coModalCall','coModalCallPicks')"/><div id="coModalCallPicks"></div></div>
+    <div class="input-group" id="coModalCallGroup"><label class="input-label" id="coModalCallLbl">Call Number <span style="font-weight:500;text-transform:none;letter-spacing:0"></span></label><input class="input" type="text" inputmode="numeric" id="coModalCall" placeholder="Tap to pick, or type it" oninput="_coTyped=true;_renderCallPicks('coModalCall','coModalCallPicks')"/><div id="coModalCallPicks"></div></div>
     <div class="input-group"><label class="input-label">Status</label>
       <select class="input" id="coModalCCNC" onchange="coModalStatusChange()">
         <option value="">-- Select --</option>
@@ -3896,11 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271828';
-const APP_BUILD = 'Build 2026-12-27 18:28';
+const APP_BUILD_ID = '202612271855';
+const APP_BUILD = 'Build 2026-12-27 18:55';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words instead of CC / CNC, with every choice on the page.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
+  { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words. Tap a box to see its choices.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
   { date:'2026-12-27', notes:['Fixed: items signed out a while ago can be checked in right away. The app keeps the call they went out on.','New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
   { date:'2026-12-27', notes:['Asked to go on a call and changed your mind? Tap Cancel my request while you wait for approval.'] },
   { date:'2026-12-26', notes:['Fixed: How To videos now play on iPhones.'] },
@@ -23176,8 +23176,6 @@ function _currentCallNumForUnit(unit){
 // Every open call plus the ones that finished in the last 12 hours, each with its street so you can confirm it. Calls this unit
 // is/was on come first, in gold. Any number can still be typed (owner, Dec 24 2026).
 // On exactly one call: that one is filled in and shown alone; the others wait behind "Different call? ▾" (owner, Dec 24 2026).
-let _callPicksOpen={};
-function _togglePicks(fieldId, boxId){ _callPicksOpen[boxId]=!_callPicksOpen[boxId]; _renderCallPicks(fieldId, boxId); }
 let _callPicksUnit={}, _recentMine={at:0,list:[]};
 const RECENT_CALLS_URL='https://us-east1-cobc-dispatch'+(IS_TEST_APP?'-test':'')+'.cloudfunctions.net/recentCalls';
 // Members' phones can't read finished calls, so the server hands them only the ones they were on.
@@ -23189,7 +23187,7 @@ async function _loadRecentMine(){
 function _renderCallPicks(fieldId, boxId, unit){
   const box=document.getElementById(boxId), field=document.getElementById(fieldId);
   if(!box||!field) return;
-  if(unit!==undefined){ _callPicksUnit[boxId]=unit; _callPicksOpen[boxId]=false; _loadRecentMine(); } else unit=_callPicksUnit[boxId];
+  if(unit!==undefined){ _callPicksUnit[boxId]=unit; _loadRecentMine(); } else unit=_callPicksUnit[boxId];
   const u=_normUnit(unit), has=a=>(a||[]).some(r=>_normUnit(r.unit)===u), all=(STATE.calls||[]).filter(c=>c.callNum!=null&&c.callNum!=='');
   const row=(c,done)=>({num:String(c.callNum),type:c.type,street:String(c.address||'').split(',')[0].trim(),town:c.town||'',at:Number(done?(c.completedAt||c.createdAt):c.createdAt)||0,mine:!!u&&(has(c.responders)||(!done&&has(c.pendingResponders))),going:!!u&&!done&&has(c.responders)});
   const order=a=>a.sort((x,y)=>(y.mine-x.mine)||(y.at-x.at));
@@ -23197,28 +23195,16 @@ function _renderCallPicks(fieldId, boxId, unit){
   let done=all.filter(c=>c.status==='done').map(c=>row(c,true));
   if(!isDispatchRole()) _recentMine.list.forEach(c=>{ if(!done.some(d=>d.num===c.num)&&!live.some(d=>d.num===c.num)) done.push(c); });
   done=order(done.filter(c=>Date.now()-c.at<12*3600000)).slice(0,4);
-  if(!live.length&&!done.length){ box.innerHTML=''; return; }
   const cur=String(field.value||'').trim(), esc=s=>String(s||'').replace(/[<>&"']/g,'');
-  const head=t=>'<div style="font-size:11px;font-weight:700;color:var(--text3);margin:8px 0 4px;">'+t+'</div>';
-  const btn=c=>{ const on=cur===c.num, t=String(c.type||''), lbl=cleanLabel(t.startsWith('other:')?t.replace('other:',''):(CALL_TYPE_LABELS[t]||t)), where=[c.street,c.town].filter(Boolean).join(', ');
-    return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(c.num)+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid var(--blue)':c.mine?'2px solid #d4a93a':'1.5px solid var(--border)')+';background:'+(on?'var(--blue)':c.mine?'rgba(212,169,58,.16)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">'
-      +(on?'✓ ':'')+'#'+esc(c.num)+' · '+esc(lbl)+(c.mine?' <span style="font-size:11px;font-weight:800;'+(on?'':'background:#d4a93a;color:#1a1300;')+'border-radius:6px;padding:1px 6px;margin-left:3px;">Your call</span>':'')
-      +(where?'<div style="font-size:11.5px;font-weight:500;opacity:.8;margin-top:1px;">'+esc(where)+'</div>':'')+'</button>'; };
+  const lbl=c=>{ const t=String(c.type||''); return esc(cleanLabel(t.startsWith('other:')?t.replace('other:',''):(CALL_TYPE_LABELS[t]||t))); }, where=c=>esc([c.street,c.town].filter(Boolean).join(', '));
+  const btn=c=>_dropRow(cur===c.num,c.mine,'_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(c.num)+'\')',esc(c.num),lbl(c),where(c));
   if(fieldId==='coModalCall'&&(document.getElementById('coModalCCNC')||{}).value==='MOVE'){ const own=_coOwnCalls(); live=live.filter(c=>!own.includes(String(c.num))); done=done.filter(c=>!own.includes(String(c.num))); }   // moving: not the call it is already on
-  const going=live.filter(c=>c.going), solo=going.length===1?([...live,...done].find(c=>c.num===cur)||going[0]):null, rest=a=>a.filter(c=>c!==solo), open=!solo||_callPicksOpen[boxId];
-  let L=rest(live), F=rest(done);
-  // Open calls first (three). More open ones and the just finished ones wait behind one button (owner, Dec 27 2026). The picked one always shows.
-  let all3=L.concat(F).sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }), keep=L.slice().sort(function(a,b){ return (b.mine?1:0)-(a.mine?1:0); }).slice(0,3), pk=all3.find(function(c){ return c.num===cur; });
-  if(pk&&keep.indexOf(pk)<0){ if(keep.length>2) keep.pop(); keep.push(pk); }
-  let hid=all3.length-keep.length, many=!solo&&hid>0, moreT=L.some(function(c){ return keep.indexOf(c)<0; })?'More calls':'Just finished';
-  if(many&&!_callPicksOpen[boxId]){ L=L.filter(function(c){ return keep.indexOf(c)>=0; }); F=F.filter(function(c){ return keep.indexOf(c)>=0; }); }
-  box.innerHTML=(solo?'<div style="height:8px"></div>'+btn(solo)+(L.length||F.length?'<button type="button" onclick="_togglePicks(\''+fieldId+'\',\''+boxId+'\')" style="background:none;border:none;padding:6px 2px;font-size:13px;font-weight:700;color:var(--blue);cursor:pointer;font-family:inherit;">Different call? '+(open?'▴':'▾')+'</button>':''):'')
-    +(open?(L.length?head('Open calls: tap one, or type any number')+L.map(btn).join(''):'')+(F.length?head('Just finished')+F.map(btn).join(''):''):'')
-    +(!solo&&many?'<button type="button" onclick="_togglePicks(\''+fieldId+'\',\''+boxId+'\')" style="background:none;border:none;padding:6px 2px;min-height:36px;font-size:13px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit">'+(_callPicksOpen[boxId]?'Show less ▴':moreT+' ('+hid+') ▾')+'</button>':'');
+  const pk=[...live,...done].find(c=>c.num===cur);
+  _dropBox(field,box,(live.length?_dropHead('Open calls')+live.map(btn).join(''):'')+(done.length?_dropHead('Just finished')+done.map(btn).join(''):''),pk?[lbl(pk),where(pk)].filter(Boolean).join(' · '):'');
 }
 function _pickCallNum(fieldId, boxId, num){
   const f=document.getElementById(fieldId); if(!f) return;
-  f.value=num; _coTyped=true; _callPicksOpen[boxId]=false; try{ haptic&&haptic('light'); }catch(e){}
+  f.value=num; _coTyped=true; _dropShut(f,document.getElementById(boxId)); try{ haptic&&haptic('light'); }catch(e){}
   _renderCallPicks(fieldId, boxId);
 }
 function coMemberName(unit){
@@ -23302,7 +23288,7 @@ function openCheckout(row, defaultAction) {
   coModalItems=it?[it]:[];
   // Auto-fill the call number from the call this member is currently assigned to (open/active).
   // Blank if they're not on a live call. Based on the logged-in unit (the person taking it out).
-  _coBack=null; _coAutoCC=false; _coTyped=false; _callPicksOpen={};
+  _coBack=null; _coAutoCC=false; _coTyped=false;
   // Hide Call Number for COBC 4 — shifts replace call numbers for the car
   var hasCarItem = it && isCarItem(it.name);
   var callGroup = document.getElementById('coModalCallGroup');
@@ -23346,20 +23332,40 @@ function openCheckout(row, defaultAction) {
 // Bringing things back: they keep the call they went out on (it can be an old one that is not in the app), and the status
 // starts on Home Location, the only one that can be checked in (owner, Dec 27 2026: old items could not be checked in).
 let _coBack=null, _coAutoCC=false, _coTyped=false;   // _coTyped: a number typed or tapped by the person is never replaced
+// Two clean boxes (owner, Dec 27 2026): touch the call number box and the calls open under it; typing always works.
+var _dropArrow="url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%23556' stroke-width='2'/%3E%3C/svg%3E\")";
+function _dropLook(el, on){ el.style.backgroundImage=on?_dropArrow:'none'; el.style.backgroundRepeat='no-repeat'; el.style.backgroundPosition='right 14px center'; el.style.paddingRight='38px'; }
+function _dropBox(f, box, list, info){
+  var g=f.parentNode; g.style.position='relative'; f.setAttribute('autocomplete','off'); _dropLook(f, !!list);
+  var was=box.firstChild&&box.firstChild.getAttribute&&box.firstChild.getAttribute('data-drop')==='open';
+  if(!f._drop){ f._drop=true;
+    var shut=function(e){ if(e.target===f||box.contains(e.target)) return; var d=box.querySelector('[data-drop]'); if(d){ d.style.display='none'; d.setAttribute('data-drop','shut'); } };
+    document.addEventListener('focusin',shut);
+    // typing narrows the list to the numbers that start the same; nothing left = it gets out of the way
+    f.addEventListener('input',function(){ var d=box.querySelector('[data-drop]'), v=f.value.trim(), n=0; if(!d) return; Array.prototype.forEach.call(d.children,function(x){ var ok=!v||(x.getAttribute('data-num')||'').indexOf(v)===0; x.style.display=ok?'block':'none'; if(ok) n++; }); d.style.display=n?'block':'none'; d.setAttribute('data-drop',n?'open':'shut'); });
+    var show=function(){ var d=box.querySelector('[data-drop]'); if(!d||d.getAttribute('data-drop')==='open') return; Array.prototype.forEach.call(d.children,function(x){ x.style.display='block'; }); d.style.top=(f.offsetTop+f.offsetHeight+4)+'px'; d.style.display='block'; d.setAttribute('data-drop','open'); };
+    f.addEventListener('focus',show); f.addEventListener('click',show);
+    document.addEventListener('click',shut,true); }
+  box.innerHTML=(list?'<div data-drop="'+(was?'open':'shut')+'" style="display:'+(was?'block':'none')+';position:absolute;left:0;right:0;top:'+(f.offsetTop+f.offsetHeight+4)+'px;z-index:60;background:#fff;border:1.5px solid #1a3a5c;border-radius:12px;padding:4px 8px;max-height:270px;overflow-y:auto;-webkit-overflow-scrolling:touch;box-shadow:0 12px 30px rgba(0,0,0,.28)">'+list+'</div>':'')
+    +(info?'<div data-info="1" style="font-size:12.5px;font-weight:600;color:#1a3a5c;margin:'+(parseFloat(getComputedStyle(f).marginBottom)>4?'-7px':'5px')+' 2px 10px">✓ '+info+'</div>':'');
+}
+function _dropShut(f, box){ var d=box&&box.querySelector('[data-drop]'); if(d) d.setAttribute('data-drop','shut'); if(f) f.blur(); }
+function _dropRow(on, mine, click, num, type, where){
+  return '<button type="button" data-num="'+num+'" onclick="'+click+'" style="display:block;width:100%;text-align:left;border:none;border-bottom:1px solid #e8ebef;background:'+(on?'#e6eef7':'#fff')+';color:#1a1a1a;border-radius:0;padding:10px 6px;min-height:46px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">'+(on?'✓ ':'')+'#'+num+' · '+type+(mine?' <span style="font-size:11px;font-weight:800;background:#d4a93a;color:#1a1300;border-radius:6px;padding:1px 6px;margin-left:3px">Your call</span>':'')+(where?'<div style="font-size:12px;font-weight:500;color:#5b6573;margin-top:1px">'+where+'</div>':'')+'</button>'; }
+function _dropHead(t){ return '<div style="font-size:11px;font-weight:700;color:#6b7280;margin:8px 6px 2px">'+t+'</div>'; }
 // "Where is it?" in plain words. On a call CC means Condition Corrected, on equipment it meant Correct location, so the letters
 // are not shown on equipment any more; the sheet still gets the same codes from the hidden list (owner, Dec 27 2026).
 function _whereRender(selId, back, home, only){
-  var sel=document.getElementById(selId); if(!sel) return; var box=document.getElementById(selId+'-where');
-  if(!box){ box=document.createElement('div'); box.id=selId+'-where'; box.style.marginBottom='12px'; sel.parentNode.insertBefore(box, sel.nextSibling); sel.style.display='none';
-    var l=sel.parentNode.querySelector('label'); if(l) l.textContent='Where is it?'; }
-  var e=function(s){ return String(s||'').replace(/[<>&"']/g,''); };
-  var o=back?[['CC','Back home'+(home?': '+e(home):''),'In its regular place'],['MOVE','Going to another call','Pick the new call above'],['TRUCK','In a vehicle','Not put back yet'],['CNC','Somewhere else','You will write where']]
-            :[['CC','At the call','Going there now, or already there'],['TRUCK','In a vehicle','Staying in a car or truck'],['CNC','Somewhere else','You will write where']];
+  var sel=document.getElementById(selId); if(!sel) return; var l=sel.parentNode.querySelector('label'); if(l) l.textContent='Where is it?';
+  var o=back?[['CC','Back home'+(home?': '+home:'')],['MOVE','Going to another call'],['TRUCK','Keeping in vehicle'],['CNC','Wrong location']]
+            :[['CC','At the call, or on the way (CC)'],['TRUCK','Keeping in vehicle'],['CNC','Wrong location']];
   if(only) o=o.slice(0,1);
-  var cur=sel.value, btn=function(x){ var on=x[0]===cur; return '<button type="button" data-where="'+x[0]+'" onclick="_wherePick(\''+selId+'\',\''+x[0]+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid #1a3a5c':'1.5px solid #ccd3dc')+';background:'+(on?'#1a3a5c':'#fff')+';color:'+(on?'#fff':'#1a1a1a')+';border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">'+(on?'✓ ':'')+x[1]+(on?'<div style="font-size:12px;font-weight:500;opacity:.8;margin-top:1px">'+x[2]+'</div>':'')+'</button>'; };
-  box.innerHTML=o.map(btn).join('');   // all the choices on the page, nothing folded (owner, Dec 27 2026)
+  var v=sel.value, now=Array.prototype.map.call(sel.options,function(p){ return p.value+p.text; }).join('|'), want=(v?'':'Tap to choose|')+o.map(function(x){ return x[0]+x[1]; }).join('|'); if(now===want) return;
+  while(sel.options.length) sel.remove(0);
+  if(!v) sel.add(new Option('Tap to choose',''));
+  o.forEach(function(x){ var p=new Option(x[1],x[0]); if(x[0]==='MOVE') p.id=selId==='qr-ccnc'?'qr-move-opt':selId==='coModalCCNC'?'coModalMoveOpt':''; if(x[0]==='CC'&&selId==='modal-ccnc') p.id='opt-cc'; sel.add(p); });
+  sel.value=o.some(function(x){ return x[0]===v; })?v:(v?'CC':''); _dropLook(sel,true); sel.style.webkitAppearance='none'; sel.style.appearance='none';
 }
-function _wherePick(selId, v){ var s=document.getElementById(selId); if(!s) return; s.value=v; if(s.onchange) s.onchange(); }
 // Other things this person still has out: one tap adds them to the same check-in.
 function _alsoOutHTML(list, fn){
   if(!list.length) return ''; var e=function(s){ return String(s||'').replace(/[<>&"']/g,''); };
@@ -23369,10 +23375,10 @@ const _coIsBack=()=>coModalItems.length>0 && coModalItems.every(it=>it.status===
 const _coOwnCalls=()=>[...new Set(coModalItems.map(it=>String(it.callNum||'').trim()))];
 function _coFillCall(unit){
   const f=document.getElementById('coModalCall'), box=document.getElementById('coModalCallPicks'); if(!f||!box) return;
-  const lb=document.querySelector('#coModalCallLbl span'); if(lb) lb.textContent=_coIsBack()?(_coOwnCalls().some(Boolean)?'(filled in, you can change it)':'(type it if you know it)'):'(type it, or tap a call)';
-  if(_coTyped&&f.value.trim()){ if(_coIsBack()) box.innerHTML=''; else _renderCallPicks('coModalCall','coModalCallPicks',unit); return; }
-  if(_coIsBack()){ const own=_coOwnCalls(); f.value=own.length===1?own[0]:''; f.placeholder=own.length>1?'Each item keeps its own call #':'Dispatched call #'; box.innerHTML=''; return; }
-  f.placeholder='Dispatched call #'; f.value=_currentCallNumForUnit(unit); if(_coBack==='go'&&document.getElementById('coModalCCNC').value==='MOVE'&&_coOwnCalls().includes(String(f.value).trim())) f.value='';   // it is already on that call: pick the new one
+  const lb=document.querySelector('#coModalCallLbl span'); if(lb) lb.textContent=_coIsBack()?(_coOwnCalls().some(Boolean)?'(filled in, you can change it)':''):'';
+  if(_coTyped&&f.value.trim()){ _renderCallPicks('coModalCall','coModalCallPicks',unit); return; }
+  if(_coIsBack()){ const own=_coOwnCalls(); f.value=own.length===1?own[0]:''; f.placeholder=own.length>1?'Each item keeps its own call #':'Tap to pick, or type it'; _renderCallPicks('coModalCall','coModalCallPicks',unit); return; }
+  f.placeholder='Tap to pick, or type it'; f.value=_currentCallNumForUnit(unit); if(_coBack==='go'&&document.getElementById('coModalCCNC').value==='MOVE'&&_coOwnCalls().includes(String(f.value).trim())) f.value='';   // it is already on that call: pick the new one
   _renderCallPicks('coModalCall','coModalCallPicks',unit);
 }
 // Runs when the items or the status change: switches between "coming back" and "going out".
@@ -23564,7 +23570,7 @@ async function submitCO(action){
   const call=(document.getElementById('coModalCall')?.value||'').trim();
   const _rawStatus=(document.getElementById('coModalCCNC')?.value||'').trim();
   // Require an explicit status — no silent default. Must pick one before IN/OUT.
-  if(!_rawStatus){ showToast('Pick where it is'); const _s=document.getElementById('coModalCCNC-where'); if(_s){ _s.style.boxShadow='0 0 0 3px #dc2626'; try{ _s.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _s.style.boxShadow=''; },2500); } return; }
+  if(!_rawStatus){ showToast('Pick where it is'); const _s=document.getElementById('coModalCCNC'); if(_s){ _s.style.boxShadow='0 0 0 3px #dc2626'; try{ _s.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _s.style.boxShadow=''; },2500); } return; }
   let ccnc=_rawStatus;
   // TRUCK = "items in truck": behaves like CNC (wrong location, in a member's
   // possession — can be checked OUT but not IN) and writes through the SAME columns,
