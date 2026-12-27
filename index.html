@@ -3884,11 +3884,12 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612262208';
-const APP_BUILD = 'Build 2026-12-26 22:08';
+const APP_BUILD_ID = '202612262220';
+const APP_BUILD = 'Build 2026-12-26 22:20';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-26', notes:['The old Equipment Team role is gone. Admins run the Checklist and mark items OK. Dispatchers sign equipment in and out and see Issues.','Equip: a reported item shows right away, and Mark OK reacts as soon as you tap it.'] },
+  { date:'2026-12-26', notes:['Dispatchers can now mark equipment OK: Equip, then Issues, then Mark OK.'] },
+  { date:'2026-12-26', notes:['The old Equipment Team role is gone. Admins run the Checklist. Dispatchers sign equipment in and out and see Issues.','Equip: a reported item shows right away, and Mark OK reacts as soon as you tap it.'] },
   { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.','Dispatchers and admins get a notification when equipment is reported.'] },
   { date:'2026-12-26', notes:['Fixed: Checklist and Manage in Equip open again.'] },
   { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
@@ -22757,6 +22758,8 @@ function _canUseChecklist(){
   const r=String((SESSION&&(SESSION.roleStr||SESSION.role))||'').toLowerCase();
   return r.includes('admin');   // the old Equipment Team role is gone (owner, Dec 26 2026)
 }
+// Clearing Missing / Damaged / Need More: dispatchers and admins, never members (owner, Dec 26 2026). The server checks it too.
+function _canMarkOk(){ const r=_myRoleStr(); return r.includes('admin')||r.includes('dispatch'); }
 function setEqTab(tab,el) {
   if(tab==='dashboard'){ tab='inventory'; el=document.getElementById('eqInvTab'); }   // old name (dashboard and inventory are one list now)
   if(_eqMemberView() && !['inventory','locations','reports'].includes(tab)){   // members report too (owner, Dec 26 2026)
@@ -22959,7 +22962,7 @@ function _eqRow(e,mv){
   }
   const act=out?`<button type="button" class="co-in" onclick="event.stopPropagation();openCheckout(${e.row||0},'IN')">Check IN</button>`
     :!bad?`<button type="button" class="co-out" onclick="event.stopPropagation();openCheckout(${e.row||0},'OUT')">Check OUT</button>`:'';
-  const ok=!mv&&bad&&_canUseChecklist()?`<button type="button" class="ok" onclick="event.stopPropagation();resetEqStatus(${e.row||0})">Mark OK</button>`:'';
+  const ok=!mv&&bad&&_canMarkOk()?`<button type="button" class="ok" onclick="event.stopPropagation();resetEqStatus(${e.row||0})">Mark OK</button>`:'';
   return `<div class="eqr" data-row="${e.row||0}" role="button" tabindex="0" onclick="openCheckout(${e.row||0},'${out?'IN':'OUT'}')"><div><b>${h(e.name)}</b>${_eqSaveBadgeD(e.row)}<small>${sub}</small>${warn?`<small class="w">⚠️ ${warn}</small>`:''}${!mv&&!miss?_eqOutLong(e):''}</div>${ok}${act}</div>`;
 }
 // Items: one list for everyone (Dec 25 2026; it replaced the Dashboard and the long Inventory cards).
@@ -23639,9 +23642,7 @@ async function submitCO(action){
 async function resetEqStatus(rowOrId){
   const eq=STATE.equipment.find(e=>String(e.row)===String(rowOrId)||e.id===rowOrId);
   if(!eq)return;
-  // Clearing a Missing/Damaged/Need More flag: admin only (checked again on the server).
-  const _r=_myRoleStr();
-  if(!_r.includes('admin')){ showToast('Only an admin can mark items OK'); return; }
+  if(!_canMarkOk()){ showToast('Only dispatchers and admins can mark items OK'); return; }
   if(!confirm('Mark "'+eq.name+'" as OK?')) return;
   // Shows OK right away; put back if the sheet refuses (owner, Dec 26 2026: the button reacted late).
   const was={equipStatus:eq.equipStatus,equipNote:eq.equipNote,ccnc:eq.ccnc,isCNC:eq.isCNC,cncNote:eq.cncNote,lastUpdated:eq.lastUpdated};
