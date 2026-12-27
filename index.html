@@ -3539,7 +3539,8 @@ textarea.input{min-height:80px;resize:vertical;}
       <button onclick="hideModal('checkoutModal')" style="background:var(--border2);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);flex-shrink:0;">×</button>
     </div>
     <div id="coModalItemList" style="margin-bottom:10px;max-height:160px;overflow-y:auto;"></div>
-    <div class="input-group" id="coModalCallGroup"><label class="input-label">Call Number</label><input class="input" type="text" inputmode="numeric" id="coModalCall" placeholder="Dispatched call #" oninput="_renderCallPicks('coModalCall','coModalCallPicks')"/><div id="coModalCallPicks"></div></div>
+    <div id="coModalAlso"></div>
+    <div class="input-group" id="coModalCallGroup"><label class="input-label" id="coModalCallLbl">Call Number <span style="font-weight:500;text-transform:none;letter-spacing:0">(type it, or tap a call)</span></label><input class="input" type="text" inputmode="numeric" id="coModalCall" placeholder="Dispatched call #" oninput="_coTyped=true;_renderCallPicks('coModalCall','coModalCallPicks')"/><div id="coModalCallPicks"></div></div>
     <div class="input-group"><label class="input-label">Status</label>
       <select class="input" id="coModalCCNC" onchange="coModalStatusChange()">
         <option value="">-- Select --</option>
@@ -3895,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271620';
-const APP_BUILD = 'Build 2026-12-27 16:20';
+const APP_BUILD_ID = '202612271754';
+const APP_BUILD = 'Build 2026-12-27 17:54';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words instead of CC / CNC, and shows 3 calls first.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
   { date:'2026-12-27', notes:['Fixed: items signed out a while ago can be checked in right away. The app keeps the call they went out on.','New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
   { date:'2026-12-27', notes:['Asked to go on a call and changed your mind? Tap Cancel my request while you wait for approval.'] },
   { date:'2026-12-26', notes:['Fixed: How To videos now play on iPhones.'] },
@@ -22914,13 +22916,45 @@ function openEqFilter(f){
   renderInventory();
 }
 // Out 2+ days: how long, and who to call (CNC = the member who has it, otherwise the caller).
+// Which call is this item out on? Numbers start over each year, so take the newest one from before it went out.
+function _eqCallOf(e){
+  const n=String(e.callNum||'').trim(); if(!n||n==='0') return null;
+  const at=(e.lastUpdated&&new Date(e.lastUpdated).getTime())||Date.now();
+  return (_allCalls()||[]).filter(c=>String(c.callNum||'').trim()===n&&c.status!=='draft'&&(c.createdAt||0)<=at+12*36e5&&(c.createdAt||0)>at-120*864e5).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0]||null;
+}
+function _eqHolderM(e){ const u=_normUnit(String(e.checkedOutBy||'').replace(/\(.*$/,'')); return u?(STATE.members||[]).find(m=>_normUnit(m.unit)===u):null; }
+// Dispatchers and admins tap an item that is out: who has it, which call, the address and the caller's number (owner, Dec 27 2026).
+function _eqInfo(row){
+  const e=(STATE.equipment||[]).find(x=>x.row===row); if(!e||_eqMemberView()) return;
+  const old=document.getElementById('eqInfo'); if(old) old.remove();
+  const h=v=>escapeHTML(String(v==null?'':v)), ov=document.createElement('div'); ov.id='eqInfo'; ov.setAttribute('role','dialog'); ov.setAttribute('aria-modal','true');
+  ov.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.6);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;';
+  const tel=(p,who)=>{ const d=String(p||'').replace(/\D/g,''); return d.length>=10?`<a href="tel:${d}" aria-label="Call ${h(who)}" style="flex-shrink:0;min-height:44px;display:flex;align-items:center;padding:0 12px;border-radius:11px;background:rgba(22,163,74,.22);border:1px solid rgba(74,222,128,.55);color:#bbf7d0;font-size:13.5px;font-weight:800;text-decoration:none;white-space:nowrap;">📞 ${h(formatPhone(p)||p)}</a>`:''; };
+  const line=(t,main,sub,right)=>`<div style="padding:11px 0;border-top:1px solid rgba(255,255,255,.1);"><div style="font-size:11px;font-weight:800;letter-spacing:.5px;text-transform:uppercase;color:#d4a93a;">${t}</div><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:3px;"><div style="min-width:0;"><div style="font-size:15px;font-weight:700;color:#fff;line-height:1.3;">${main}</div>${sub?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.35;">${sub}</div>`:''}</div>${right||''}</div></div>`;
+  const draw=busy=>{
+    const m=_eqHolderM(e), c=_eqCallOf(e), n=String(e.callNum||'').trim(), has=n&&n!=='0', who=e.checkedOutBy?_eqWho(e):'';
+    const type=c?cleanLabel(String(c.type||'').startsWith('other:')?c.type.slice(6):(CALL_TYPE_LABELS[c.type]||c.type||'')):'', ph=c&&(c.phone||c.callerPhone)||'', nm=c&&(c.caller||c.callerName)||'';
+    ov.innerHTML=`<div style="width:100%;max-width:360px;max-height:86vh;overflow-y:auto;background:linear-gradient(170deg,#26210f,#121110 60%);border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:16px;box-shadow:0 18px 50px rgba(0,0,0,.6);">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:10px;"><div style="font-size:19px;font-weight:800;color:#fff;">${h(e.name)}</div><button type="button" data-x="1" aria-label="Close" style="width:44px;height:44px;margin:-6px -6px -6px 0;border:none;border-radius:50%;background:rgba(255,255,255,.1);color:#fff;font-size:16px;cursor:pointer;">✕</button></div>
+      ${line('Who took it out',who?h(who):'Not written down',e.lastUpdated?h(fmtEqTime(e.lastUpdated)):'',m?tel(m.phone,who):'')}
+      ${e.isCNC?line('Where it is',_eqNote(e.cncNote||'Not at the call')):''}
+      ${has?line('Call #'+h(n),c?h([type,new Date(c.createdAt).toLocaleDateString('en-US',{month:'short',day:'numeric'})].filter(Boolean).join(' · ')):busy?'Looking for the call…':'Not in this app',c?h(fmtLoc(c)||c.address||''):busy?'':'Look it up in WhatsApp'):line('Call','No call number')}
+      ${c&&(nm||ph)?line('Caller',nm?h(nm):'No name',ph.replace(/\D/g,'').length>=10?'':h(ph),tel(ph,nm||'the caller')):''}
+      <div style="display:flex;gap:10px;margin-top:8px;">${c?`<button type="button" data-open="1" style="flex:1;min-height:46px;border-radius:12px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#fff;font-family:inherit;font-size:14.5px;font-weight:800;cursor:pointer;">Open the call</button>`:''}<button type="button" data-in="1" style="flex:1;min-height:46px;border-radius:12px;background:rgba(59,116,232,.45);border:1px solid rgba(122,166,245,.7);color:#fff;font-family:inherit;font-size:14.5px;font-weight:800;cursor:pointer;">Check IN</button></div></div>`;
+    ov._c=c; };
+  ov.addEventListener('click',ev=>{ const b=ev.target.closest('button'); if(ev.target===ov||(b&&b.dataset.x)) return ov.remove(); if(!b) return; ov.remove();
+    if(b.dataset.in) return openCheckout(row,'IN');
+    if(b.dataset.open&&ov._c){ showTab('dispatch'); openCallDetail(ov._c.id); } });
+  const look=!_eqCallOf(e)&&!_archiveLoaded&&String(e.callNum||'').trim(); draw(look); document.body.appendChild(ov);
+  if(look) Promise.race([ensureFullCallHistory(),new Promise(f=>setTimeout(f,8000))]).catch(()=>{}).then(()=>{ if(ov.isConnected) draw(false); });
+}
 function _eqOutLong(e){
   const since=e.lastUpdated?new Date(e.lastUpdated).getTime():0, days=since?Math.floor((Date.now()-since)/864e5):0;
   if(e.status!=='out' || days<2) return '';
   let ph='';
-  if(e.isCNC){ const u=_normU(e.checkedOutBy), m=u&&(STATE.members||[]).find(x=>_normU(x.unit)===u); ph=(m&&m.phone)||''; }
-  else if(e.callNum){ const c=(_allCalls()||[]).find(x=>String(x.callNum)===String(e.callNum)); ph=(c&&(c.phone||c.callerPhone))||''; }
-  return `<div style="font-size:12px;font-weight:800;color:#fca5a5;margin-top:4px;">⏰ Out ${days} days${ph?` · <a href="tel:${escapeHTML(ph)}" style="color:#e6c463;text-decoration:none;white-space:nowrap;">📞 ${escapeHTML(formatPhone(ph)||ph)}</a>`:''}</div>`;
+  let whose=''; if(e.isCNC){ const m=_eqHolderM(e); ph=(m&&m.phone)||''; whose=m?_bcName(m.unit):''; }
+  else if(e.callNum){ const c=_eqCallOf(e); ph=(c&&(c.phone||c.callerPhone))||''; whose='Caller'; }
+  return `<div style="font-size:12px;font-weight:800;color:#fca5a5;margin-top:4px;">⏰ Out ${days} days${ph?` · <a href="tel:${escapeHTML(ph)}" style="color:#e6c463;text-decoration:none;white-space:nowrap;">📞 ${escapeHTML((whose?whose+' ':'')+(formatPhone(ph)||ph))}</a>`:''}</div>`;
 }
 let eqCurLoc='all';
 // Locations can be several at once ("select all that apply", Dec 2026): 'all' or an array.
@@ -22992,8 +23026,9 @@ const _eqNote=s=>escapeHTML(String(s||'').replace(/^(CNC|[A-Z ]+)\s*-\s*/i,'').r
 // Not at its home: "In vehicle: BC-45 truck" or "Wrong location: Walraven garage"
 function _eqWhere(e){ const t=_eqNote(e.cncNote||e.ccnc); return /^In vehicle/.test(t)?t:'Wrong location'+(t&&!/^cnc$/i.test(t)?': '+t:''); }
 // One item: what it is, where it is, and the one button that makes sense right now.
+const _eqWho=e=>fmtEqHolder(e).replace(/<[^>]*>/g,'').replace(/\s+/g,' ').trim();   // plain text: a sign-out for someone else ("BC-19 · by BC-38") showed raw code
 function _eqRow(e,mv){
-  const h=v=>escapeHTML(String(v==null?'':v)), out=e.status==='out', bad=_eqBad(e), miss=e.equipStatus==='Missing', who=!mv&&e.checkedOutBy?fmtEqHolder(e):'', call=e.callNum?'Call #'+e.callNum:'', at=e.lastUpdated?fmtEqTime(e.lastUpdated):'';
+  const h=v=>escapeHTML(String(v==null?'':v)), out=e.status==='out', bad=_eqBad(e), miss=e.equipStatus==='Missing', who=!mv&&e.checkedOutBy?_eqWho(e):'', call=e.callNum?'Call #'+e.callNum:'', at=e.lastUpdated?fmtEqTime(e.lastUpdated):'';
   const note=_eqNote;
   let sub='', warn='';
   if(miss) sub=[h(e.location),who?h((out?'Last signed out by ':'Last checked in by ')+who):'',h(call),h(at)].filter(Boolean).join(' · ');
@@ -23005,7 +23040,7 @@ function _eqRow(e,mv){
   const act=out?`<button type="button" class="co-in" onclick="event.stopPropagation();openCheckout(${e.row||0},'IN')">Check IN</button>`
     :!bad?`<button type="button" class="co-out" onclick="event.stopPropagation();openCheckout(${e.row||0},'OUT')">Check OUT</button>`:'';
   const ok=!mv&&bad&&_canMarkOk()?`<button type="button" class="ok" onclick="event.stopPropagation();resetEqStatus(${e.row||0})">Mark OK</button>`:'';
-  return `<div class="eqr" data-row="${e.row||0}" role="button" tabindex="0" onclick="openCheckout(${e.row||0},'${out?'IN':'OUT'}')"><div><b>${h(e.name)}</b>${_eqSaveBadgeD(e.row)}<small>${sub}</small>${warn?`<small class="w">⚠️ ${warn}</small>`:''}${!mv&&!miss?_eqOutLong(e):''}</div>${ok}${act}</div>`;
+  return `<div class="eqr" data-row="${e.row||0}" role="button" tabindex="0" onclick="${out&&!mv?`_eqInfo(${e.row||0})`:`openCheckout(${e.row||0},'${out?'IN':'OUT'}')`}"><div><b>${h(e.name)}</b>${_eqSaveBadgeD(e.row)}<small>${sub}</small>${warn?`<small class="w">⚠️ ${warn}</small>`:''}${!mv&&!miss?_eqOutLong(e):''}${out&&!mv?'<small style="color:#e6c463;font-weight:800;margin-top:4px;">Caller and details ›</small>':''}</div>${ok}${act}</div>`;
 }
 // Items: one list for everyone (Dec 25 2026; it replaced the Dashboard and the long Inventory cards).
 // Total and In: folded by kind. Out, Issues and a search: the items themselves.
@@ -23018,7 +23053,8 @@ function renderInventory(){
   const byName=(a,b)=>String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'}), t=e=>(e.lastUpdated&&new Date(e.lastUpdated).getTime())||Infinity;
   if(q||eqFilter==='out'||eqFilter==='issues'){
     items.sort((a,b)=>eqFilter==='out'&&t(a)!==t(b)?t(a)-t(b):byName(a,b));   // Out: longest out first
-    el.innerHTML=`<div class="eq-box" style="padding:2px 12px;">${items.map(e=>_eqRow(e,mv)).join('')}</div>`; return;
+    const box=a=>`<div class="eq-box" style="padding:2px 12px;">${a.map(e=>_eqRow(e,mv)).join('')}</div>`, mine=eqFilter==='out'?new Set(_eqOutTo(SESSION&&SESSION.unit)):new Set(), a=items.filter(e=>mine.has(e)), b=items.filter(e=>!mine.has(e));   // Out: your own come first
+    el.innerHTML=a.length?`<div class="section-label">My items</div>${box(a)}${b.length?`<div class="section-label" style="margin-top:14px;">Everything else out</div>${box(b)}`:''}`:box(b); return;
   }
   const groups={}; items.forEach(e=>{ const k=isCarItem(e.name)?'Vehicles':_eqGlanceCat(e.name); (groups[k]=groups[k]||[]).push(e); });
   const st=e=>_eqBad(e)?1:e.status==='out'?0:e.isCNC?1:2;
@@ -23157,7 +23193,7 @@ function _renderCallPicks(fieldId, boxId, unit){
   const u=_normUnit(unit), has=a=>(a||[]).some(r=>_normUnit(r.unit)===u), all=(STATE.calls||[]).filter(c=>c.callNum!=null&&c.callNum!=='');
   const row=(c,done)=>({num:String(c.callNum),type:c.type,street:String(c.address||'').split(',')[0].trim(),town:c.town||'',at:Number(done?(c.completedAt||c.createdAt):c.createdAt)||0,mine:!!u&&(has(c.responders)||(!done&&has(c.pendingResponders))),going:!!u&&!done&&has(c.responders)});
   const order=a=>a.sort((x,y)=>(y.mine-x.mine)||(y.at-x.at));
-  const live=order(all.filter(c=>c.status==='open'||c.status==='active').map(c=>row(c,false))).slice(0,8);
+  let live=order(all.filter(c=>c.status==='open'||c.status==='active').map(c=>row(c,false))).slice(0,8);
   let done=all.filter(c=>c.status==='done').map(c=>row(c,true));
   if(!isDispatchRole()) _recentMine.list.forEach(c=>{ if(!done.some(d=>d.num===c.num)&&!live.some(d=>d.num===c.num)) done.push(c); });
   done=order(done.filter(c=>Date.now()-c.at<12*3600000)).slice(0,4);
@@ -23168,14 +23204,19 @@ function _renderCallPicks(fieldId, boxId, unit){
     return '<button type="button" onclick="_pickCallNum(\''+fieldId+'\',\''+boxId+'\',\''+esc(c.num)+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid var(--blue)':c.mine?'2px solid #d4a93a':'1.5px solid var(--border)')+';background:'+(on?'var(--blue)':c.mine?'rgba(212,169,58,.16)':'transparent')+';color:'+(on?'#fff':'var(--text)')+';border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;">'
       +(on?'✓ ':'')+'#'+esc(c.num)+' · '+esc(lbl)+(c.mine?' <span style="font-size:11px;font-weight:800;'+(on?'':'background:#d4a93a;color:#1a1300;')+'border-radius:6px;padding:1px 6px;margin-left:3px;">Your call</span>':'')
       +(where?'<div style="font-size:11.5px;font-weight:500;opacity:.8;margin-top:1px;">'+esc(where)+'</div>':'')+'</button>'; };
+  if(fieldId==='coModalCall'&&(document.getElementById('coModalCCNC')||{}).value==='MOVE'){ const own=_coOwnCalls(); live=live.filter(c=>!own.includes(String(c.num))); done=done.filter(c=>!own.includes(String(c.num))); }   // moving: not the call it is already on
   const going=live.filter(c=>c.going), solo=going.length===1?([...live,...done].find(c=>c.num===cur)||going[0]):null, rest=a=>a.filter(c=>c!==solo), open=!solo||_callPicksOpen[boxId];
-  const L=rest(live), F=rest(done);
+  let L=rest(live), F=rest(done);
+  // Three calls to start with; the rest wait behind "More calls" (owner, Dec 27 2026). The picked one always shows.
+  let all3=L.concat(F).sort((a,b)=>(b.mine?1:0)-(a.mine?1:0)), many=!solo&&all3.length>3, hid=0;
+  if(many&&!_callPicksOpen[boxId]){ const keep=all3.slice(0,3), pk=all3.find(function(c){ return c.num===cur; }); if(pk&&keep.indexOf(pk)<0) keep[2]=pk; hid=all3.length-3; L=L.filter(function(c){ return keep.indexOf(c)>=0; }); F=F.filter(function(c){ return keep.indexOf(c)>=0; }); }
   box.innerHTML=(solo?'<div style="height:8px"></div>'+btn(solo)+(L.length||F.length?'<button type="button" onclick="_togglePicks(\''+fieldId+'\',\''+boxId+'\')" style="background:none;border:none;padding:6px 2px;font-size:13px;font-weight:700;color:var(--blue);cursor:pointer;font-family:inherit;">Different call? '+(open?'▴':'▾')+'</button>':''):'')
-    +(open?(L.length?head('Open calls: tap one, or type any number')+L.map(btn).join(''):'')+(F.length?head('Just finished')+F.map(btn).join(''):''):'');
+    +(open?(L.length?head('Open calls: tap one, or type any number')+L.map(btn).join(''):'')+(F.length?head('Just finished')+F.map(btn).join(''):''):'')
+    +(!solo&&many?'<button type="button" onclick="_togglePicks(\''+fieldId+'\',\''+boxId+'\')" style="background:none;border:none;padding:6px 2px;min-height:36px;font-size:13px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit">'+(_callPicksOpen[boxId]?'Fewer calls ▴':'More calls ('+hid+') ▾')+'</button>':'');
 }
 function _pickCallNum(fieldId, boxId, num){
   const f=document.getElementById(fieldId); if(!f) return;
-  f.value=num; _callPicksOpen[boxId]=false; try{ haptic&&haptic('light'); }catch(e){}
+  f.value=num; _coTyped=true; _callPicksOpen[boxId]=false; try{ haptic&&haptic('light'); }catch(e){}
   _renderCallPicks(fieldId, boxId);
 }
 function coMemberName(unit){
@@ -23203,7 +23244,7 @@ function updateCoModalForNote(){
 // Format an equipment holder for display: "BC-05 Yehuda · by BC-38 Aryeh"
 function fmtEqHolder(eq){
   if(!eq || !eq.checkedOutBy) return '';
-  try { return fmtMemberBadgeD(eq.checkedOutBy); } catch(e){ return 'BC-'+eq.checkedOutBy; }
+  try { return fmtMemberBadgeD(eq.checkedOutBy).replace(/^BC-BC-/i,'BC-'); } catch(e){ return 'BC-'+eq.checkedOutBy; }
 }
 function openCheckout(row, defaultAction) {
   const it=STATE.equipment.find(e=>e.row===row);
@@ -23259,7 +23300,7 @@ function openCheckout(row, defaultAction) {
   coModalItems=it?[it]:[];
   // Auto-fill the call number from the call this member is currently assigned to (open/active).
   // Blank if they're not on a live call. Based on the logged-in unit (the person taking it out).
-  _coBack=null; _coAutoCC=false;
+  _coBack=null; _coAutoCC=false; _coTyped=false; _whereOpen={}; _callPicksOpen={};
   // Hide Call Number for COBC 4 — shifts replace call numbers for the car
   var hasCarItem = it && isCarItem(it.name);
   var callGroup = document.getElementById('coModalCallGroup');
@@ -23302,22 +23343,51 @@ function openCheckout(row, defaultAction) {
 }
 // Bringing things back: they keep the call they went out on (it can be an old one that is not in the app), and the status
 // starts on Home Location, the only one that can be checked in (owner, Dec 27 2026: old items could not be checked in).
-let _coBack=null, _coAutoCC=false;
-const _coIsBack=()=>coModalItems.length>0 && coModalItems.every(it=>it.status==='out'&&!isCarItem(it.name)) && !['CNC','TRUCK','MOVE'].includes((document.getElementById('coModalCCNC')||{}).value);
+let _coBack=null, _coAutoCC=false, _coTyped=false;   // _coTyped: a number typed or tapped by the person is never replaced
+// "Where is it?" in plain words. On a call CC means Condition Corrected, on equipment it meant Correct location, so the letters
+// are not shown on equipment any more; the sheet still gets the same codes from the hidden list (owner, Dec 27 2026).
+var _whereOpen={};
+function _whereRender(selId, back, home, only){
+  var sel=document.getElementById(selId); if(!sel) return; var box=document.getElementById(selId+'-where');
+  if(!box){ box=document.createElement('div'); box.id=selId+'-where'; box.style.marginBottom='12px'; sel.parentNode.insertBefore(box, sel.nextSibling); sel.style.display='none';
+    var l=sel.parentNode.querySelector('label'); if(l) l.textContent='Where is it?'; }
+  var e=function(s){ return String(s||'').replace(/[<>&"']/g,''); };
+  var o=back?[['CC','Back home'+(home?': '+e(home):''),'In its regular place'],['MOVE','Going to another call','Pick the new call above'],['TRUCK','In a vehicle','Not put back yet'],['CNC','Somewhere else','You will write where']]
+            :[['CC','At the call','Going there now, or already there'],['TRUCK','In a vehicle','Staying in a car or truck'],['CNC','Somewhere else','You will write where']];
+  if(only) o=o.slice(0,1);
+  var cur=sel.value, btn=function(x){ var on=x[0]===cur; return '<button type="button" data-where="'+x[0]+'" onclick="_wherePick(\''+selId+'\',\''+x[0]+'\')" style="display:block;width:100%;text-align:left;margin-bottom:6px;border:'+(on?'2px solid #1a3a5c':'1.5px solid #ccd3dc')+';background:'+(on?'#1a3a5c':'#fff')+';color:'+(on?'#fff':'#1a1a1a')+';border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit">'+(on?'✓ ':'')+x[1]+'<div style="font-size:12px;font-weight:500;opacity:.8;margin-top:1px">'+x[2]+'</div></button>'; };
+  var picked=o.filter(function(x){ return x[0]===cur; })[0], open=!picked||_whereOpen[selId];
+  box.innerHTML=(picked?btn(picked):'')+(picked&&o.length>1?'<button type="button" data-where="more" onclick="_whereOpen[\''+selId+'\']=!_whereOpen[\''+selId+'\'];_whereRender(\''+selId+'\','+!!back+',\''+e(home)+'\','+!!only+')" style="background:none;border:none;padding:6px 2px;min-height:36px;font-size:13px;font-weight:700;color:#1d4ed8;cursor:pointer;font-family:inherit">'+(cur!=='CC'?'Change':back?'Not there?':'Somewhere else?')+' '+(open?'▴':'▾')+'</button>':'')
+    +(open?o.filter(function(x){ return x!==picked; }).map(btn).join(''):'');
+}
+function _wherePick(selId, v){ var s=document.getElementById(selId); if(!s) return; s.value=v; _whereOpen[selId]=false; if(s.onchange) s.onchange(); }
+// Other things this person still has out: one tap adds them to the same check-in.
+function _alsoOutHTML(list, fn){
+  if(!list.length) return ''; var e=function(s){ return String(s||'').replace(/[<>&"']/g,''); };
+  return '<div style="font-size:12px;font-weight:700;color:#555;margin:6px 0 5px">You also have these out. Tap to add:</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px">'+list.slice(0,6).map(function(it){ return '<button type="button" data-also="'+e(it.name)+'" onclick="'+fn+'('+Number(it.row)+')" style="min-height:40px;border:1.5px solid #d4a93a;background:#fdf6e0;color:#1a1300;border-radius:12px;padding:8px 12px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit">+ '+e(it.name)+'</button>'; }).join('')+'</div>';
+}
+const _coIsBack=()=>coModalItems.length>0 && coModalItems.every(it=>it.status==='out'&&!isCarItem(it.name)) && (document.getElementById('coModalCCNC')||{}).value!=='MOVE';   // only "another call" needs a new number
 const _coOwnCalls=()=>[...new Set(coModalItems.map(it=>String(it.callNum||'').trim()))];
 function _coFillCall(unit){
   const f=document.getElementById('coModalCall'), box=document.getElementById('coModalCallPicks'); if(!f||!box) return;
+  const lb=document.querySelector('#coModalCallLbl span'); if(lb) lb.textContent=_coIsBack()?'(filled in, you can change it)':'(type it, or tap a call)';
+  if(_coTyped&&f.value.trim()){ if(_coIsBack()) box.innerHTML=''; else _renderCallPicks('coModalCall','coModalCallPicks',unit); return; }
   if(_coIsBack()){ const own=_coOwnCalls(); f.value=own.length===1?own[0]:''; f.placeholder=own.length>1?'Each item keeps its own call #':'Dispatched call #'; box.innerHTML=''; return; }
-  f.placeholder='Dispatched call #'; f.value=_currentCallNumForUnit(unit); _renderCallPicks('coModalCall','coModalCallPicks',unit);
+  f.placeholder='Dispatched call #'; f.value=_currentCallNumForUnit(unit); if(_coBack==='go'&&document.getElementById('coModalCCNC').value==='MOVE'&&_coOwnCalls().includes(String(f.value).trim())) f.value='';   // it is already on that call: pick the new one
+  _renderCallPicks('coModalCall','coModalCallPicks',unit);
 }
 // Runs when the items or the status change: switches between "coming back" and "going out".
 function _coSyncBack(){
   const sel=document.getElementById('coModalCCNC'); if(!sel) return;
-  const allOut=coModalItems.length>0&&coModalItems.every(it=>it.status==='out'&&!isCarItem(it.name));
-  if(allOut&&!sel.value){ sel.value='CC'; _coAutoCC=true; } else if(!allOut&&_coAutoCC){ if(sel.value==='CC') sel.value=''; _coAutoCC=false; }
+  const noCar=coModalItems.length>0&&!coModalItems.some(it=>isCarItem(it.name)), allOut=noCar&&coModalItems.every(it=>it.status==='out'), same=allOut||(noCar&&coModalItems.every(it=>it.status!=='out'));
+  if(same&&!sel.value){ sel.value='CC'; _coAutoCC=true; } else if(!same&&_coAutoCC){ if(sel.value==='CC') sel.value=''; _coAutoCC=false; }
   const key=_coIsBack()?'back:'+coModalItems.map(i=>i.row).join():'go'; if(key===_coBack) return; _coBack=key;
   _coFillCall((document.getElementById('coModalForUnit')?.value||'').trim()||(SESSION&&SESSION.unit));
 }
+// Things signed out to a person (never vehicles).
+const _eqUnitOf=s=>_normUnit(String(s||'').replace(/\(.*$/,''));
+const _eqOutTo=u=>(STATE.equipment||[]).filter(e=>e.status==='out'&&!isCarItem(e.name)&&e.equipStatus!=='Not Active'&&_eqUnitOf(e.checkedOutBy)===_normUnit(u)&&!!_normUnit(u));
+function _coAddRow(row){ const it=(STATE.equipment||[]).find(e=>e.row===row); if(it&&!coModalItems.includes(it)){ coModalItems.push(it); renderCOModalList(); } }
 function renderCOModalList() {
   const el=document.getElementById('coModalItemList');
   if(!coModalItems.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:6px;">No items selected</div>';return;}
@@ -23351,7 +23421,7 @@ function updateCoModalButtons(){
   if(!bIn||!bOut) return;
   _coSyncBack();
   if(!bIn.disabled) bIn.textContent='Check IN'+_coAll(); if(!bOut.disabled) bOut.textContent='Check OUT'+_coAll();
-  { const m=document.getElementById('coModalMany'); if(m) m.style.display=coModalItems.length>1?'block':'none'; }
+  { const m=document.getElementById('coModalMany'); if(m) m.style.display=coModalItems.length>1&&!coModalItems.every(it=>it.status==='out')?'block':'none'; }
   const nonCar=coModalItems.filter(it=>!isCarItem(it.name));
   const hasCar=coModalItems.some(it=>isCarItem(it.name));
   // "Moving item between calls" only makes sense if an item is already OUT.
@@ -23395,6 +23465,10 @@ function updateCoModalButtons(){
   { const t=document.getElementById('coModalTitle'); if(t) t.textContent=show==='in'?'Check In':show==='out'?'Check Out':'Check In / Out'; const l=document.getElementById('coModalForLbl'); if(l) l.textContent=show==='in'?'Who brought it back':'Who has it'; }
   bIn.style.display  = show==='out' ? 'none' : 'block';
   bOut.style.display = show==='in'  ? 'none' : 'block';
+  { const back=!hasCar&&nonCar.length>0&&nonCar.every(it=>it.status==='out'), homes=[...new Set(nonCar.map(it=>it.location))]; const forced=back&&show==='out';
+    if(forced){ if(!bOut.disabled) bOut.textContent='Save'; const t=document.getElementById('coModalTitle'); if(t) t.textContent='Where is it now'; }   // it stays out, only the place changes
+    _whereRender('coModalCCNC',back,homes.length===1?homes[0]:'');
+    const w=(document.getElementById('coModalForUnit')?.value||'').trim(), al=document.getElementById('coModalAlso'); if(al) al.innerHTML=back&&!forced&&(!w||_normUnit(w)===_normUnit(SESSION.unit))?_alsoOutHTML(_eqOutTo(SESSION.unit).filter(e=>!coModalItems.includes(e)),'_coAddRow'):''; }
   if(row) row.style.gridTemplateColumns = (show==='both') ? '1fr 1fr' : '1fr';
 }
 function renderCOSearch() {
@@ -23491,7 +23565,7 @@ async function submitCO(action){
   const call=(document.getElementById('coModalCall')?.value||'').trim();
   const _rawStatus=(document.getElementById('coModalCCNC')?.value||'').trim();
   // Require an explicit status — no silent default. Must pick one before IN/OUT.
-  if(!_rawStatus){ showToast('Select a status first'); const _s=document.getElementById('coModalCCNC'); if(_s){ _s.style.boxShadow='0 0 0 3px #dc2626'; try{ _s.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _s.style.boxShadow=''; },2500); } return; }
+  if(!_rawStatus){ showToast('Pick where it is'); const _s=document.getElementById('coModalCCNC-where'); if(_s){ _s.style.boxShadow='0 0 0 3px #dc2626'; try{ _s.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _s.style.boxShadow=''; },2500); } return; }
   let ccnc=_rawStatus;
   // TRUCK = "items in truck": behaves like CNC (wrong location, in a member's
   // possession — can be checked OUT but not IN) and writes through the SAME columns,
@@ -23510,6 +23584,7 @@ async function submitCO(action){
   if(isMove) ccnc='CC';
   if(!coModalItems.length){showToast('No items selected');return;}
   if(isMove && action!=='OUT'){ showToast('"Bringing from one call to another" is a check-OUT — tap Check OUT.'); return; }
+  if(action==='OUT' && !isMove && !call && coModalItems.some(it=>it.status!=='out'&&!isCarItem(it.name))){ showToast('Pick the call. No call? Type 0'); const _f=document.getElementById('coModalCall'); if(_f){ _f.style.boxShadow='0 0 0 3px #dc2626'; try{ _f.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _f.style.boxShadow=''; },2500); } return; }   // same as the sticker page
   // Moving an item between calls must carry the new call number.
   if(isMove && !call){ showToast('Enter the call number this item is being moved to'); return; }
 
@@ -23517,7 +23592,7 @@ async function submitCO(action){
   // member's possession, just misplaced) but must NOT be signed IN — signing IN would
   // wrongly mark it as returned to its correct home location.
   if(action==='IN' && ccnc==='CNC'){
-    alert('⚠️ CNC items can\'t be checked IN.\n\nThe item is in the wrong location — it\'s still in a member\'s possession, just misplaced. Sign it OUT, or select "CC — Correct location" once it\'s back at its correct home.');
+    alert('Only items that are back home can be checked in.\n\nPick "Back home", or tap Save to record where it is now.');
     return;
   }
 
@@ -23578,13 +23653,13 @@ async function submitCO(action){
   // the sheet in the background. If the write fails, re-pull the sheet to reconcile
   // so the screen never lies for long.
   const itemsSnapshot = coModalItems.slice(), own={};
-  if(action==='IN') itemsSnapshot.forEach(it=>{ own[it.row]=String(it.callNum||'').trim(); });   // no number typed: each one keeps its own call
+  itemsSnapshot.filter(it=>it.status==='out').forEach(it=>{ own[it.row]=String(it.callNum||'').trim(); });   // no number typed: each one keeps its own call
   itemsSnapshot.forEach(it=>{
     const eq=STATE.equipment.find(e=>e.row===it.row);
     if(eq){
       eq.status=action==='OUT'?'out':'in';
       eq.checkedOutBy=action==='OUT'?memberDisplay:'';
-      eq.callNum=action==='OUT'?call:'';
+      eq.callNum=action==='OUT'?(call||own[it.row]||''):'';
       eq.ccnc=action==='OUT'?(ccnc==='CNC'&&cncNote?'CNC - '+cncNote:ccnc):'CC';
       eq.isCNC=action==='OUT'&&ccnc==='CNC';
       eq.cncNote=action==='OUT'&&ccnc==='CNC'?cncNote:'';
@@ -23623,7 +23698,7 @@ async function submitCO(action){
   if(outBtn){outBtn.disabled=false;outBtn.textContent='Check OUT'+_coAll();}
 
   // BACKGROUND PERSIST: fire the sheet writes; reconcile on failure.
-  Promise.all(itemsSnapshot.map(it=>sheetPOST({action:'checkInOut',row:it.row,status:action,member,call:call||own[it.row]||'',ccSel:ccnc,cncNote,loggedBy:loggedBy||null})))
+  Promise.all(itemsSnapshot.map(it=>sheetPOST({action:'checkInOut',row:it.row,status:action,member,call:call||(isMove?'':own[it.row])||'',ccSel:ccnc,cncNote,loggedBy:loggedBy||null})))
     .then(()=>{
       // Auto-START car shift when COBC 4 is actually signed OUT (the shift only
       // becomes 'active' now — not when the Start Shift button was tapped).
