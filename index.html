@@ -3884,10 +3884,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612262220';
-const APP_BUILD = 'Build 2026-12-26 22:20';
+const APP_BUILD_ID = '202612262228';
+const APP_BUILD = 'Build 2026-12-26 22:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['Equip: after you send a report, the form clears for the next one.'] },
   { date:'2026-12-26', notes:['Dispatchers can now mark equipment OK: Equip, then Issues, then Mark OK.'] },
   { date:'2026-12-26', notes:['The old Equipment Team role is gone. Admins run the Checklist. Dispatchers sign equipment in and out and see Issues.','Equip: a reported item shows right away, and Mark OK reacts as soon as you tap it.'] },
   { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.','Dispatchers and admins get a notification when equipment is reported.'] },
@@ -24456,8 +24457,9 @@ async function submitReport(){
         STATE.reports=STATE.reports||[];
         STATE.reports.push({id:'RPT-'+Date.now(),item:itemName,location:loc,type:savedType,notes,member,time:Date.now(),resolved:false});
         const notesEl=document.getElementById('reportNotes');if(notesEl)notesEl.value='';
+        const itemEl=document.getElementById('reportItem'); if(itemEl) itemEl.value='';
         rptCurType='';
-        document.querySelectorAll('#rptTypeBtns button').forEach(b=>{b.style.borderColor='var(--border)';b.style.color='var(--text2)';b.style.background='#fff';});
+        document.querySelectorAll('#rptTypeBtns button').forEach(b=>{b.classList.remove('active');b.style.borderColor='var(--border)';b.style.color='var(--text2)';b.style.background='#fff';});   // the whole form starts over (owner, Dec 26 2026)
         try{ _notifyEqReport(savedType,itemName,notes,loc); }catch(e){}
         _showSuccessModal('📋','Report Submitted', itemName + (savedType?' · '+savedType:''));
         renderInventory&&renderInventory();
