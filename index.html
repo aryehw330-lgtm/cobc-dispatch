@@ -3639,7 +3639,6 @@ textarea.input{min-height:80px;resize:vertical;}
         <label class="role-chk"><input type="checkbox" value="Member" onchange="_autoSaveMemberRoles()"/> Member</label>
         <label class="role-chk"><input type="checkbox" value="Observer" onchange="_autoSaveMemberRoles()"/> Observer</label>
         <label class="role-chk"><input type="checkbox" value="Dispatch" onchange="_autoSaveMemberRoles()"/> Dispatch</label>
-        <label class="role-chk"><input type="checkbox" value="Equipment Team" onchange="_autoSaveMemberRoles()"/> Equipment Team</label>
         <label class="role-chk"><input type="checkbox" value="Admin" onchange="_autoSaveMemberRoles()"/> Admin</label>
         <label class="role-chk"><input type="checkbox" value="Search Supervisor" onchange="_autoSaveMemberRoles()"/> Search Supervisor</label>
       </div>
@@ -3693,7 +3692,6 @@ textarea.input{min-height:80px;resize:vertical;}
         <option value="Member">Member</option>
         <option value="Observer">Observer</option>
         <option value="Dispatch">Dispatch</option>
-        <option value="Equipment Team">Equipment Team</option>
         <option value="Admin">Admin</option>
       </select>
     </div>
@@ -3886,10 +3884,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612261854';
-const APP_BUILD = 'Build 2026-12-26 18:54';
+const APP_BUILD_ID = '202612262208';
+const APP_BUILD = 'Build 2026-12-26 22:08';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-26', notes:['The old Equipment Team role is gone. Admins run the Checklist and mark items OK. Dispatchers sign equipment in and out and see Issues.','Equip: a reported item shows right away, and Mark OK reacts as soon as you tap it.'] },
   { date:'2026-12-26', notes:['Members can now report equipment too: Equip, then Report. Use it when something is missing or damaged.','Dispatchers and admins get a notification when equipment is reported.'] },
   { date:'2026-12-26', notes:['Fixed: Checklist and Manage in Equip open again.'] },
   { date:'2026-12-26', notes:['Equip is simpler: one Items list. Tap Out, In or Total at the top to see just those items. Each item shows only the button it needs: Check IN or Check OUT.','Dispatchers: the Issues box shows what is missing, damaged or in the wrong place.'] },
@@ -5650,6 +5649,13 @@ function _applyEqCache(cache) {
 }
 
 let _invInFlight=false;
+// Something was just changed on this phone: keep it in the saved list, count that list as old, and ignore an answer that was already on its way.
+function _eqTouch(){
+  window._eqTouchedAt=Date.now();
+  try{ localStorage.setItem(EQ_CACHE_KEY, JSON.stringify({equipment:STATE.equipment, locations:STATE.locations, savedAt:0})); }catch(e){}
+}
+// Opening Equip shows the saved list at once and gets the real one unless it is seconds old (owner, Dec 26 2026: a reported item did not show for up to 5 minutes).
+function _eqListOld(){ try{ return Date.now()-(JSON.parse(localStorage.getItem(EQ_CACHE_KEY)||'{}').savedAt||0)>15000; }catch(e){ return true; } }
 
 // ═══════════════════════════════════════════════════════════════════════════
 // §EQUIPMENT  Inventory load, EQ cache, alerts, checkout
@@ -5676,6 +5682,7 @@ async function loadInventoryFromSheet(forceRefresh=false){
   _invInFlight = true;
 
   // Fetch fresh data in background
+  const _t0=Date.now();
   if(sub) sub.textContent='Syncing...';
   try{
     const[invData,locData]=await Promise.all([
@@ -5691,6 +5698,7 @@ async function loadInventoryFromSheet(forceRefresh=false){
       return;
     }
     window._invRetry=0;
+    if((window._eqTouchedAt||0)>=_t0){ setTimeout(()=>{ try{ loadInventoryFromSheet(true); }catch(e){} }, 1500); return; }   // changed here meanwhile: ask again
     STATE.equipment=(invData.items||[]).map(it=>({
       id:'row-'+it.row,
       row:it.row,
@@ -7939,12 +7947,12 @@ if(document.readyState==='loading') document.addEventListener('DOMContentLoaded'
 
 // Members see only what's available + their own items in Equip (Nov 2026): no statuses,
 // nothing broken/missing, no names of who has what. Admin & dispatch see everything.
-// Owner (Nov 23): only ADMIN (and the Equipment Team, who fix items) see Missing/Damaged/who-has-it.
+// Owner (Nov 23): only ADMIN see Missing/Damaged/who-has-it.
 // Everyone else — dispatchers included — gets the simple Available + My items view.
 function _eqMemberView(){
   const r=(typeof SESSION!=='undefined'&&SESSION&&SESSION.role)||'';
   if(r==='admin' || r==='dispatch') return false;   // Dec 21 2026 (owner): dispatchers see everything and sign in/out for anyone; no editing
-  try{ if(typeof _myRoleStr==='function' && (_myRoleStr().includes('equipment team') || _myRoleStr().includes('dispatch'))) return false; }catch(e){}
+  try{ if(typeof _myRoleStr==='function' && _myRoleStr().includes('dispatch')) return false; }catch(e){}
   return true;
 }
 // Car booking (car shifts) switch — OFF for now (Nov 2026, nobody uses it). The code stays;
@@ -8026,7 +8034,7 @@ function _applyRoleUI(role) {
   const chkTab = document.getElementById('eqChecklistTab');
   const eqAdmTab = document.getElementById('eqAdminTab');
   const priv = (role.includes('admin')||role.includes('equipment'));
-  if (chkTab) chkTab.style.display = _canUseChecklist() ? '' : 'none'; // admins + equipment team (incl. 'dispatch, equipment team')
+  if (chkTab) chkTab.style.display = _canUseChecklist() ? '' : 'none'; // admins only
   if (eqAdmTab) eqAdmTab.style.display = (role.includes('admin')) ? '' : 'none';
   // New Call button — dispatch and admin only
   const homeNew = document.getElementById('homeNewCallBtn');
@@ -9080,7 +9088,7 @@ function showTab(tab) {
   try { renderPendingRespondersBanner(null); } catch(e){}
   if(tab==='home') renderHome();
   if(tab==='dispatch') { renderCalls(); try{updateOnDutyBanner();}catch(e){} }
-  if(tab==='equipment') { try{ setEqTab('inventory', document.getElementById('eqInvTab')); }catch(e){} loadInventoryFromSheet(); }
+  if(tab==='equipment') { try{ setEqTab('inventory', document.getElementById('eqInvTab')); }catch(e){} loadInventoryFromSheet(_eqListOld()); }
   if(tab==='members') renderMemberDir();
   // Admin page opens on Settings - or straight on the sub-page asked for (Numbers / Schedule), no flash.
   if(tab==='more') { const _want=window._moreNext||'settings'; window._moreNext=null; const _lbl={settings:'Settings',numbers:'Numbers',schedule:'Schedule'}[_want]||'Settings';
@@ -13636,6 +13644,8 @@ function _openPageWhenReady(page, tries){
   if (page === 'dispatch' && !isDispatchRole()) return;
   if (!window._pendingDeepPage) window._pendingDeepLink = null;   // an older call note must not switch the tab again when calls load
   try { showTab(page); } catch(e) {}
+  // A report's notification can arrive a moment before the sheet is marked: look once more.
+  if (page === 'equipment') setTimeout(()=>{ try{ if(currentTab==='equipment') loadInventoryFromSheet(true); }catch(e){} }, 6000);
 }
 // ── Deep-link opener — called whenever Firestore data refreshes ──
 function tryOpenPendingDeepLink() {
@@ -16232,16 +16242,6 @@ function _searchSupUnits(){
   try{
     return [...new Set((STATE.members||[])
       .filter(m=>(String(m.roleStr||'')+' '+String(m.role||m.status||'')).toLowerCase().includes('search supervisor'))
-      .map(m=>String(m.unit||m.id||'').replace(/^BC-?/i,''))
-      .filter(Boolean))];
-  }catch(e){ return []; }
-}
-// Units (BC numbers) of all EQUIPMENT-TEAM members — reached by unit for equipment
-// check-in/out notifications.
-function _equipUnits(){
-  try{
-    return [...new Set((STATE.members||[])
-      .filter(m=>String(m.role||m.status||'').toLowerCase().includes('equipment'))
       .map(m=>String(m.unit||m.id||'').replace(/^BC-?/i,''))
       .filter(Boolean))];
   }catch(e){ return []; }
@@ -22755,7 +22755,7 @@ window.addEventListener('load',function(){ setTimeout(_applyEqTextSize,300); });
 
 function _canUseChecklist(){
   const r=String((SESSION&&(SESSION.roleStr||SESSION.role))||'').toLowerCase();
-  return r.includes('admin') || r.includes('equipment');
+  return r.includes('admin');   // the old Equipment Team role is gone (owner, Dec 26 2026)
 }
 function setEqTab(tab,el) {
   if(tab==='dashboard'){ tab='inventory'; el=document.getElementById('eqInvTab'); }   // old name (dashboard and inventory are one list now)
@@ -22763,8 +22763,8 @@ function setEqTab(tab,el) {
     tab='inventory'; el=document.getElementById('eqInvTab'); }
   if(tab==='car' && !_carTabAllowed()){ showToast(CAR_BOOKING_ENABLED?'Car is for admin & dispatch':'Car booking is turned off for now'); return; }
   if(tab==='checklist') {
-    // Checklist: admins and the equipment team only (from their role in the member sheet). No shared password.
-    if(!_canUseChecklist()){ showToast('Checklist is for the equipment team'); return; }
+    // Checklist: admins only (from their role in the member sheet). No shared password.
+    if(!_canUseChecklist()){ showToast('Checklist is for admins'); return; }
   }
   eqTab=tab;
   ['inventory','locations','checklist','reports','admin','car'].forEach(t=>{
@@ -23068,13 +23068,13 @@ function showEqConflictWarning(it, intendedAction) {
     const holder = fmtEqHolder(it);
     const homePart = it.location ? `<br>Home: <b>${it.location}</b>` : '';
     sub.innerHTML = `${it.name} is already OUT${callPart}.${holder?'<br>Held by '+holder:''}${homePart}`;
-    help.innerHTML = `<b>Moving this item from one call to another?</b><br>Sign the item <b>IN</b> with the call # you are on, then sign it back <b>OUT</b> with that same call #. This keeps the record accurate.<br><br>Still stuck? Contact the equipment team for help.`;
+    help.innerHTML = `<b>Moving this item from one call to another?</b><br>Sign the item <b>IN</b> with the call # you are on, then sign it back <b>OUT</b> with that same call #. This keeps the record accurate.<br><br>Still stuck? Contact dispatch for help.`;
   } else {
     banner.style.background='#f0fdf4'; banner.style.color='#166534';
     icon.textContent='✅';
     title.textContent='Already Checked In';
     sub.textContent = `${it.name} is already IN at ${it.location||'home location'}.`;
-    help.textContent = 'Contact equipment team for help.';
+    help.textContent = 'Contact dispatch for help.';
   }
   showModal('eqConflictModal');
 }
@@ -23403,7 +23403,7 @@ function coTryAddScanned(data){
 // ═══════════════════════════════════════════════════════════════════════════
 // §CHECKOUT  Equipment checkout modal, optimistic UI
 // ═══════════════════════════════════════════════════════════════════════════
-// Taking out something marked Missing: ask first, tell the admins, and it stays Missing until an admin / the equipment team marks it OK (owner, Dec 24 2026).
+// Taking out something marked Missing: ask first, tell the admins, and it stays Missing until an admin marks it OK (owner, Dec 24 2026).
 let _missOk='';
 function _missKey(){ return coModalItems.map(i=>i.row).sort().join(','); }
 function _askMissing(items){
@@ -23639,18 +23639,21 @@ async function submitCO(action){
 async function resetEqStatus(rowOrId){
   const eq=STATE.equipment.find(e=>String(e.row)===String(rowOrId)||e.id===rowOrId);
   if(!eq)return;
-  // Clearing a Missing/Damaged/Need More flag: equipment team or admin only (checked again on the server).
+  // Clearing a Missing/Damaged/Need More flag: admin only (checked again on the server).
   const _r=_myRoleStr();
-  if(!(_r.includes('admin')||_r.includes('equipment'))){ showToast('Only the equipment team or an admin can mark items OK'); return; }
+  if(!_r.includes('admin')){ showToast('Only an admin can mark items OK'); return; }
   if(!confirm('Mark "'+eq.name+'" as OK?')) return;
+  // Shows OK right away; put back if the sheet refuses (owner, Dec 26 2026: the button reacted late).
+  const was={equipStatus:eq.equipStatus,equipNote:eq.equipNote,ccnc:eq.ccnc,isCNC:eq.isCNC,cncNote:eq.cncNote,lastUpdated:eq.lastUpdated};
+  const now={equipStatus:'OK',equipNote:'',ccnc:'CC',isCNC:false,cncNote:''};
+  const put=v=>{ const e=STATE.equipment.find(x=>String(x.row)===String(eq.row))||eq; Object.assign(e,v); _eqTouch(); renderInventory&&renderInventory(); renderChkItems&&renderChkItems(); save(); };
+  put(now); showToast('Marking OK…');
   try{
     const reporter=String(SESSION.unit||'').replace(/^BC-?/i,'');
     const r=await sheetPOST({action:'updateEquipmentStatus',row:eq.row,status:'OK',note:'',member:reporter,markOk:true});
-    if(r && r.success===false){ showToast('❌ Sheet did not update: '+(r.error||'unknown')); console.warn('resetEqStatus failed:',r); return; }
-    eq.equipStatus='OK';eq.equipNote='';eq.lastUpdated=new Date().toLocaleString();
-    showToast('✅ Status reset');
-    renderInventory&&renderInventory();renderChkItems&&renderChkItems();save();
-  }catch(e){showToast('Error resetting status');console.error(e);}
+    if(!r || r.success===false || r.error){ put(was); showToast('❌ Not marked OK: '+((r&&r.error)||'the sheet did not accept it')); console.warn('resetEqStatus failed:',r); return; }
+    put(now); showToast('✅ '+eq.name+' marked OK');
+  }catch(e){ showToast('No connection. It will be marked OK when you are back online.'); console.error(e); }   // sheetPOST resends it by itself
 }
 
 // ── CHECKLIST ──
@@ -24446,7 +24449,7 @@ async function submitReport(){
           try{
             sheetPOST({action:'updateEquipmentStatus',row:item.row,status:savedType,note:notes,member:member});
             sheetPOST({action:'updateCNCNote',row:item.row,cncNote:cncNote,member:member});
-            item.ccnc=cncNote; item.isCNC=true; item.equipStatus=savedType; item.equipNote=notes;
+            item.ccnc=cncNote; item.isCNC=true; item.equipStatus=savedType; item.equipNote=notes; item.cncNote=savedType+(notes?': '+notes:''); _eqTouch();
           }catch(e){}
         }
         STATE.reports=STATE.reports||[];
@@ -25266,10 +25269,10 @@ function _submitCarBookingAfterFreshCheck(_findBookingConflict, startDisp, endDi
           // Sent from the REQUESTER's device, which may not know who the admins are, so
           // never rely on _adminUnits() here. Always hit the broad 'dispatchers' target —
           // post-topics-cutover that reaches on-duty dispatchers AND all admins (admins are
-          // subscribed to the dispatch topic). Plus equipment team by unit when known.
+          // subscribed to the dispatch topic).
           sendPush({ target:'dispatchers', title:_csTitle, body:_csBody, url:'/cobc-dispatch/?page=equipment' });
           try{
-            const _csUnits=_dedupeUnits([..._adminUnits(), ...( typeof _equipUnits==='function'?_equipUnits():[] )]).map(String);
+            const _csUnits=_dedupeUnits([..._adminUnits()]).map(String);
             if(_csUnits.length) sendPush({target:'units',units:_csUnits,title:_csTitle,body:_csBody,url:'/cobc-dispatch/?page=equipment'});   // ONE request (Dec 1 2026)
           }catch(e){}
         } catch(e){}
