@@ -3895,11 +3895,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271325';
-const APP_BUILD = 'Build 2026-12-27 13:25';
+const APP_BUILD_ID = '202612271620';
+const APP_BUILD = 'Build 2026-12-27 16:20';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-27', notes:['New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
+  { date:'2026-12-27', notes:['Fixed: items signed out a while ago can be checked in right away. The app keeps the call they went out on.','New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
   { date:'2026-12-27', notes:['Asked to go on a call and changed your mind? Tap Cancel my request while you wait for approval.'] },
   { date:'2026-12-26', notes:['Fixed: How To videos now play on iPhones.'] },
   { date:'2026-12-26', notes:['Equip: after you send a report, the form clears for the next one.'] },
@@ -23192,8 +23192,7 @@ function updateCoModalForNote(){
   const myUnit = (SESSION && SESSION.unit ? String(SESSION.unit) : '').replace(/^BC-?/i,'').trim();
   const val=(sel?.value||'').trim();
   // Re-fill the call number from whichever unit is actually taking the item out.
-  const _callField=document.getElementById('coModalCall');
-  if(_callField){ _callField.value=_currentCallNumForUnit(val||myUnit); _renderCallPicks('coModalCall','coModalCallPicks',val||myUnit); }
+  _coFillCall(val||myUnit);
   if(val && val!==myUnit){
     note.style.display='block';
     note.innerHTML='📝 This will log as BC-'+val+', recorded by BC-'+myUnit;
@@ -23260,8 +23259,7 @@ function openCheckout(row, defaultAction) {
   coModalItems=it?[it]:[];
   // Auto-fill the call number from the call this member is currently assigned to (open/active).
   // Blank if they're not on a live call. Based on the logged-in unit (the person taking it out).
-  document.getElementById('coModalCall').value = _currentCallNumForUnit(SESSION && SESSION.unit);
-  _renderCallPicks('coModalCall','coModalCallPicks',SESSION && SESSION.unit);
+  _coBack=null; _coAutoCC=false;
   // Hide Call Number for COBC 4 — shifts replace call numbers for the car
   var hasCarItem = it && isCarItem(it.name);
   var callGroup = document.getElementById('coModalCallGroup');
@@ -23302,6 +23300,24 @@ function openCheckout(row, defaultAction) {
   renderCOModalList();
   showModal('checkoutModal');
 }
+// Bringing things back: they keep the call they went out on (it can be an old one that is not in the app), and the status
+// starts on Home Location, the only one that can be checked in (owner, Dec 27 2026: old items could not be checked in).
+let _coBack=null, _coAutoCC=false;
+const _coIsBack=()=>coModalItems.length>0 && coModalItems.every(it=>it.status==='out'&&!isCarItem(it.name)) && !['CNC','TRUCK','MOVE'].includes((document.getElementById('coModalCCNC')||{}).value);
+const _coOwnCalls=()=>[...new Set(coModalItems.map(it=>String(it.callNum||'').trim()))];
+function _coFillCall(unit){
+  const f=document.getElementById('coModalCall'), box=document.getElementById('coModalCallPicks'); if(!f||!box) return;
+  if(_coIsBack()){ const own=_coOwnCalls(); f.value=own.length===1?own[0]:''; f.placeholder=own.length>1?'Each item keeps its own call #':'Dispatched call #'; box.innerHTML=''; return; }
+  f.placeholder='Dispatched call #'; f.value=_currentCallNumForUnit(unit); _renderCallPicks('coModalCall','coModalCallPicks',unit);
+}
+// Runs when the items or the status change: switches between "coming back" and "going out".
+function _coSyncBack(){
+  const sel=document.getElementById('coModalCCNC'); if(!sel) return;
+  const allOut=coModalItems.length>0&&coModalItems.every(it=>it.status==='out'&&!isCarItem(it.name));
+  if(allOut&&!sel.value){ sel.value='CC'; _coAutoCC=true; } else if(!allOut&&_coAutoCC){ if(sel.value==='CC') sel.value=''; _coAutoCC=false; }
+  const key=_coIsBack()?'back:'+coModalItems.map(i=>i.row).join():'go'; if(key===_coBack) return; _coBack=key;
+  _coFillCall((document.getElementById('coModalForUnit')?.value||'').trim()||(SESSION&&SESSION.unit));
+}
 function renderCOModalList() {
   const el=document.getElementById('coModalItemList');
   if(!coModalItems.length){el.innerHTML='<div style="color:var(--text3);font-size:13px;padding:6px;">No items selected</div>';return;}
@@ -23333,6 +23349,7 @@ const _coAll=()=>coModalItems.length>1?' all '+coModalItems.length:'';
 function updateCoModalButtons(){
   const bIn=document.getElementById('coModalBtnIn'), bOut=document.getElementById('coModalBtnOut'), row=document.getElementById('coModalBtnRow');
   if(!bIn||!bOut) return;
+  _coSyncBack();
   if(!bIn.disabled) bIn.textContent='Check IN'+_coAll(); if(!bOut.disabled) bOut.textContent='Check OUT'+_coAll();
   { const m=document.getElementById('coModalMany'); if(m) m.style.display=coModalItems.length>1?'block':'none'; }
   const nonCar=coModalItems.filter(it=>!isCarItem(it.name));
@@ -23474,7 +23491,7 @@ async function submitCO(action){
   const call=(document.getElementById('coModalCall')?.value||'').trim();
   const _rawStatus=(document.getElementById('coModalCCNC')?.value||'').trim();
   // Require an explicit status — no silent default. Must pick one before IN/OUT.
-  if(!_rawStatus){ showToast('Select a status first'); return; }
+  if(!_rawStatus){ showToast('Select a status first'); const _s=document.getElementById('coModalCCNC'); if(_s){ _s.style.boxShadow='0 0 0 3px #dc2626'; try{ _s.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){} setTimeout(()=>{ _s.style.boxShadow=''; },2500); } return; }
   let ccnc=_rawStatus;
   // TRUCK = "items in truck": behaves like CNC (wrong location, in a member's
   // possession — can be checked OUT but not IN) and writes through the SAME columns,
@@ -23560,7 +23577,8 @@ async function submitCO(action){
   // OPTIMISTIC UI: update the screen + close the modal INSTANTLY, then persist to
   // the sheet in the background. If the write fails, re-pull the sheet to reconcile
   // so the screen never lies for long.
-  const itemsSnapshot = coModalItems.slice();
+  const itemsSnapshot = coModalItems.slice(), own={};
+  if(action==='IN') itemsSnapshot.forEach(it=>{ own[it.row]=String(it.callNum||'').trim(); });   // no number typed: each one keeps its own call
   itemsSnapshot.forEach(it=>{
     const eq=STATE.equipment.find(e=>e.row===it.row);
     if(eq){
@@ -23605,7 +23623,7 @@ async function submitCO(action){
   if(outBtn){outBtn.disabled=false;outBtn.textContent='Check OUT'+_coAll();}
 
   // BACKGROUND PERSIST: fire the sheet writes; reconcile on failure.
-  Promise.all(itemsSnapshot.map(it=>sheetPOST({action:'checkInOut',row:it.row,status:action,member,call,ccSel:ccnc,cncNote,loggedBy:loggedBy||null})))
+  Promise.all(itemsSnapshot.map(it=>sheetPOST({action:'checkInOut',row:it.row,status:action,member,call:call||own[it.row]||'',ccSel:ccnc,cncNote,loggedBy:loggedBy||null})))
     .then(()=>{
       // Auto-START car shift when COBC 4 is actually signed OUT (the shift only
       // becomes 'active' now — not when the Start Shift button was tapped).
