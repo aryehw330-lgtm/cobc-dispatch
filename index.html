@@ -939,6 +939,10 @@ textarea.input{min-height:80px;resize:vertical;}
 /* Dispatch tab, only while a Secondary is showing (owner picked "I", Dec 18 2026): Open/Responding as 2 slim stacked pills;
    card = 2 one-line rows (ON DUTY name [green] / SECONDARY name [blue]); Hotline hidden here; no phone lines.
    Open Calls (#onDutyBanner) and Dispatch with no Secondary are untouched. */
+#dispatchOnDutyRow.od-num{padding:6px 8px!important;gap:5px!important;}
+#dispatchOnDutyRow.od-num > div:last-child{gap:5px!important;}
+#dispatchOnDutyRow.od-num .call-dispatch-btn,#dispatchOnDutyRow.od-num .call-hotline-btn{width:33px;padding-left:0!important;padding-right:0!important;display:flex;align-items:center;justify-content:center;}
+#dispatchOnDutyRow.od-num #callDispatch2Btn[style*="none"]{display:none!important;}
 #dsTopRow.has-sec{align-items:center!important;}
 #dsTopRow.has-sec #dsStatBoxes{flex-direction:column!important;gap:5px!important;}
 #dsTopRow.has-sec #dsStatBoxes > .mini-stat{width:58px!important;min-width:0!important;flex-direction:row!important;justify-content:flex-start!important;gap:4px;padding:3px 6px!important;border-radius:20px!important;}
@@ -1911,6 +1915,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('history',this)">📅 Call History</button>
         <button class="sub-tab admin-only-sub" onclick="setMoreTab('schedule',this)">📅 Dispatch Schedule</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('stats',this)">📊 My Stats</button>
+        <button class="sub-tab member-allowed" id="mHistTab" style="display:none;" onclick="setMoreTab('mhistory',this)">📅 Past Calls</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('numbers',this)">☎️ Numbers</button>
         <button class="sub-tab member-allowed" onclick="setMoreTab('info',this)">ℹ️ Info</button>
         <button class="sub-tab member-allowed ht-empty" id="howToTab" onclick="setMoreTab('howto',this)">▶️ How To</button>
@@ -2386,6 +2391,11 @@ textarea.input{min-height:80px;resize:vertical;}
         </div>
       </div>
 
+      <!-- PAST CALLS (members): no caller name, phone, street or notes; the server never sends them (owner, Dec 28 2026) -->
+      <div id="more-mhistory" style="display:none;">
+        <div class="search-bar" style="margin-bottom:10px;"><span class="search-icon">🔍</span><input type="text" id="mHistSearch" placeholder="Call #, type, town or BC number" oninput="_mHistDraw()"/></div>
+        <div id="mHistList"></div>
+      </div>
       <div id="more-history" style="display:none;">
         <div class="section-label">Call History</div>
         <div style="display:flex;gap:8px;margin-bottom:10px;">
@@ -3897,10 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612280941';
-const APP_BUILD = 'Build 2026-12-28 09:41';
+const APP_BUILD_ID = '202612281021';
+const APP_BUILD = 'Build 2026-12-28 10:21';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['Members: new Past Calls in Settings. See finished calls with the number, type, town, time and who went.','Navigate: New York addresses open correctly. Before, the app added NJ to them.','Dispatchers: when a name does not fit in the On Duty bar, it shows the BC number instead of a cut-off name.'] },
   { date:'2026-12-28', notes:['iPhone: notifications come right away even if you lock the phone with the app still on the screen. Before, one could wait until the next one came.'] },
   { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it. A line above the calls tells you when Interstate is waiting on you.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
   { date:'2026-12-28', notes:['Dispatchers: a call Interstate finished now clears from your Dispatch page by itself after 10 minutes. It stays in History.'] },
@@ -8030,6 +8041,7 @@ function _applyRoleUI(role) {
     if(tabMoreIcon)  tabMoreIcon.textContent  = '⚙️';
     if(pageTitle)    pageTitle.textContent    = 'Admin';
   }
+  { const mh=document.getElementById('mHistTab'); if(mh) mh.style.display=_statsSelfOnly()?'':'none'; }   // staff have the full Call History
   document.querySelectorAll('#more-sub-tabs .admin-only-sub').forEach(b => {
     b.style.display = isMember ? 'none' : '';
   });
@@ -9068,7 +9080,7 @@ function goToNumbers() { window._subFrom=currentTab; _goToMoreSub('numbers','Num
 function goToDispatchSchedule() { window._schedFrom=currentTab; _goToMoreSub('schedule','Schedule'); }
 // The schedule fills the page (owner, Dec 22 2026): the Settings buttons are hidden and Back returns to where you came from.
 // Every button on the Settings / Admin page opens its own full page, like the schedule (owner, Dec 23 2026).
-const _SUB_PAGES={adminstats:'Admin Stats',history:'Call History',equipment:'Equipment',stats:'My Stats',numbers:'Numbers',info:'Info',howto:'How To',telzio:'Telzio Log',vehicles:'Vehicles'};
+const _SUB_PAGES={adminstats:'Admin Stats',history:'Call History',mhistory:'Past Calls',equipment:'Equipment',stats:'My Stats',numbers:'Numbers',info:'Info',howto:'How To',telzio:'Telzio Log',vehicles:'Vehicles'};
 function _subBack(){ const f=window._subFrom; window._subFrom=null; if(f&&f!=='more') showTab(f); else _settingsTab(); }
 function _moreTop(){ try{ const pg=document.querySelector('.pages'); if(pg) pg.scrollTop=0; window.scrollTo(0,0); }catch(e){} }
 function _settingsTab(){ setMoreTab('settings',[...document.querySelectorAll('#more-sub-tabs .sub-tab')].find(b=>b.textContent.includes('Settings'))); }
@@ -9317,6 +9329,16 @@ function updateOnDutyBanner() {
   if (odRow) odRow.classList.toggle('has-sec', !!name2);   // compact one-line rows only while a Secondary shows (owner, Dec 18 2026)
   const topRow = document.getElementById('dsTopRow');
   if (topRow) topRow.classList.toggle('has-sec', !!name2);
+  _fitOnDuty();
+}
+// On Duty bar: a name that would be cut off (three boxes beside it) shows as the BC number only (owner, Dec 28 2026).
+function _fitOnDuty(){
+  const els=['dispOnDutyName','dispOnDutyName2'].map(i=>document.getElementById(i)).filter(Boolean);
+  els.forEach(e=>{ if(e.dataset.full && e.textContent===e.dataset.num) e.textContent=e.dataset.full; delete e.dataset.full; });
+  const row=document.getElementById('dispatchOnDutyRow'); if(row) row.classList.remove('od-num');
+  if(!els.some(e=>e.offsetParent && e.scrollWidth>e.clientWidth)) return;
+  if(row && !row.classList.contains('has-sec')) row.classList.add('od-num');
+  els.forEach(e=>{ const m=String(e.textContent).match(/^BC-?\s*(\d+)\b/i); if(m){ e.dataset.full=e.textContent; e.dataset.num='BC-'+m[1]; e.textContent=e.dataset.num; } });
 }
 
 // Call Dispatcher offers Call / Text / WhatsApp on every phone (owner, Dec 3 2026).
@@ -10052,6 +10074,30 @@ function setMoreHistRange(r, el){
 function onMoreHistoryEdit(){
   document.querySelectorAll('#moreHistChips .chip').forEach(c=>c.classList.remove('active'));
   renderMoreHistory();
+}
+// ── Past Calls for members (owner, Dec 28 2026) ──
+const MEMBER_HISTORY_URL='https://us-east1-cobc-dispatch'+(IS_TEST_APP?'-test':'')+'.cloudfunctions.net/memberHistory';
+let _mHist={list:[],next:null,busy:false,err:false,at:0};
+function _mHistOpen(){ if(Date.now()-_mHist.at>60000&&!_mHist.busy){ _mHist={list:[],next:null,busy:false,err:false,at:Date.now()}; _mHistLoad(); } else _mHistDraw(); }
+async function _mHistAsk(before){ const t=await firebase.auth().currentUser.getIdToken(); return (await fetch(MEMBER_HISTORY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authToken:t,before}),signal:AbortSignal.timeout?AbortSignal.timeout(20000):undefined})).json(); }
+async function _mHistLoad(){
+  const h=_mHist; if(h.busy) return; h.busy=true; h.err=false; _mHistDraw(); let j=null;
+  try{ j=await _mHistAsk(h.next||undefined); }catch(e){ console.warn('past calls',e); }
+  h.busy=false; if(j&&j.ok){ h.list.push(...(j.calls||[]).filter(c=>!h.list.some(x=>x.num===c.num&&x.at===c.at))); h.next=j.next||null; } else { h.err=true; h.at=0; }
+  if(h===_mHist) _mHistDraw();
+}
+function _mHistDraw(){
+  const box=document.getElementById('mHistList'); if(!box) return; const h=_mHist, e=s=>String(s==null?'':s).replace(/[&<>"']/g,m=>'&#'+m.charCodeAt(0)+';');
+  const q=(document.getElementById('mHistSearch')?.value||'').trim().toLowerCase(), qn=q.replace(/^(bc-?|#)\s*/,'');
+  const lbl=c=>c.type==='other'?'Other':cleanLabel(CALL_TYPE_LABELS[c.type]||String(c.type).replace(/_/g,' '));
+  const L=h.list.filter(c=>!q||(/^bc/.test(q)?c.units.includes(qn):(c.num===qn||c.units.includes(qn)||lbl(c).toLowerCase().includes(q)||c.town.toLowerCase().includes(q))));
+  const note=t=>`<div style="text-align:center;padding:1.6rem 1rem;color:rgba(255,255,255,.65);font-size:14px;">${t}</div>`, me=_normUnit((SESSION&&SESSION.unit)||''); let day='';
+  const out={CC:['Done','#86efac'],CNC:['Not completed','#fca5a5'],INT:['Interstate','#5eead4']};
+  box.innerHTML=L.map(c=>{
+    const t=new Date(c.at), d=t.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric',...(t.getFullYear()!==new Date().getFullYear()?{year:'numeric'}:{})}), o=out[c.out];
+    const head=d!==day?`<div class="section-label" style="margin:14px 0 6px;">${d}</div>`:''; day=d;
+    return head+`<div class="hist-row" style="--hs:${o?o[1]:'#cbd5e1'};background:rgba(255,255,255,.07);border-radius:10px;padding:11px 13px;margin-bottom:6px;border-left:3px solid ${o?o[1]:'#cbd5e1'};"><div style="display:flex;justify-content:space-between;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:700;color:#fff;">#${e(c.num)} · ${e(lbl(c))}</div><div style="font-size:12.5px;color:rgba(255,255,255,.75);margin-top:3px;">${[e(c.town),t.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})].filter(Boolean).join(' · ')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.75);margin-top:3px;">${c.units.length?c.units.map(u=>u===me?`<b style="color:var(--gold-light,#e6c463);">${_bcName(u)} (you)</b>`:e(_bcName(u))).join(', '):'—'}</div></div>${o?`<div style="font-size:11px;font-weight:700;color:${o[1]};white-space:nowrap;">${o[0]}</div>`:''}</div></div>`; }).join('')
+    +(h.busy?note('Loading…'):h.err?note('Can’t load past calls right now.')+'<button type="button" class="btn-sm btn-ghost" style="width:100%;padding:12px;font-size:14px;" onclick="_mHistLoad()">Try again</button>':(!L.length?note(q?'Nothing found'+(h.next?' yet. Try Show older.':'.'):'No past calls yet.'):'')+(h.next?'<button type="button" class="btn-sm btn-ghost" style="width:100%;padding:12px;font-size:14px;margin-top:6px;" onclick="_mHistLoad()">Show older</button>':''));
 }
 function renderMoreHistory(){
   const list=document.getElementById('histListM');
@@ -11286,6 +11332,7 @@ function renderCalls() {
   if(dsPendCard) dsPendCard.style.display = 'none'; // stub — kept for compat
   const dsPendInline = document.getElementById('ds-pending-inline');
   if(dsPendInline) dsPendInline.style.display = _pcount > 0 ? 'flex' : 'none';
+  try{ _fitOnDuty(); }catch(e){}
   // Sort priority:
   //   0. Urgent (always on top, regardless of status)
   //   1. Open & not yet being responded to (truly waiting for someone)
@@ -16165,7 +16212,10 @@ function navQuery(addr, town){
   const m=String(addr||'').match(/(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)/);
   if(m) return m[1]+','+m[2];
   const t=((addr||'')+(town?' '+town:'')).trim();
-  return /\bNJ\b\.?(\s+\d{5})?$/i.test(t) ? t : t+' NJ';
+  // An address that already ends with its state (NY too) goes to the map as it is (owner, Dec 28 2026).
+  const st=/[\s,](NJ|NY|CT|PA|New Jersey|New York,? NY)\b\.?(\s+\d{5}(-\d{4})?)?(,?\s*(USA|United States))?$/i, a=String(addr||'').trim();
+  if(st.test(a)) return a;
+  return st.test(t) ? t : t+' NJ';
 }
 // Official app icons (App Store, Dec 16 2026), built in so they show without signal.
 const MAP_LOGOS={
@@ -17502,7 +17552,7 @@ function _androidSetupPrompt(){
 function _statsSelfOnly(){ return !['admin','dispatch'].includes((typeof SESSION!=='undefined'&&SESSION&&SESSION.role)||''); }
 function setMoreTab(tab,el) {
   if(tab==='history' && _statsSelfOnly()){ tab='stats'; el=document.querySelector("#more-sub-tabs [onclick*=\"'stats'\"]"); }
-  ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','telzio','info','howto'].forEach(t=>{
+  ['numbers','stats','adminstats','settings','schedule','equipment','vehicles','history','mhistory','telzio','info','howto'].forEach(t=>{
     const e=document.getElementById(`more-${t}`); if(e) e.style.display=t===tab?'':'none';
   });
   { const pm=document.getElementById('page-more'), ti=_SUB_PAGES[tab]; pm.classList.remove('set-open'); pm.classList.toggle('sub-open',!!ti);
@@ -17519,6 +17569,7 @@ function setMoreTab(tab,el) {
   if(tab==='howto')    renderHowTo();
   _howToLoad();
   if(tab==='history')  renderMoreHistory();
+  if(tab==='mhistory') _mHistOpen();
   if(tab==='equipment') renderMoreEquipment();
   if(tab==='settings'){
     _setBuild();
