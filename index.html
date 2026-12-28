@@ -3896,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612280005';
-const APP_BUILD = 'Build 2026-12-28 00:05';
+const APP_BUILD_ID = '202612280111';
+const APP_BUILD = 'Build 2026-12-28 01:11';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
   { date:'2026-12-28', notes:['Dispatchers: a call Interstate finished now clears from your Dispatch page by itself after 10 minutes. It stays in History.'] },
   { date:'2026-12-27', notes:['Dispatchers: on a call sent to Interstate, you can now add or change who from us took it, up to 4 people. The town no longer shows twice in the address.'] },
   { date:'2026-12-27', notes:['Dispatchers: when an address is outside our area, New Call shows just the group’s name and phone number.'] },
@@ -9661,8 +9662,8 @@ function renderHome() {
   // Pending requests show in the floating top banner on Home (not inline)
   const _homePend = document.getElementById('homePendingBanner');
   if(_homePend){ _homePend.style.display='none'; _homePend.innerHTML=''; }
-  const openC=STATE.calls.filter(c=>c.status==='open').length;
-  const activeC=STATE.calls.filter(c=>c.status==='active').length;
+  const openC=STATE.calls.filter(c=>_shownStatus(c)==='open').length;
+  const activeC=STATE.calls.filter(c=>_shownStatus(c)==='active').length;
   const outEq=STATE.equipment.filter(e=>e.status==='out').length;
   document.getElementById('hs-open').textContent=openC;
   document.getElementById('hs-active').textContent=activeC;
@@ -10149,8 +10150,8 @@ function fmtOpenFor(since){
 // Plain stopwatch drawn as an icon in the timer's color — iPhone turns the ⏱ character into a big color emoji (owner, Dec 11 2026)
 const _TM_IC='<svg class="tm-ic" viewBox="0 0 24 24" width="0.95em" height="0.95em" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" style="vertical-align:-0.12em;margin-right:3px;"><circle cx="12" cy="13.5" r="8"/><path d="M12 13.5V9.5M9.5 2.5h5M19 6l-1.5 1.5"/></svg>';
 function openTimerHTML(call){
-  if(call.status!=='open') return '';
-  return `<div class="open-timer" data-since="${call.createdAt}" style="font-size:12px;font-weight:700;color:var(--amber);text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">${_TM_IC}<span class="tm-t">${fmtOpenFor(call.createdAt)}</span></div>`;
+  if(call.status!=='open'||_isDoneThere(call)) return '';
+  return `<div class="open-timer" data-since="${call.createdAt}" style="font-size:12px;font-weight:700;color:${_shownStatus(call)==='active'?'#4ade80':'var(--amber)'};text-shadow:0 1px 2px rgba(0,0,0,.4);white-space:nowrap;">${_TM_IC}<span class="tm-t">${fmtOpenFor(call.createdAt)}</span></div>`;
 }
 function activeTimerHTML(call){
   if(call.status!=='active') return '';
@@ -10184,7 +10185,19 @@ function _respMeta(r){
 // on the call). NO notification - it only shows in the app: the card label reads EN ROUTE /
 // ON SCENE instead of ACTIVE, and each BC badge is amber (en route) or green (on scene).
 function _isOnScene(r){ return !!(r && r.onSceneAt); }
+// Someone from Interstate is going = EN ROUTE, so nobody thinks the call is still waiting (owner, Dec 28 2026). Only how it looks; the saved status stays.
+function _shownStatus(call){ return call&&call.status==='open'&&call.interstate&&call.interstate.s==='on'?'active':((call&&call.status)||''); }
+// Interstate finished it and none of ours is on it: the Dispatch page keeps only the Interstate card, with Complete our call.
+// Everyone still sees our card on Open Calls ("Interstate finished it", no Respond button) until a dispatcher completes it (owner, Dec 28 2026).
+// If the Interstate card isn't showing, ours stays here too, so a call can never be stuck with no way to close it.
+function _isOnlyTheirs(call){
+  if(!call||!['open','active'].includes(call.status)||!_isDoneThere(call)) return false;
+  const ppl=[...(call.responders||[]),...(call.pendingResponders||[])].filter(r=>!_isInterstateUnit(r.unit));
+  return !ppl.length&&!(call.pendingBackups||[]).length&&!call.completionRequest&&_isRecs.some(r=>r.callId===call.id&&r.state==='closed'&&r.open!==false&&Date.now()-(r.at||0)<86400000);
+}
 function _sceneStatusLabel(call){
+  if(_shownStatus(call)!==((call&&call.status)||'')) return 'EN ROUTE';
+  if(call&&call.status==='open'&&_isDoneThere(call)) return 'FINISHED';   // Interstate did it; waiting for a dispatcher to complete it
   if(!call || call.status!=='active') return String((call&&call.status)||'').toUpperCase();
   return (call.responders||[]).some(_isOnScene) ? 'ON SCENE' : 'EN ROUTE';
 }
@@ -10267,8 +10280,8 @@ function openOnSceneSheet(callId, allowUndo){
     if(add.length||remove.length) showToast('📍 On scene updated'); };
 }
 function _respNumBadges(call){
-  const list=(call.responders||[]);
-  if(!list.length) return '';
+  const list=(call.responders||[]), theirs=_isPills(call);
+  if(!list.length&&!theirs) return '';
   const pills=list.map(r=>{
     const unitNum=String(r.unit||'').replace(/^BC-?/i,'');
     const t=r.approvedAt||r.time;
@@ -10288,7 +10301,7 @@ function _respNumBadges(call){
     }).join('');
     return memberPill+vehBadges;
   }).join('');
-  return `<div style="display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:5px;margin:1px 0 5px;padding:0 13px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;">${pills}</div>`;
+  return `<div style="display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:5px;margin:1px 0 5px;padding:0 13px;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;">${pills}${theirs}</div>`;
 }
 // ── Available equipment box (dispatch) ─────────────────────────────────────
 // For equipment call types (shown to members and dispatch), list each storage location with what's available
@@ -10433,7 +10446,7 @@ function _callCardHTMLInner(call, mini=false) {
 
   // Status color
   const statusColors={open:'var(--amber)',active:'var(--green)',done:'var(--text3)',draft:'var(--purple)'};
-  const sc = statusColors[call.status]||'var(--text3)';
+  const sc = _sceneStatusLabel(call)==='FINISHED'?'#4ade80':(statusColors[_shownStatus(call)]||'var(--text3)');
   const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:none;"><span id="card-eta-${call.id}" style="display:none;"></span></span>`;
   const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1em;height:1em;line-height:1;overflow:visible;margin:0 .1em;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span></div>`;
   // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
@@ -10471,7 +10484,7 @@ function _callCardHTMLInner(call, mini=false) {
           ? ``
           : iAmPending
             ? `<div class="pending-badge" style="padding:7px 12px;font-size:12px;flex:1 1 calc(50% - 3px);text-align:center;">⏳ Pending approval…</div><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#fee2e2;color:#b91c1c;" onclick="event.stopPropagation();cancelMyRequest('${call.id}')">✕ Cancel my request</button>`
-            : `<button class="call-action" style="background:${isUrgent?'var(--red)':'var(--green)'};color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openRespondModal('${call.id}')">${isUrgent?'Respond Now':'Request to Respond'}</button>`)
+            : _isDoneThere(call) ? '' : `<button class="call-action" style="background:${isUrgent?'var(--red)':'var(--green)'};color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openRespondModal('${call.id}')">${isUrgent?'Respond Now':'Request to Respond'}</button>`)
       : '';
     // Completion-request state (member reports CC/CNC, dispatch must approve)
     const _cr = call.completionRequest;
@@ -10496,7 +10509,7 @@ function _callCardHTMLInner(call, mini=false) {
          + `</div>`
       : '';
     return `
-    <div class="call-card ${isUrgent?'urgent':call.status}" onclick="openCallDetail('${call.id}')">
+    <div class="call-card ${isUrgent?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
       ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:13px;font-weight:800;padding:7px 14px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
       <div class="call-card-header">
         <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0;">
@@ -10513,10 +10526,11 @@ function _callCardHTMLInner(call, mini=false) {
         </div>
         ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
       </div>
+      ${_isWhoCard(call)}
       <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
       ${(typeof cmRosterBadgesHTML==='function')?cmRosterBadgesHTML(call):''}
       ${_isLinkedMissing?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${(typeof cmJoinBtnHTML==='function')?cmJoinBtnHTML(call):''}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button></div>`
-      :(miniRespond||miniScene||miniComplete)?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}${(iAmApproved||isDispatch)?_ezProtoCardBtn(call):''}</div>`:''}
+      :(miniRespond||miniScene||miniComplete||_isDoneThere(call))?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}${(iAmApproved||isDispatch)?_ezProtoCardBtn(call):''}</div>`:''}
     </div>`;
   }
 
@@ -10524,7 +10538,7 @@ function _callCardHTMLInner(call, mini=false) {
 
   // Respond button
   let respondBtn = '';
-  if(call.status!=='done' && !isDraft && !isDispatch) {
+  if(call.status!=='done' && !isDraft && !isDispatch && !(_isDoneThere(call) && !iAmApproved && !iAmPending)) {
     if(iAmApproved) {
       respondBtn = `<div class="approved-badge" style="padding:7px 12px;font-size:12px;">Approved to respond</div>`;
     } else if(iAmPending) {
@@ -10538,7 +10552,7 @@ function _callCardHTMLInner(call, mini=false) {
   }
 
   return `
-  <div class="call-card ${isUrgent?'urgent':call.status}" onclick="openCallDetail('${call.id}')">
+  <div class="call-card ${isUrgent?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
     ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:14px;font-weight:800;padding:8px 16px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
     ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button><button onclick="event.stopPropagation();denyCallCompletion('${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button></div>`:''}
     ${isUrgent?'<div style="background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:5px 14px;letter-spacing:.5px;">URGENT</div>':''}
@@ -11258,8 +11272,8 @@ function renderCalls() {
   const dsActive = document.getElementById('ds-active');
   const dsPendNum = document.getElementById('ds-pending');
   const dsPendCard = document.getElementById('ds-pending-card');
-  if(dsOpen) dsOpen.textContent = (STATE.calls||[]).filter(c=>c.status==='open').length;
-  if(dsActive) dsActive.textContent = (STATE.calls||[]).filter(c=>c.status==='active').length;
+  if(dsOpen) dsOpen.textContent = (STATE.calls||[]).filter(c=>_shownStatus(c)==='open'&&!_isOnlyTheirs(c)).length;
+  if(dsActive) dsActive.textContent = (STATE.calls||[]).filter(c=>_shownStatus(c)==='active'&&!_isOnlyTheirs(c)).length;
   const _pcount = ['admin','dispatch'].includes(SESSION.role)
     ? (STATE.calls||[]).reduce((s,c)=>{
         if(c.status==='done'||c.status==='draft'||c.status==='cancelled') return s;
@@ -11291,7 +11305,7 @@ function renderCalls() {
   let list = [...STATE.calls]
     .filter(c=>isDispatch || c.status!=='draft' || (c.needsApproval && _canApproveMissing())) // drafts: admin/dispatch (+ approvers for Missing Person)
     // Hide completed/cancelled calls — cancelled always goes to history immediately, done only hides after today
-    .filter(c=>c.status!=='cancelled' && (c.status!=='done' || (c.completedAt||c.createdAt||0) >= todayStart))
+    .filter(c=>c.status!=='cancelled' && (c.status!=='done' || (c.completedAt||c.createdAt||0) >= todayStart) && !_isOnlyTheirs(c))
     .sort((a,b)=>sortRank(a)-sortRank(b)||(b.createdAt-a.createdAt));
   if (dispatchFilter!=='all') {
     if (dispatchFilter==='active') {
@@ -11321,7 +11335,7 @@ function renderCalls() {
   }
   if (_callsLoading) { el.innerHTML=_callsLoadingHTML(); try{ _renderInterstate(); }catch(e){} return; }
   if (!list.length) {
-    el.innerHTML='<div class="empty-state"><div class="empty-text">No calls</div><div class="empty-sub">Create a call with the + button</div></div>';
+    el.innerHTML=(STATE.calls||[]).some(_isOnlyTheirs)?'':'<div class="empty-state"><div class="empty-text">No calls</div><div class="empty-sub">Create a call with the + button</div></div>';
     try{ _renderInterstate(); }catch(e){}
     return;
   }
@@ -11352,7 +11366,7 @@ function populateModels() {
 
 
 function clearNewCallForm() {
-  window._sendMode=''; window._oneTestCall=false; try{ updateDispatchBtn(); }catch(e){}
+  window._sendMode=''; window._oneTestCall=false; window._isLink=null; try{ updateDispatchBtn(); }catch(e){}
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
@@ -11685,7 +11699,7 @@ function _peekNextCallNum() {
 // ── Chaverim Interstate (owner, Dec 17 2026) ─────────────────────────────────────────────────
 // Switch on (Admin page): calls go through our server to Interstate's own system, and their answers come back
 // (functions-auth/interstate.js). Switch off, or no connection: WhatsApp, exactly as before.
-const INTERSTATE_WA = '18458524357', INTERSTATE_PHONE='845-425-4357', IS_NAG_MS=5*60*1000;
+const INTERSTATE_WA = '18458524357', INTERSTATE_PHONE='845-425-4357', IS_NAG_MS=5*60*1000, IS_SLOW_MS=15*60*1000;
 const INTERSTATE_URL=IS_TEST_APP?'https://us-east1-cobc-dispatch-test.cloudfunctions.net/interstate':'https://us-east1-cobc-dispatch.cloudfunctions.net/interstate';
 let _isOn=false, _isAreasOk=false, _isRecs=[], _isUnsub=[], _isTick=null, _isDraft=null, _isHideBusy={};
 function _isFromForm(){
@@ -11776,16 +11790,17 @@ function _isLine(r){
     case 'sending': return 'Sending…';
     case 'failed': return '❌ Not sent. '+e(r.error||'')+'.';
     case 'received': return m>=5?`⚠️ No answer for ${m} minutes. Call them.`:'⏳ They have it. Waiting for a dispatcher to accept'+(m?` · ${m} min`:'');
-    case 'accepted': return '👍 Accepted. Looking for a member';
+    case 'accepted': return _isSlow(r)?`⚠️ Still no member after ${Math.floor((Date.now()-(r.acceptedHere||r.acceptedAt||r.at))/60000)} minutes. Call them.`:'👍 Accepted. Looking for a member';
     case 'rejected': return '❌ They can’t take it'+(r.reason?': '+e(r.reason):'');
     case 'covered': return '🚗 '+e(r.coveredBy||'Someone')+' is on it'+tel(r.coveredPhone);
     case 'closed': return '✅ Finished by Interstate'; }
   return '';
 }
+const _isSlow=r=>r.state==='accepted'&&!_isTold(r)&&Date.now()-(r.acceptedHere||r.acceptedAt||r.at||0)>=IS_SLOW_MS;   // accepted, but nobody on it after 15 minutes
 const _isOurs=c=>((c&&c.responders)||[]).filter(r=>!_isInterstateUnit(r.unit)&&!r.isObserver&&!r.observerOnly).map(r=>_normU(r.unit));
 function _renderInterstate(){
   const box=document.getElementById('interstateBox'); if(!box) return;
-  const staff=SESSION&&['admin','dispatch'].includes(SESSION.role), show=staff?_isRecs.filter(r=>r.open!==false&&Date.now()-(r.at||0)<86400000&&!(r.state==='closed'&&Date.now()-(r.closedAt||0)>600000&&!(r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['open','active'].includes(x.status))))):[];   // finished: gone after 10 minutes, unless our own call is still open (owner, Dec 28 2026)
+  const staff=SESSION&&['admin','dispatch'].includes(SESSION.role), show=staff?_isRecs.filter(r=>r.open!==false&&Date.now()-(r.at||0)<86400000&&!(r.state==='closed'&&r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['done','cancelled'].includes(x.status)))&&!(r.state==='closed'&&Date.now()-(r.closedAt||0)>600000&&!(r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['open','active'].includes(x.status))))):[];   // finished: gone after 10 minutes, unless our own call is still open (owner, Dec 28 2026)
   const slots=[...document.querySelectorAll('#callsList .is-slot')], rest=slots.find(x=>!x.dataset.is)||box; box.innerHTML=''; slots.forEach(x=>{ x.innerHTML=''; });
   if(!show.length) return;
   const b=(t,fn,bg)=>`<button type="button" onclick="${fn}" style="border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13px;font-weight:800;color:#fff;background:${bg};cursor:pointer;">${t}</button>`, GREEN='#047857', GREY='rgba(255,255,255,.14)';
@@ -11794,19 +11809,40 @@ function _renderInterstate(){
     const slot=r.callId&&slots.find(x=>x.dataset.is===String(r.callId));   // it sits right under our own call: no need to repeat the address
     const c=r.callId?(STATE.calls||[]).find(x=>x.id===r.callId):null, k=r.ref, bad=_isStuck(r)||['failed','rejected'].includes(r.state)||(r.state==='received'&&Date.now()-(r.receivedAt||r.at)>=IS_NAG_MS), out=[]; let extra='';
     const there=['received','accepted','covered'].includes(r.state), told=_isTold(r), all=[...new Set(_isOurs(c))].slice(0,4), us=told&&all.every(u=>_isOurU(r.ours).includes(u))?[]:all;
+    // Somebody Interstate was told about is not on our card any more.
+    const live=c&&['open','active'].includes(c.status), gone=there&&told&&live&&r.ours.card?_isOurU(r.ours).filter(u=>!_isOurs(c).includes(u)):[], noOne=gone.length&&!all.length;
     if(there&&c&&c.status==='cancelled'){ extra='We cancelled this call. Call Interstate to tell them.'; out.push(phone); }
-    else if(there&&c&&us.length){ extra=_isBC(us)+' from us '+(us.length>1?'are':'is')+' on this call.'; out.push(b(r._telling?'Telling…':'Tell Interstate',`_isTellCovered('${k}','${_ncEsc(us.join())}')`,GREEN)); }
+    else if(there&&c&&c.status==='done'&&c.completionOutcome!=='INT'){ extra='We finished this call. Call Interstate to tell them.'; }
+    else if(noOne){ extra=_isBC(gone)+' '+(gone.length>1?'are':'is')+' off this call. Call Interstate to tell them.'; out.push(b(_isHideBusy['off'+k]?'Saving…':'I told them',`_isOffTold('${k}')`,GREY)); }
+    else if(gone.length){ extra=_isBC(gone)+' '+(gone.length>1?'are':'is')+' off this call. '+_isBC(all)+' '+(all.length>1?'are':'is')+' on it.'; out.push(b(r._telling?'Telling…':'Tell Interstate',`_isTellCovered('${k}','${_ncEsc(all.join())}')`,GREEN)); }
+    else if(there&&c&&live&&us.length){ extra=_isBC(us)+' from us '+(us.length>1?'are':'is')+' on this call.'; out.push(b(r._telling?'Telling…':'Tell Interstate',`_isTellCovered('${k}','${_ncEsc(us.join())}')`,GREEN)); }
     else if(told&&there) extra=r._telling?'Telling Interstate…':'We told Interstate.';
     if(r.ours&&['failed','unsure','unmatched'].includes(r.ours.state)){ extra='Could not tell Interstate that '+_isBC(_isOurU(r.ours))+' took it. Call them.'; if(!out.includes(phone)) out.push(phone); }
     if(_isStuck(r)||r.state==='failed') out.push(b('Try again',`_isRetry('${k}')`,GREEN));
     if(r.state==='failed') out.push(b('💬 WhatsApp',`_isRecWA('${k}')`,GREY));
-    if((_isStuck(r)||(r.state==='received'&&bad))&&!out.includes(phone)) out.push(phone);
     if(there&&!r.callId) out.push(b(told?'Add or change':'One of ours took it',`_isAskUnit('${k}')`,GREY));
     if(r.state==='closed'&&c&&['open','active'].includes(c.status)) out.push(b('Complete our call',`openCompleteModal('${_ncEsc(r.callId)}')`,GREEN));
+    if(!r.callId&&['received','accepted','rejected','failed'].includes(r.state)) out.push(b('Make it our call',`_isMakeOurs('${k}')`,GREY));
+    if(r.state!=='closed'&&!out.includes(phone)) out.push(phone);   // every unfinished card: they can't take it, the caller cancelled, no answer (owner, Dec 28 2026)
     if(c&&!slot) out.push(b('Open call',`openCallDetail('${_ncEsc(r.callId)}')`,GREY));
-    (slot||rest).insertAdjacentHTML('beforeend',`<div class="is-card" style="border:1px solid ${bad?'#f87171':'rgba(52,211,153,.55)'};border-radius:14px;padding:11px 13px;margin-bottom:10px;background:${bad?'rgba(127,29,29,.45)':'rgba(4,60,45,.5)'};"><div style="display:flex;align-items:flex-start;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:#fff;">${slot?`🌐 Interstate${r.callNum?' · Call #'+_ncEsc(r.callNum):''}</div>`:`🌐 ${r.callNum?'Call #'+_ncEsc(r.callNum):'Sent to Interstate'} · ${_ncEsc((r.call||{}).nature||'')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow-wrap:anywhere;">${_ncEsc((r.call||{}).address||'')}</div>`}</div><button type="button" aria-label="Take off this list" onclick="_isHide('${k}')" style="flex-shrink:0;width:36px;height:36px;margin:-6px -8px 0 0;border:none;background:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;">×</button></div><div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;line-height:1.4;">${_isLine(r)}</div>${extra?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin-top:4px;">${extra}</div>`:''}${out.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">${out.join('')}</div>`:''}</div>`);
+    (slot||rest).insertAdjacentHTML('beforeend',`<div class="is-card" style="border:1px solid ${bad?'#f87171':_isSlow(noOne?{...r,ours:null}:r)||noOne?'#fbbf24':'rgba(52,211,153,.55)'};border-radius:14px;padding:11px 13px;margin-bottom:10px;background:${bad?'rgba(127,29,29,.45)':_isSlow(noOne?{...r,ours:null}:r)||noOne?'rgba(120,53,15,.55)':'rgba(4,60,45,.5)'};"><div style="display:flex;align-items:flex-start;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:#fff;">${slot?`🌐 Interstate${r.callNum?' · Call #'+_ncEsc(r.callNum):''}</div>`:`🌐 ${r.callNum?'Call #'+_ncEsc(r.callNum):'Sent to Interstate'} · ${_ncEsc((r.call||{}).nature||'')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow-wrap:anywhere;">${_ncEsc((r.call||{}).address||'')}</div>`}</div><button type="button" aria-label="Take off this list" onclick="_isHide('${k}')" style="flex-shrink:0;width:36px;height:36px;margin:-6px -8px 0 0;border:none;background:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;">×</button></div><div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;line-height:1.4;">${_isLine(noOne?{...r,ours:null}:r)}</div>${r.apiId?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;">Their call number: ${_ncEsc(r.apiId)}</div>`:''}${extra?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin-top:4px;">${extra}</div>`:''}${out.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">${out.join('')}</div>`:''}</div>`);
   });
 }
+// On our own call card, for everyone: is Interstate on it too, and who (saved on the call by our server).
+function _isWho(call){
+  const x=call&&call.interstate; if(!x||!['open','active'].includes(call.status)) return '';
+  return x.s==='on'?`🚗 ${_ncEsc(x.by||'A member')} from Interstate is on it${String(x.phone||'').replace(/\D/g,'').length>=10?` · <a href="tel:${String(x.phone).replace(/\D/g,'')}" onclick="event.stopPropagation()" style="color:#93c5fd;font-weight:800;">${_ncEsc(x.phone)}</a>`:''}`:x.s==='done'?'✅ Interstate finished it':'🌐 Also sent to Interstate';
+}
+// Who from Interstate is going, as badges next to ours: their unit (MC-12), or the name if they send no unit.
+function _isPills(call){
+  const x=call&&call.interstate; if(!x||x.s!=='on'||!['open','active'].includes(call.status)) return '';
+  const by=String(x.by||''), code=[...new Set((by.match(/\b[A-Z]{1,5}[- ]?\d{1,4}\b/g)||[]).filter(u=>!/^BC[- ]?\d/.test(u)))].slice(0,4);
+  const n=String(x.phone||'').replace(/\D/g,''), tel=n.length>=10;
+  return (code.length?code:[by||'Member']).map(u=>`<${tel?'a':'span'} class="cc-bpill is-pill" ${tel?`href="tel:${n}" aria-label="Call ${_ncEsc(u)} from Interstate" onclick="event.stopPropagation()"`:`onclick="event.stopPropagation();openCallDetail('${call.id}')"`} style="display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-width:66px;max-width:150px;box-sizing:border-box;background:#0f766e;color:#fff;text-decoration:none;padding:3px 6px;border-radius:7px;line-height:1.15;cursor:pointer;flex:0 0 auto;"><span class="cc-bnum" style="font-size:13px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${_ncEsc(u)}</span><span class="cc-bmeta" style="font-size:12px;font-weight:700;line-height:1.1;white-space:nowrap;letter-spacing:-.2px;">${tel?'📞 ':''}Interstate</span></${tel?'a':'span'}>`).join('');
+}
+const _isGoneKey=()=>(STATE.calls||[]).filter(_isOnlyTheirs).map(c=>c.id).join();
+const _isDoneThere=call=>!!(call&&call.interstate&&call.interstate.s==='done');   // nothing left to respond to
+const _isWhoCard=call=>{ const t=_isWho(call), on=_isDoneThere(call); return t&&call.interstate.s!=='on'?`<div class="is-who" style="margin:4px 13px 8px;padding:8px 11px;border-radius:10px;background:${on?'#047857':'#164e40'};border:1px solid rgba(52,211,153,.55);color:#fff;font-size:14px;font-weight:800;line-height:1.3;overflow-wrap:anywhere;">${t}</div>`:''; };
 const _isRow=t=>`<div class="detail-section is-detail"><div class="detail-row"><span class="detail-key">Interstate</span><span class="detail-val">${t.replace('color:#93c5fd','color:var(--blue)')}</span></div></div>`;
 function _isDetailHTML(call){
   const r=_isForCall(call.id); if(r) return _isRow(_isEnd(r));
@@ -11857,19 +11893,69 @@ function _isHistRender(list, summary, from, to, label){
     return `<div class="is-hrow" onclick="const m=this.querySelector('.is-more');m.style.display=m.style.display==='none'?'block':'none'" style="background:#fff;border-radius:10px;padding:11px 13px;margin-bottom:6px;box-shadow:var(--shadow);cursor:pointer;border-left:3px solid ${col};overflow-wrap:anywhere;"><div style="font-size:13px;font-weight:700;color:var(--text);">${r.callNum?'#'+e(r.callNum)+' · ':''}${e(c.nature)||'Call'}</div><div style="font-size:11px;color:var(--text2);margin-top:2px;">${e(c.address)||'—'}</div><div style="font-size:11px;color:var(--text3);margin-top:2px;">${at(r.at)} · Sent by BC-${e(r.by)}</div><div style="font-size:12.5px;font-weight:700;color:var(--text);margin-top:5px;">${_isEnd(r).replace('color:#93c5fd','color:var(--blue)')}</div><div class="is-more" style="display:none;font-size:12px;color:var(--text2);margin-top:6px;border-top:1px solid var(--border2);padding-top:5px;">${more}${open}</div></div>`;
   }).join('');
 }
+// Interstate call → our own call card with our number (owner, Dec 28 2026): opens New Call filled in. Nothing goes out until Dispatch is tapped.
+window._isLink=null;
+function _isMakeOurs(ref){
+  const r=_isRecs.find(x=>x.ref===ref); if(!r||r.callId) return; const c=r.call||{}, el=id=>document.getElementById(id), put=(id,v)=>{ const x=el(id); if(x) x.value=v||''; };
+  if(!window._ncFresh&&_ncStarted()){ showToast('Finish or clear the call in New Call first'); return; }
+  window._ncFresh=true; window._i911BannerPinned=true; setTimeout(()=>{ window._i911BannerPinned=false; },4000);   // a phone call coming in must not change this caller
+  showModal('newCallModal');
+  const type=Object.keys(CALL_TYPE_LABELS).find(k=>cleanLabel(CALL_TYPE_LABELS[k])===c.nature)||'other', btn=[...document.querySelectorAll('#callTypeGrid .qtype-btn')].find(b=>(b.getAttribute('onclick')||'').startsWith("selectCallType('"+type+"'"));
+  selectCallType(type,btn||null); if(type==='other') put('otherTypeText',c.nature);
+  put('callAddress',c.address); put('callCaller',c.caller); put('callPhone',_fmtPhoneInput(c.phone)); put('callNotes',c.notes); try{ _growNotes(el('callNotes')); }catch(e){}
+  setUrgentToggle(!!c.urgent);
+  _lastCallLatLng=c.lat!=null&&c.lng!=null?{lat:c.lat,lng:c.lng,addr:c.address}:null;
+  const y=/^((?:19|20)\d\d)\s+(.*)$/.exec(c.model||''), year=y?y[1]:'', model=y?y[2]:c.model||'', sel=(id,v)=>{ const x=el(id); if(!x||!v) return; let o=[...x.options].find(k=>k.value.replace(/_/g,' ').toLowerCase()===v.toLowerCase()); if(!o){ o=new Option(v,v); x.add(o); } x.value=o.value; };
+  if(c.make){ sel('carMake',c.make); onCarMakeChange(); } sel('carModel',model); sel('carYear',year); if(c.color) setColorPick('carColorPick',c.color);
+  window._isLink={ref,address:_noCountry(c.address||''),phone:_rcDigits(c.phone||'')};
+  try{ updateCallZoneBadge(); }catch(e){}
+  showToast('Check it, then dispatch');
+}
+// The new call is saved: tie the two together, so the Interstate card sits under it.
+async function _isLinkCall(call){
+  const k=window._isLink; window._isLink=null; if(!k||!(k.address===call.address||(k.phone&&k.phone===_rcDigits(call.phone||'')))) return;   // the form was changed to another call
+  for(let i=0;i<4;i++){ const j=await _isAsk({action:'link',ref:k.ref,callId:call.id}); if(j.ok) return; if(!j.lost&&j.error!=='Call not found'){ showToast(j.error||'Could not connect it to the Interstate call'); return; } await new Promise(r=>setTimeout(r,1500*(i+1))); }
+  showToast('Could not connect it to the Interstate call');
+}
 async function _isRetry(ref){ const r=_isRecs.find(x=>x.ref===ref); if(!r||(_isDraft&&_isDraft.view==='busy')) return; _isDraft={d:{...r.call,callId:r.callId,callNum:r.callNum},ref,view:'unsure',again:true,rec:r}; await _isSend(true); }
 function _isRecWA(ref){ const r=_isRecs.find(x=>x.ref===ref); if(!r) return; _isOpenWA(r.call); _isAsk({action:'dismiss',ref,via:'whatsapp'}); }
 async function _isHide(ref){
   const r=_isRecs.find(x=>x.ref===ref); if(!r||_isHideBusy[ref]) return; const waiting=_isLive(r)&&r.state!=='covered';
-  if(waiting&&!confirm('Interstate still has this call. Take it off your list anyway?\n\nThis does not cancel it there.')) return;
+  const mine=r.callId&&(STATE.calls||[]).find(x=>x.id===r.callId), again=r.state==='closed'&&mine&&['open','active'].includes(mine.status);
+  if(again&&!confirm('Our call is still open. Take this off anyway?\n\nMembers will see the call again and can ask to respond.')) return;
+  if(waiting&&!confirm('Interstate still has this call. Take it off your list anyway?\n\nThis does not cancel it there. To cancel, call them: '+INTERSTATE_PHONE)) return;
   _isHideBusy[ref]=1; const j=await _isAsk({action:'dismiss',ref}); delete _isHideBusy[ref]; if(j.ok){ r.open=false; _renderInterstate(); } else showToast(j.error||'Could not save. Check your connection and try again');
 }
+// Who from us took it: tap names, then one button (owner, Dec 28 2026).
+let _isPick=null;
 function _isAskUnit(ref){
-  const r=_isRecs.find(x=>x.ref===ref), was=r&&_isTold(r)?_isOurU(r.ours):[];
-  const u=[...new Set(String(prompt(was.length?'Who is on this call? Put a comma between BC numbers.':'Which BC number took this call? More than one: put a comma between them.',was.join(', '))||'').split(/[,;&+\s]+|\band\b/i).map(x=>x.replace(/^BC-?/i,'')).filter(Boolean).map(_normU))];
-  if(!u.length||u.join()===was.join()) return; if(u.length>4){ showToast('Up to 4 people'); return; }
-  const no=u.find(x=>!(STATE.members||[]).some(m=>_normU(m.unit)===x)); if(no){ showToast('BC-'+no+' is not on the member list'); return; }
-  _isTellCovered(ref,u.join());
+  const r=_isRecs.find(x=>x.ref===ref); if(!r) return; const was=_isTold(r)?_isOurU(r.ours):[];
+  _isPick={ref,was,on:was.slice()}; let o=document.getElementById('isPick'); if(o) o.remove();
+  o=document.createElement('div'); o.id='isPick'; o.style.cssText='position:fixed;inset:0;z-index:10070;background:rgba(0,0,0,.62);display:flex;align-items:flex-start;justify-content:center;padding:max(16px,env(safe-area-inset-top)) 16px 16px;'; o.addEventListener('click',e=>{ if(e.target===o) _isPickClose(); });
+  const bt=(id,t,fn,bg)=>`<button type="button" id="${id}" onclick="${fn}" style="flex:1;padding:13px;border:none;border-radius:12px;background:${bg};color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">${t}</button>`;
+  o.innerHTML=`<div role="dialog" aria-label="Who from us is on it?" style="background:#1c1c1e;color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:18px;width:100%;max-width:400px;max-height:100%;display:flex;flex-direction:column;padding:16px;box-sizing:border-box;"><div style="font-size:17px;font-weight:800;margin-bottom:10px;">Who from us is on it?</div><div id="isPickOn" style="display:flex;flex-wrap:wrap;gap:7px;"></div><input id="isPickFind" type="search" placeholder="Name or BC number" autocomplete="off" oninput="_isPickDraw()" style="width:100%;box-sizing:border-box;padding:12px;border-radius:11px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-family:inherit;font-size:16px;"><div id="isPickList" style="overflow-y:auto;margin:8px 0 12px;flex:1 1 auto;min-height:90px;max-height:46vh;"></div><div style="display:flex;gap:9px;">${bt('isPickNo','Cancel','_isPickClose()','rgba(255,255,255,.13)')}${bt('isPickGo','Tell Interstate','_isPickSend()','linear-gradient(180deg,#059669,#047857)')}</div></div>`;
+  document.body.appendChild(o); _isPickDraw();
+}
+function _isPickClose(){ const o=document.getElementById('isPick'); if(o) o.remove(); _isPick=null; }
+const _isPickName=u=>{ const m=_assignPool().find(x=>_normU(x.unit)===u); return m?`${m.first||m.firstName||''} ${m.last||m.lastName||''}`.trim():''; };
+function _isPickDraw(){
+  const x=_isPick, L=document.getElementById('isPickList'); if(!x||!L) return; const e=_ncEsc, q=document.getElementById('isPickFind').value.trim().toLowerCase().replace(/^bc-?\s*(?=\d)/,'');
+  const all=_assignPool().filter(m=>!_isInterstateUnit(m.unit)).map(m=>({u:_normU(m.unit),n:`${m.first||m.firstName||''} ${m.last||m.lastName||''}`.trim()})).filter((m,i,a)=>m.u&&/^[A-Z0-9]{1,8}$/.test(m.u)&&a.findIndex(k=>k.u===m.u)===i);
+  const hit=all.filter(m=>!q||m.u.toLowerCase().includes(q)||m.n.toLowerCase().includes(q)).sort((a,b)=>((b.u.toLowerCase()===q)-(a.u.toLowerCase()===q))||(parseInt(a.u,10)||9999)-(parseInt(b.u,10)||9999));
+  const top=document.getElementById('isPickOn'); top.style.marginBottom=x.on.length?'10px':'0';
+  top.innerHTML=x.on.map(u=>`<button type="button" aria-label="Remove BC-${e(u)}" onclick="_isPickTap('${e(u)}')" style="border:none;border-radius:99px;padding:8px 12px;background:#047857;color:#fff;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;">BC-${e(u)} ×</button>`).join('');
+  L.innerHTML=hit.map(m=>{ const on=x.on.includes(m.u); return `<button type="button" aria-pressed="${on}" onclick="_isPickTap('${e(m.u)}')" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:12px 8px;border:none;border-bottom:1px solid rgba(255,255,255,.1);background:${on?'rgba(5,150,105,.28)':'none'};color:#fff;font-family:inherit;font-size:15px;cursor:pointer;"><b style="flex:0 0 66px;">BC-${e(m.u)}</b><span style="flex:1;min-width:0;">${e(m.n)}</span><span>${on?'✓':''}</span></button>`; }).join('')||'<div style="padding:18px 8px;color:rgba(255,255,255,.65);font-size:14px;">Nobody found</div>';
+  const go=document.getElementById('isPickGo'), ok=x.on.length&&x.on.join()!==x.was.join(); go.disabled=!ok; go.style.opacity=ok?'':'.45';
+}
+function _isPickTap(u){
+  const x=_isPick; if(!x) return; const i=x.on.indexOf(u);
+  if(i>=0) x.on.splice(i,1); else { if(x.on.length>=4){ showToast('Up to 4 people'); return; } x.on.push(u); const f=document.getElementById('isPickFind'); if(f.value) f.value=''; }
+  _isPickDraw();
+}
+function _isPickSend(){ const x=_isPick; if(!x||!x.on.length||x.on.join()===x.was.join()) return; _isPickClose(); _isTellCovered(x.ref,x.on.join()); }
+async function _isOffTold(ref){
+  if(_isHideBusy['off'+ref]) return; _isHideBusy['off'+ref]=1; _renderInterstate();
+  const j=await _isAsk({action:'off',ref}); delete _isHideBusy['off'+ref]; _renderInterstate(); if(!j.ok) showToast(j.error||'Could not save. Check your connection and try again');
 }
 async function _isTellCovered(ref,list){
   const units=String(list).split(',');
@@ -11896,7 +11982,7 @@ function _isWatch(staff){
   if(!(window.firebase&&_firebaseReady&&firebase.auth&&firebase.auth().currentUser)){ clearTimeout(window._isT); window._isT=setTimeout(()=>{ if(SESSION&&['admin','dispatch'].includes(SESSION.role)) _isWatch(true); },3000); return; }
   const db=firebase.firestore(), fail=w=>e=>{ console.warn('interstate '+w,e); if(w==='switch'){ _isOn=false; _isDrawSwitch(); } };
   _isUnsub.push(db.collection('config').doc('interstate').onSnapshot(s=>{ const d=s.data()||{}; _isOn=d.mode==='on'; _isAreasOk=d.areas!==false; _isDrawSwitch(); },fail('switch')));
-  _isUnsub.push(db.collection('interstateCalls').where('at','>=',Date.now()-86400000).onSnapshot(q=>{ _isRecs=q.docs.map(x=>x.data()); _renderInterstate(); const id=window._openDetailId, dm=document.getElementById('callDetailModal'); if(id&&dm&&!dm.classList.contains('hidden')&&q.docChanges().some(c=>c.doc.data().callId===id)){ try{ renderCalls(); }catch(e){} } },fail('calls')));
+  _isUnsub.push(db.collection('interstateCalls').where('at','>=',Date.now()-86400000).onSnapshot(q=>{ const was=_isGoneKey(); _isRecs=q.docs.map(x=>x.data()); if(_isGoneKey()!==was){ try{ renderCalls(); }catch(e){} } _renderInterstate(); const id=window._openDetailId, dm=document.getElementById('callDetailModal'); if(id&&dm&&!dm.classList.contains('hidden')&&q.docChanges().some(c=>c.doc.data().callId===id)){ try{ renderCalls(); }catch(e){} } },fail('calls')));
   _isTick=setInterval(()=>{ if(_isRecs.length&&!document.hidden) _renderInterstate(); },30000);
 }
 // New Call address outside our area: whose is it? First our own saved map (it stays on our server; the phone only gets
@@ -12234,6 +12320,7 @@ async function _createCallInner() {
     _queueCallNumReconcile(call.id); try{ _drainCallNumQueue(); }catch(e){}
   }
   logCallEvent(call, 'created', {dispatcher:SESSION.unit, draft:dontPublish, silent:_silent});
+  if(window._isLink) _isLinkCall(call);
   if(!call.isTest) _rcSaveFromCall(call);
   if(_silent) logCallEvent(call, 'completed', {outcome:'CC', silent:true, responders:(call.responders||[]).length, by:(call.responders||[]).map(r=>r.unit).join(','), durationMin:0});
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
@@ -13781,7 +13868,7 @@ function _openCallDetailInner(id) {
     <span class="call-num" style="flex-shrink:0;${(isDispatchRole())?'cursor:pointer;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px;':''}" ${(isDispatchRole())?`onclick="openCallEdit('${call.id}')" title="Tap to edit call #"`:''}>${call.callNum?('#'+call.callNum):(call.status==='draft'?'<span style="font-size:13px;font-weight:700;opacity:.85;">Number assigned when made real</span>':('#'+call.id.slice(-5)))}</span>
     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
       ${call.priority==='urgent'?'<span class="badge badge-red">URGENT</span>':''}
-      <span class="badge ${call.status==='open'?'badge-amber':call.status==='active'?'badge-green':call.status==='draft'?'badge-purple':call.status==='cancelled'?'badge-red':'badge-gray'}">${(_onDispatchTab && call.status==='open') ? ('WAITING · '+Math.max(0,Math.round((Date.now()-(call.createdAt||Date.now()))/60000))+' min') : _sceneStatusLabel(call)}</span>
+      <span class="badge ${_shownStatus(call)==='open'?'badge-amber':_shownStatus(call)==='active'?'badge-green':call.status==='draft'?'badge-purple':call.status==='cancelled'?'badge-red':'badge-gray'}">${(_onDispatchTab && _shownStatus(call)==='open') ? ('WAITING · '+Math.max(0,Math.round((Date.now()-(call.createdAt||Date.now()))/60000))+' min') : _sceneStatusLabel(call)}</span>
     </div>
   </div>
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
@@ -13815,7 +13902,7 @@ function _openCallDetailInner(id) {
     ${(call.assignedEquipment||[]).length?`<div class="detail-row"><span class="detail-key">Equipment</span><span class="detail-val">${call.assignedEquipment.join(', ')}</span></div>`:''}
     ${call.notes?`<div class="detail-row"><span class="detail-key">Notes</span><span class="detail-val">${call.notes}</span></div>`:''}
   </div>`;
-  if(_onDispatchTab && ['admin','dispatch'].includes(SESSION.role)) html+=_isDetailHTML(call);
+  if(_onDispatchTab && ['admin','dispatch'].includes(SESSION.role)) html+=_isDetailHTML(call); else if(_isWho(call)) html+=_isRow(_isWho(call));
   // EZ Spare Protocol (owner, Dec 14 2026): big button when EZ-Spare is on the call; every other call gets a small one in the actions below.
   if(_isEzSpareCall(call)){
     html+=`<button type="button" id="ezProtoBtn" onclick="openEzSpareProtocol()" style="width:100%;padding:13px;margin:0 0 10px;border:none;border-radius:12px;background:linear-gradient(135deg,var(--gold-light),var(--gold-deep));color:#0f2540;font-size:15px;font-weight:800;font-family:inherit;cursor:pointer;">🛞 EZ Spare Protocol</button>`;
@@ -13956,7 +14043,7 @@ function _openCallDetailInner(id) {
     } else if((call.pendingResponders||[]).some(r=>_normU(r.unit)===_normU(SESSION.unit))){   // already asked: no second Respond button (Dec 23 2026)
       html+=`<button class="btn-sm" style="background:rgba(217,119,6,.15);color:var(--amber);font-weight:700;" disabled>⏳ Waiting for approval</button>`;
       if(!(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))) html+=`<button class="btn-sm btn-danger" onclick="cancelMyRequest('${id}')">✕ Cancel my request</button>`;
-    } else {
+    } else if(!_isDoneThere(call)) {
       html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Respond'}</button>`;
     }
   }
@@ -14833,13 +14920,14 @@ function openCompleteModal(id) {
   const _c=STATE.calls.find(c=>c.id===id);
   // Completing an OPEN call → ask who responded first (multi-select), since an open
   // call may have no one formally assigned yet. Active calls skip this (responders known).
-  if(_c && _c.status==='open'){
+  const _theirs=!!(_c&&_isDoneThere(_c)&&!_isOurs(_c).length);
+  if(_c && _c.status==='open' && !_theirs){
     hideModal('callDetailModal');
     openWhoResponded(id);
     return;
   }
   document.getElementById('completeCallId').value=id;
-  document.getElementById('completeOutcome').value=(_c&&(_c.responders||[]).some(r=>_isInterstateUnit(r.unit)))?'INT':'CC';
+  document.getElementById('completeOutcome').value=(_theirs||(_c&&(_c.responders||[]).some(r=>_isInterstateUnit(r.unit))))?'INT':'CC';
   document.getElementById('completeNote').value='';
   document.getElementById('completeNotes').value='';
   document.getElementById('completeNoteGroup').style.display='none';
