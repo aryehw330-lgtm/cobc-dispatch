@@ -3896,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271855';
-const APP_BUILD = 'Build 2026-12-27 18:55';
+const APP_BUILD_ID = '202612271951';
+const APP_BUILD = 'Build 2026-12-27 19:51';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-27', notes:['New How To videos: a whole shift, tire calls and EZ Spare, Missing Person, and getting started. Go to Settings, then How To, and tap a section to open it.','EZ Spare Protocol now shows how they pay: scan the code, or send them the link.'] },
   { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words. Tap a box to see its choices.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
   { date:'2026-12-27', notes:['Fixed: items signed out a while ago can be checked in right away. The app keeps the call they went out on.','New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
   { date:'2026-12-27', notes:['Asked to go on a call and changed your mind? Tap Cancel my request while you wait for approval.'] },
@@ -4669,7 +4670,7 @@ async function enablePushForThisDevice() {
 
   // Must be in PWA mode on iOS
   if (isIOS && !isStandalone) {
-    alert('To enable notifications on iPhone:\n\n1. Tap the Share button (□↑) at the bottom of Safari\n2. Tap "Add to Home Screen"\n3. Open the app from your Home Screen\n4. Go to Settings → Enable Notifications');
+    alert('To enable notifications on iPhone:\n\n1. Tap ••• at the bottom of Safari, then Share (□↑)\n2. Tap View More or scroll, then "Add to Home Screen"\n3. Open the app from your Home Screen\n4. Go to Settings → Enable Notifications');
     return;
   }
 
@@ -13710,8 +13711,8 @@ function tryOpenPendingDeepLink() {
 
 // ── Call Detail ──
 // EZ Spare Protocol pop-up (owner, Dec 14 2026). Change the amounts here.
-// zelle = number/email to show, qr = image file name (like donate-qr.png). Both empty = the pop-up says "Upcoming".
-const EZ_SPARE_PROTOCOL = { local:'$250', out:'$500', zelle:'', qr:'' };
+// Payment = the donation page for now (owner, Dec 27 2026): qr is the donate code, the buttons use DONATE_URL. zelle = number/email to show, if one is ever given.
+const EZ_SPARE_PROTOCOL = { local:'$250', out:'$500', zelle:'', qr:'donate-qr.png' };
 // A member's tire lookup waiting for dispatch: call.ezSpareAsk = {unit,name,size,fit,at}. Nothing goes on the call until dispatch adds it.
 function _tireAsk(call){ const a=call&&call.ezSpareAsk; return a&&a.unit&&a.fit&&(call.status==='active'||call.status==='open')?a:null; }
 function _tireCar(f){ return [f.year,String(f.make||'').replace(/_/g,' '),String(f.model||'').trim(),f.option].filter(Boolean).join(' '); }
@@ -13728,13 +13729,14 @@ function openEzSpareProtocol(){
     +'<div style="font-size:16px;font-weight:700;">'+t+'</div><div style="font-size:26px;font-weight:800;color:#e6c463;">'+a+'</div></div>';
   const o=document.createElement('div'); o.id='ezProtoPop';
   o.style.cssText='position:fixed;inset:0;z-index:10060;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;';
-  o.innerHTML='<div role="dialog" aria-label="EZ Spare Protocol" style="background:#1c1c1e;color:#fff;border:1px solid rgba(212,169,58,.45);border-radius:16px;width:100%;max-width:340px;padding:18px 16px;">'
+  o.innerHTML='<div role="dialog" aria-label="EZ Spare Protocol" style="background:#1c1c1e;color:#fff;border:1px solid rgba(212,169,58,.45);border-radius:16px;width:100%;max-width:340px;max-height:100%;overflow-y:auto;padding:18px 16px;">'
     +'<div style="font-size:19px;font-weight:800;margin-bottom:3px;">🛞 EZ Spare Protocol</div>'
     +'<div style="font-size:14px;color:rgba(255,255,255,.75);margin-bottom:14px;">When lending out the tire:</div>'
     +row('Local',EZ_SPARE_PROTOCOL.local)+row('Out of Bergen County',EZ_SPARE_PROTOCOL.out)
-    +'<div style="font-size:14px;color:rgba(255,255,255,.75);margin:4px 0 8px;">Where to send the money:</div>'
-    +((EZ_SPARE_PROTOCOL.qr||EZ_SPARE_PROTOCOL.zelle)?'':'<div style="border:1px dashed rgba(255,255,255,.28);border-radius:12px;padding:13px 14px;margin-bottom:12px;text-align:center;font-size:15px;font-weight:700;color:rgba(255,255,255,.8);">Upcoming</div>')
-    +(EZ_SPARE_PROTOCOL.qr?'<div style="text-align:center;margin:4px 0 10px;"><img src="'+EZ_SPARE_PROTOCOL.qr+'" alt="Payment QR code" style="width:180px;height:180px;border-radius:12px;background:#fff;padding:8px;"></div>':'')
+    +'<div id="ezpPay" style="text-align:center;"><div style="font-size:14px;color:rgba(255,255,255,.85);margin:4px 0 8px;">They scan this to pay:</div>'
+    +'<img src="'+EZ_SPARE_PROTOCOL.qr+'" alt="Donation page QR code" style="width:150px;height:150px;border-radius:12px;background:#fff;padding:8px;">'
+    +'<div style="display:flex;gap:8px;margin:10px 0 12px;"><a class="btn-sm btn-ghost" href="'+DONATE_URL+'" target="_blank" rel="noopener" style="flex:1;min-height:44px;text-decoration:none;display:flex;align-items:center;justify-content:center;">Open page</a>'
+    +'<button class="btn-sm btn-ghost" style="flex:1;min-height:44px;" onclick="_shareDonate()">Send the link</button></div></div>'
     +(EZ_SPARE_PROTOCOL.zelle?'<div style="text-align:center;font-size:16px;font-weight:700;margin-bottom:12px;">Zelle: <span style="color:#e6c463;user-select:text;-webkit-user-select:text;">'+EZ_SPARE_PROTOCOL.zelle+'</span></div>':'')
     +'<button id="__ezpOk" style="width:100%;padding:13px;margin-top:4px;border:none;border-radius:11px;background:linear-gradient(135deg,#e6c463,#b8860b);color:#1a1300;font-size:16px;font-weight:800;font-family:inherit;">Got it</button></div>';
   document.body.appendChild(o);
@@ -17203,15 +17205,20 @@ function _howToLink(u){
   if(h==='drive.google.com' && p[0]==='file' && /^[\w-]+$/.test(p[2]||'')) return { src:'https://drive.google.com/file/d/'+p[2]+'/preview', url:x.href };
   return { url:x.href };   // anything else (a PDF, a page) opens on its own
 }
+// Drop-down sections (owner, Dec 27 2026): dispatchers see both app sections, members only theirs; Tips & Tricks (tires, lockouts, anything on a call) shows once something is in it.
+const HOWTO_SECS=[['dispatch','Dispatcher videos'],['member','Member videos'],['admin','Admins only'],['tips','Tips & Tricks']];
+let _howToOpen={};
+const _howToSec=v=>['tips','tire','lockout','call'].includes(v.c)?'tips':['dispatch','admin'].includes(v.who)?v.who:'member';
+function _howToFold(k){ _howToOpen[k]=!_howToOpen[k]; renderHowTo(); }
 function renderHowTo(){
   const el=document.getElementById('howToBody'); if(!el) return; const adm=SESSION&&SESSION.role==='admin', e=v=>escapeHTML(String(v==null?'':v)), L=_howToMine();
   const row=v=>{ const k=_howToLink(v.u)||{}, id=e(v.id);
     return `<div class="card" style="padding:10px;margin-bottom:9px;"><div role="button" onclick="_howToPlay('${id}')" style="display:flex;align-items:center;gap:12px;cursor:pointer;min-width:0;">
       <div style="position:relative;width:104px;height:60px;border-radius:9px;overflow:hidden;flex-shrink:0;background:linear-gradient(160deg,#3a2f10,#121110);display:flex;align-items:center;justify-content:center;">${k.img?`<img src="${e(k.img)}" alt="" loading="lazy" onerror="this.remove()" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">`:''}<span style="position:relative;width:30px;height:30px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;">${k.src||k.vid?'▶&#xFE0E;':'↗'}</span></div>
       <div style="flex:1;min-width:0;"><div style="font-size:15px;font-weight:800;color:#fff;line-height:1.3;">${e(v.t)}</div>${v.d?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;line-height:1.35;">${e(v.d)}</div>`:''}</div></div>
-      ${adm?`<div style="display:flex;gap:8px;margin-top:9px;">${_howTo.filter(o=>(o.c||'app')===(v.c||'app'))[0]!==v?`<button class="btn-sm btn-ghost" onclick="_howToUp('${id}')">↑ Up</button>`:''}<button class="btn-sm btn-ghost" onclick="_howToEdit('${id}')">Edit</button><button class="btn-sm btn-ghost" style="color:var(--red);" onclick="_howToDel('${id}')">Delete</button><span style="margin-left:auto;align-self:center;font-size:12px;font-weight:700;color:#e6c463;">${({member:'Members only',dispatch:'Dispatchers only',admin:'Admins only'})[v.who]||'Everyone'}</span></div>`:''}</div>`; };
-  const sec=(w,n)=>{ const q=L.filter(v=>(v.c||'app')===w); return q.length?`<div class="section-label">${n}</div>`+q.map(row).join(''):''; };
-  el.innerHTML=(adm?'<button class="btn-full btn-primary" style="margin-bottom:12px;" onclick="_howToEdit()">+ Add a video</button>':'')+sec('app','📱 Using the app')+sec('call','🔧 On a call')
+      ${adm?`<div style="display:flex;gap:8px;margin-top:9px;">${_howTo.filter(o=>_howToSec(o)===_howToSec(v))[0]!==v?`<button class="btn-sm btn-ghost" onclick="_howToUp('${id}')">↑ Up</button>`:''}<button class="btn-sm btn-ghost" onclick="_howToEdit('${id}')">Edit</button><button class="btn-sm btn-ghost" style="color:var(--red);" onclick="_howToDel('${id}')">Delete</button><span style="margin-left:auto;align-self:center;font-size:12px;font-weight:700;color:#e6c463;">${({member:'Members only',dispatch:'Dispatchers only',admin:'Admins only'})[v.who]||'Everyone'}</span></div>`:''}</div>`; };
+  const sec=([k,n])=>{ const q=L.filter(v=>_howToSec(v)===k), on=!!_howToOpen[k]; return q.length?`<button type="button" class="card" data-ht="${k}" aria-expanded="${on}" onclick="_howToFold('${k}')" style="display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:12px 14px;margin-bottom:9px;text-align:left;cursor:pointer;font-family:inherit;color:#fff;"><span style="flex:1;font-size:16px;font-weight:800;">${n}</span><span style="font-size:13px;font-weight:800;color:#e6c463;">${q.length}</span><span aria-hidden="true" style="font-size:14px;color:#e6c463;">${on?'▴':'▾'}</span></button>`+(on?`<div style="margin:0 0 14px;">${q.map(row).join('')}</div>`:''):''; };
+  el.innerHTML=(adm?'<button class="btn-full btn-primary" style="margin-bottom:12px;" onclick="_howToEdit()">+ Add a video or link</button>':'')+HOWTO_SECS.map(sec).join('')
     +(L.length?'':`<div class="card" style="text-align:center;color:rgba(255,255,255,.7);font-size:14px;padding:22px 14px;">No videos yet.${adm?' Members see this tab once you add one for them.':''}</div>`);
 }
 function _howToPlay(id){
@@ -17244,22 +17251,22 @@ function _howToEdit(id){
   const o=document.createElement('div'); o.id='howToSheet'; o.style.cssText='position:fixed;inset:0;z-index:10010;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:16px;';
   const inp='width:100%;box-sizing:border-box;padding:12px;border-radius:11px;border:1px solid rgba(255,255,255,.2);background:#1d1b16;color:#fff;font-size:16px;font-family:inherit;margin:5px 0 12px;', lb='font-size:12.5px;font-weight:800;color:#e6c463;';
   o.innerHTML=`<div style="width:100%;max-width:400px;max-height:100%;overflow:auto;background:#14130f;border:1px solid rgba(212,169,58,.45);border-radius:18px;padding:18px 16px;">
-    <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:12px;">${v.id?'Edit video':'Add a video'}</div>
+    <div style="font-size:18px;font-weight:800;color:#fff;margin-bottom:12px;">${v.id?'Edit':'Add a video or link'}</div>
     <label style="${lb}">Name<input id="htT" maxlength="80" placeholder="How to respond to a call" value="${e(v.t)}" style="${inp}"></label>
-    <label style="${lb}">Link<input id="htU" type="url" inputmode="url" autocapitalize="off" placeholder="Paste the YouTube link" value="${e(v.u)}" style="${inp}"></label>
-    <label style="${lb}">Topic<select id="htC" style="${inp}"><option value="app">Using the app</option><option value="call">On a call (jack a car, boost, lockout…)</option></select></label>
+    <label style="${lb}">Link<input id="htU" type="url" inputmode="url" autocapitalize="off" placeholder="Paste the link" value="${e(v.u)}" style="${inp}"></label>
+    <label style="${lb}">Topic<select id="htC" style="${inp}"><option value="app">Using the app</option><option value="tips">Tips &amp; Tricks (tires, lockouts, boosts…)</option></select></label>
     <label style="${lb}">Who sees it<select id="htW" style="${inp}"><option value="all">Everyone</option><option value="member">Members only</option><option value="dispatch">Dispatchers only</option><option value="admin">Admins only</option></select></label>
     <div style="font-size:12px;color:rgba(255,255,255,.6);margin:-6px 0 12px;">Admins always see every video.</div>
     <label style="${lb}">Short note (optional)<input id="htD" maxlength="140" value="${e(v.d)}" style="${inp}"></label>
     <div style="display:flex;gap:10px;"><button class="btn-full btn-ghost" style="flex:1;" onclick="document.getElementById('howToSheet').remove()">Cancel</button><button class="btn-full btn-primary" id="htSave" style="flex:1;">Save</button></div></div>`;
-  document.body.appendChild(o); document.getElementById('htW').value=v.who||'all'; document.getElementById('htC').value=v.c||'app';
+  document.body.appendChild(o); document.getElementById('htW').value=v.who||'all'; document.getElementById('htC').value=['tips','tire','lockout','call'].includes(v.c)?'tips':'app';
   document.getElementById('htSave').onclick=async()=>{ const g=i=>document.getElementById(i).value.trim(), t=g('htT'); let u=g('htU'); if(u&&!/^[a-z]+:/i.test(u)) u='https://'+u; const k=_howToLink(u);
     if(!t) return showToast('Add a name'); if(!k) return showToast('Paste the full link to the video'); const b=document.getElementById('htSave'); b.disabled=true; b.textContent='Saving…';
     const n={id:v.id||'v'+Date.now().toString(36),t,u:k.url,who:g('htW'),c:g('htC'),d:g('htD')}; const ok=await _howToSave(L=>{ const i=L.findIndex(x=>x.id===n.id); if(i<0) L.push(n); else L[i]=n; return L; });
     if(ok){ o.remove(); showToast('✅ Saved'); } else { b.disabled=false; b.textContent='Save'; } };
 }
 async function _howToDel(id){ const v=_howTo.find(x=>x.id===id); if(v && await _askPop({title:'Delete this video?',text:v.t+'\n\nOnly the link here is removed. The video itself stays where it is.',yes:'Delete',danger:true})) _howToSave(L=>L.filter(x=>x.id!==id)); }
-function _howToUp(id){ _howToSave(L=>{ const i=L.findIndex(x=>x.id===id); if(i<0) return L; for(let j=i-1;j>=0;j--) if((L[j].c||'app')===(L[i].c||'app')){ const [x]=L.splice(i,1); L.splice(j,0,x); break; } return L; }); }
+function _howToUp(id){ _howToSave(L=>{ const i=L.findIndex(x=>x.id===id); if(i<0) return L; for(let j=i-1;j>=0;j--) if(_howToSec(L[j])===_howToSec(L[i])){ const [x]=L.splice(i,1); L.splice(j,0,x); break; } return L; }); }
 function renderInfoTab(){
   const el=document.getElementById('infoTabBody'); if(!el) return;
   const eq=STATE.equipment||[];
@@ -17881,8 +17888,8 @@ function showAddToHomePrompt(force){
   const isAndroid = /Android/.test(navigator.userAgent);
   const steps = isIOS
     ? `<ol style="margin:0;padding-left:20px;line-height:2;font-size:15px;color:#fff;">
-         <li>Tap the <b>Share</b> button <span style="display:inline-block;border:1px solid rgba(230,196,99,.6);border-radius:6px;padding:0 7px;color:var(--gold-light,#e6c463);">↑</span> at the bottom of Safari</li>
-         <li>Scroll and tap <b>“Add to Home Screen”</b></li>
+         <li>Tap <b>•••</b> at the bottom of Safari, then <b>Share</b> <span style="display:inline-block;border:1px solid rgba(230,196,99,.6);border-radius:6px;padding:0 7px;color:var(--gold-light,#e6c463);">↑</span></li>
+         <li>Tap <b>View More</b> or scroll, then <b>“Add to Home Screen”</b></li>
          <li>Tap <b>Add</b> — then open COBC from your Home Screen</li>
        </ol>`
     : isAndroid
