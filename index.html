@@ -2580,16 +2580,6 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
       <!-- ADMIN STATS (admin-only): live stats site + detailed per-call log -->
       <div id="more-adminstats" style="display:none;">
-        <a href="https://aryehw330-lgtm.github.io/Chaverim-Statistics/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,var(--navy) 0%,var(--navy3) 100%);color:#fff;text-decoration:none;border-radius:14px;padding:18px 20px;margin-bottom:16px;font-weight:700;box-shadow:0 6px 18px rgba(15,37,64,.25);">
-          <div style="flex:1;min-width:0;">
-            <div style="font-size:11px;font-weight:700;color:var(--gold-light,#d4a93a);letter-spacing:1.5px;text-transform:uppercase;margin-bottom:6px;">Live Statistics</div>
-            <div style="font-size:17px;font-weight:700;letter-spacing:-.3px;">Chaverim Dispatch Statistics</div>
-            <div style="font-size:11px;color:rgba(255,255,255,.65);margin-top:4px;font-weight:500;">Tap to view full reports →</div>
-          </div>
-          <div style="font-size:24px;flex-shrink:0;">📊</div>
-        </a>
-
-
         <div class="section-label">Search Any Member</div>
         <input id="adminMemberSearch" type="text" placeholder="Search by BC # or name…" oninput="adminSearchMember(this.value)" style="width:100%;padding:11px 14px;border:1px solid rgba(230,196,99,.3);border-radius:10px;background:rgba(255,255,255,.06);color:#fff;font-size:14px;font-family:inherit;margin-bottom:8px;box-sizing:border-box;"/>
         <div id="adminMemberResults" style="margin-bottom:8px;"></div>
@@ -3907,10 +3897,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281052';
-const APP_BUILD = 'Build 2026-12-28 10:52';
+const APP_BUILD_ID = '202612281200';
+const APP_BUILD = 'Build 2026-12-28 12:00';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
   { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
   { date:'2026-12-28', notes:['Members: new Past Calls in Settings. See finished calls with the number, type, town, time and who went.','Navigate: New York addresses open correctly. Before, the app added NJ to them.','Dispatchers: when a name does not fit in the On Duty bar, it shows the BC number instead of a cut-off name.'] },
   { date:'2026-12-28', notes:['iPhone: notifications come right away even if you lock the phone with the app still on the screen. Before, one could wait until the next one came.'] },
@@ -17197,10 +17188,12 @@ function _ensureAdminStatsLayout(){
   ['st-overview','st-dispatch','st-members','st-search','st-compare'].forEach(id=>{
     const sec=document.getElementById(id); if(sec) holder.appendChild(sec);
   });
+  ['byday','speed','trucks'].forEach(k=>{ if(!document.getElementById('st-'+k)){ const d=document.createElement('div'); d.id='st-'+k; d.style.display='none'; holder.appendChild(d); } });
   const nav=document.getElementById('adminStatsSubNav');
   if(nav){
-    const tabs=[['overview','📊 Overview'],['dispatch','📡 Dispatch'],['members','🏆 Members'],['search','🔍 Search'],['compare','⚔️ Compare']];
-    nav.innerHTML=tabs.map(([sub,label],i)=>`<button class="sub-tab${i===0?' active':''}" onclick="setStatsSub('${sub}',this)" style="white-space:nowrap;font-size:12px;">${label}</button>`).join('');
+    const tabs=[['overview','📊 Overview'],['dispatch','📡 Dispatch'],['members','🏆 Members'],['search','🔍 Search'],['compare','⚔️ Compare'],['byday','📆 By Day'],['speed','⚡ Speed'],['trucks','🚗 Vehicles']];
+    nav.style.cssText='margin-bottom:14px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;overflow:visible;';
+    nav.innerHTML=tabs.map(([sub,label],i)=>`<button class="sub-tab${i===0?' active':''}" onclick="setStatsSub('${sub}',this)" style="white-space:nowrap;font-size:11.5px;padding-left:2px;padding-right:2px;text-align:center;justify-content:center;">${label}</button>`).join('');
   }
   // Year selector at the top of Admin Stats — controls every section below it.
   const yw=document.getElementById('adminStatsYearWrap');
@@ -22027,7 +22020,8 @@ function setStatsSub(sub,el) {
   // Members: the group totals and year picker belong to the group charts, not to My Stats.
   if(_statsSelfOnly()){ const g=(sub==='overview'||sub==='monthly'); const k=document.getElementById('st-kpis'), y=document.getElementById('stYearStrip'); if(k) k.style.display=g?'':'none'; if(y) y.style.display=g?'flex':'none'; }
   stSub=sub;
-  ['mine','overview','dispatch','monthly','members','search','compare','leaderboard','interesting'].forEach(s=>{
+  if(isAdminRole()){ const own=['byday','speed'].includes(sub), app=own||sub==='trucks'; const h=(id,x)=>{ const e=document.getElementById(id); if(e) e.style.display=x?'none':(id==='adminStatsYearWrap'?'flex':''); }; h('adminStatsYearWrap',own); h('inAppStatsLabel',app); h('st-kpis',app); }   // these have their own dates / their own numbers
+  ['mine','overview','dispatch','monthly','members','search','compare','leaderboard','interesting','byday','speed','trucks'].forEach(s=>{
     const e=document.getElementById(`st-${s}`); if(e) e.style.display=s===sub?'':'none';
   });
   document.querySelectorAll('#statsSubNav .sub-tab, #adminStatsSubNav .sub-tab').forEach(x=>x.classList.remove('active'));
@@ -22136,8 +22130,120 @@ function renderWildGrid(){
   }).join('');
 }
 
+// ══ MY STATS: my own older calls, 2021 to Dec 16 2026 (owner, Dec 28 2026) ══
+// The server picks out only this member's calls. Loads when Call History is opened.
+let _old={u:'',list:null,busy:false,err:false,n:50};
+async function _oldOpen(){
+  const u=_normUnit((SESSION&&SESSION.unit)||''); if(_old.u!==u) _old={u,list:null,busy:false,err:false,n:50}; const o=_old;
+  if(o.list||o.busy) return _oldDraw(); o.busy=true; o.err=false; _oldDraw();
+  try{ const t=await firebase.auth().currentUser.getIdToken(), j=await (await fetch(MEMBER_HISTORY_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({authToken:t,mine:true}),signal:AbortSignal.timeout(20000)})).json(); if(!j.ok||!Array.isArray(j.mine)) throw new Error(j.error||'mine'); o.list=j.mine; }catch(e){ console.warn('my old calls',e); o.err=true; }
+  o.busy=false; if(o===_old) _oldDraw();
+}
+function _oldDraw(){
+  const box=document.getElementById('myOldCalls'); if(!box) return; const o=_old, yr=box.dataset.yr, e=v=>escapeHTML(String(v==null?'':v)), note=t=>`<div style="text-align:center;padding:14px 8px;color:var(--text3);font-size:13px;">${t}</div>`, btn=(t,f)=>`<button type="button" class="btn-sm btn-ghost" style="width:100%;padding:12px;font-size:14px;margin-top:8px;" onclick="${f}">${t}</button>`;
+  if(o.busy) { box.innerHTML=note('Loading…'); return; } if(o.err){ box.innerHTML=note('Can’t load your older calls right now.')+btn('Try again','_oldOpen()'); return; } if(!o.list) return;
+  const L=o.list.filter(c=>yr==='all'||String(new Date(c[1]*60000).getFullYear())===yr);
+  box.innerHTML=L.slice(0,o.n).map(c=>`<div style="padding:9px 0;border-bottom:1px solid var(--border2);display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="min-width:0;"><div style="font-size:13px;font-weight:700;color:var(--text);">${e(c[2])}${c[4]?'<span style="font-size:9px;font-weight:800;color:#7c3aed;background:rgba(124,58,237,.12);border-radius:5px;padding:1px 5px;margin-left:6px;">OBSERVED</span>':''}</div><div style="font-size:11px;color:var(--text3);margin-top:1px;">${[new Date(c[1]*60000).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),e(c[3]),c[5]?'Cancelled':''].filter(Boolean).join(' · ')}</div></div><div style="font-size:13px;font-weight:800;color:var(--blue);flex-shrink:0;">#${e(c[0])}</div></div>`).join('')
+    +(L.length>o.n?btn(`Show more (${L.length-o.n} left)`,'_old.n+=100;_oldDraw()'):'')||(box.previousElementSibling&&box.previousElementSibling.textContent.trim()?'':note('No calls '+(yr==='all'?'yet.':'in '+yr+'.')));
+}
+// ══ ADMIN STATS: By Day, Speed, Vehicles (owner, Dec 28 2026) ══
+// Every call since 2021: number, time, type, town, who went. One locked record per year (admins only), no caller details.
+// App calls from after the website's last day are added on top.
+let _dayRec={}, _dayP={};
+function _dayYear(y){
+  if(_dayRec[y]) return Promise.resolve(_dayRec[y]);
+  return _dayP[y]=_dayP[y]||firebase.firestore().collection('statsHistory').doc('days_'+y).get().then(d=>{ const j=d.exists&&d.data().json?JSON.parse(d.data().json):{t:[],w:[],c:[]}, who=a=>a.map(u=>{ u=String(u); return _holderFrom[u]&&!_lookupStats(MEMBER_STATS,u)?'x'+u:u; });   // number handed on: those calls stay with the earlier member
+    return _dayRec[y]=j.c.map(r=>({num:r[0],at:r[1]*60000,type:j.t[r[2]],town:j.w[r[3]],cx:!!r[4],p:who(r[5]),b:who(r[6]),o:who(r[7])})); }).finally(()=>{ delete _dayP[y]; });
+}
+// Vehicles: old records use 9002 / 9003 / 9004. Anything else added in the app gets its own key from its name.
+const _VEH={'9002':'Truck 02','9003':'Truck 03','9004':'COBC 4'};
+const _vehKey=v=>{ const n=String(v||'').trim().replace(/\s+/g,' '); if(!n) return null; const z=x=>x.toLowerCase().replace(/\b0+(?=\d)/g,''), k=Object.keys(_VEH).find(k=>z(_VEH[k])===z(n)); if(k) return k; const id='v_'+n.toLowerCase().replace(/[^a-z0-9]+/g,'_'); _VEH[id]=n; return id; };
+function _dayApp(){
+  return (_allCalls()||[]).filter(c=>_statCallForMember(c)&&['done','active','cancelled'].includes(c.status)).map(c=>{
+    const o=[],p=[]; (c.responders||[]).forEach(r=>{ if(_isInterstateUnit(r.unit)) return; const u=_normUnit(r.unit); if(u) ((r.isObserver||r.observerOnly)?o:p).push(_holderCall(u,c)?u:'x'+u); });
+    [...(c.assignedVehicles||[]),...(c.responders||[]).flatMap(r=>r.vehicles||[])].forEach(v=>{ const t=_vehKey(v&&v.name||v); if(t&&!p.includes(t)) p.push(t); });
+    const ty=String(c.type||''); return {num:c.callNum,at:c.createdAt||0,type:ty.startsWith('other:')?'Other':cleanLabel(CALL_TYPE_LABELS[ty]||ty),town:c.town||'',cx:c.status==='cancelled',p,b:[],o}; });
+}
+const _dayTruck=u=>!!_VEH[u];
+function _bdName(u){
+  if(_dayTruck(u)) return _VEH[u];
+  if(u[0]==='x'){ const h=(HALL_OF_FAME||[]).find(x=>_normUnit(x.bc)===u.slice(1)); return (h&&h.name)||'Earlier member'; } const m=getMemberNameD(u)||(_memberHist(u)||{}).name; if(m&&!/^BC-/.test(m)) return m;
+  const h=(HALL_OF_FAME||[]).find(x=>_normUnit(x.bc)===u); return (h&&h.name)||'Former member';
+}
+const _dayNote=t=>`<div style="text-align:center;padding:1.6rem 1rem;color:rgba(255,255,255,.65);font-size:14px;">${t}</div>`;
+const _dayE=v=>escapeHTML(String(v==null?'':v));
+const _dayRow='background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:10px;margin-bottom:6px;';
+let _bd={from:'',to:'',open:'',seq:0};
+function renderByDay(){
+  const el=document.getElementById('st-byday'); if(!el) return;
+  if(!_bd.from) _bd.from=_bd.to=_localIso(new Date());
+  if(!document.getElementById('bdFrom')) el.innerHTML=`<div style="display:flex;gap:8px;margin-bottom:10px;"><div class="input-group" style="flex:1;min-width:0;margin-bottom:0;"><label class="input-label" for="bdFrom">From</label><input class="input" type="date" id="bdFrom" min="2021-04-18" onchange="_bdSet(this.value,null)"/></div><div class="input-group" style="flex:1;min-width:0;margin-bottom:0;"><label class="input-label" for="bdTo">To</label><input class="input" type="date" id="bdTo" min="2021-04-18" onchange="_bdSet(null,this.value)"/></div></div>
+    <div style="display:grid;grid-template-columns:44px 1fr 1fr 44px;gap:6px;margin-bottom:12px;"><button type="button" class="btn-sm btn-ghost" aria-label="Day before" style="min-height:42px;font-size:17px;" onclick="_bdMove(-1)">‹</button><button type="button" class="btn-sm btn-ghost" style="min-height:42px;font-size:14px;" onclick="_bdGo(0)">Today</button><button type="button" class="btn-sm btn-ghost" style="min-height:42px;font-size:14px;" onclick="_bdGo(1)">Yesterday</button><button type="button" class="btn-sm btn-ghost" aria-label="Day after" style="min-height:42px;font-size:17px;" onclick="_bdMove(1)">›</button></div><div id="bdOut"></div>`;
+  document.getElementById('bdFrom').value=_bd.from; document.getElementById('bdTo').value=_bd.to; _bdDraw();
+}
+function _bdSet(f,t){ if(f===''||t==='') return renderByDay(); const one=_bd.from===_bd.to; if(f){ _bd.from=f; if(one||_bd.to<f) _bd.to=f; } if(t){ _bd.to=t; if(_bd.from>t) _bd.from=t; } _bd.open=''; renderByDay(); }
+const _bdShift=(iso,n)=>{ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+n); return _localIso(d); };
+function _bdGo(back){ _bd.from=_bd.to=_bdShift(_localIso(new Date()),-back); _bd.open=''; renderByDay(); }
+function _bdMove(n){ const len=Math.round((new Date(_bd.to+'T12:00:00')-new Date(_bd.from+'T12:00:00'))/864e5)+1; _bd.from=_bdShift(_bd.from,n*len); _bd.to=_bdShift(_bd.to,n*len); _bd.open=''; renderByDay(); }
+async function _bdDraw(){
+  const out=document.getElementById('bdOut'), q=++_bd.seq, a=new Date(_bd.from+'T00:00:00').getTime(), z=new Date(_bdShift(_bd.to,1)+'T00:00:00').getTime(), ys=[];
+  for(let y=Number(_bd.from.slice(0,4));y<=Number(_bd.to.slice(0,4));y++) ys.push(y);
+  if(ys.some(y=>!_dayRec[y])) out.innerHTML=_dayNote('Loading…');
+  let all; try{ all=(await Promise.all(ys.map(_dayYear))).flat(); }catch(e){ console.warn('by day',e); if(q===_bd.seq) out.innerHTML=_dayNote('Can’t load these days right now.')+'<button type="button" class="btn-sm btn-ghost" style="width:100%;padding:12px;font-size:14px;" onclick="_bdDraw()">Try again</button>'; return; }
+  if(q!==_bd.seq) return;
+  const calls=[...all,..._dayApp()].filter(c=>c.at>=a&&c.at<z).sort((x,y)=>x.at-y.at), who={}, one=_bd.from===_bd.to;
+  calls.forEach(c=>{ [...c.p,...c.b].forEach(u=>{ if(!_dayTruck(u)) (who[u]=who[u]||{went:[],obs:[]}).went.push(c); }); c.o.forEach(u=>{ if(!_dayTruck(u)&&!c.p.includes(u)&&!c.b.includes(u)) (who[u]=who[u]||{went:[],obs:[]}).obs.push(c); }); });
+  const L=Object.entries(who).sort((x,y)=>y[1].went.length-x[1].went.length||y[1].obs.length-x[1].obs.length||parseInt(x[0].replace('x',''))-parseInt(y[0].replace('x',''))), went=L.filter(x=>x[1].went.length).length, none=calls.filter(c=>![...c.p,...c.b,...c.o].some(u=>!_dayTruck(u))).length;
+  const nice=(i,w)=>new Date(i+'T12:00:00').toLocaleDateString('en-US',{...(w?{weekday:'long'}:{}),month:one?'long':'short',day:'numeric',year:'numeric'}), n=(k,w)=>k+' '+w+(k===1?'':'s');
+  const line=(c,ob)=>{ const d=new Date(c.at), tr=[...c.p,...c.b].filter(_dayTruck).map(_bdName); return `<div style="padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:rgba(255,255,255,.88);line-height:1.4;"><b style="color:#fff;">#${_dayE(c.num)}</b> · ${_dayE(c.type)}<div style="font-size:12px;color:rgba(255,255,255,.65);">${[one?'':d.toLocaleDateString('en-US',{month:'short',day:'numeric'}),d.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}),_dayE(c.town),...tr,ob?'Observed':'',c.cx?'Cancelled':''].filter(Boolean).join(' · ')}</div></div>`; };
+  out.innerHTML=`<div style="margin-bottom:10px;"><div style="font-size:16px;font-weight:800;color:#fff;">${one?nice(_bd.from,1):nice(_bd.from)+' to '+nice(_bd.to)}</div><div style="font-size:13px;color:rgba(255,255,255,.75);margin-top:2px;">${n(calls.length,'call')} · ${n(went,'member')} went out</div></div>`
+    +(L.length?L.map(([u,v])=>{ const op=_bd.open===u, cs=[...v.went.map(c=>[c]),...v.obs.map(c=>[c,1])].sort((x,y)=>x[0].at-y[0].at);
+      return `<div style="${_dayRow}"><button type="button" aria-expanded="${op}" onclick="_bd.open=_bd.open==='${u}'?'':'${u}';_bdDraw()" style="width:100%;display:flex;align-items:center;gap:10px;padding:11px 12px;min-height:46px;background:none;border:none;text-align:left;cursor:pointer;color:#fff;font-family:inherit;"><span style="font-weight:800;font-size:13px;min-width:56px;color:var(--gold-light,#e6c463);">BC-${_dayE(u.replace('x',''))}</span><span style="flex:1;min-width:0;font-size:14px;font-weight:600;">${_dayE(_bdName(u))}</span><span style="font-size:13px;font-weight:700;white-space:nowrap;">${v.went.length?n(v.went.length,'call'):'Observed '+v.obs.length}</span><span style="color:rgba(255,255,255,.5);">${op?'▴':'▾'}</span></button>${op?`<div style="padding:0 12px 8px;">${cs.map(x=>line(x[0],x[1])).join('')}</div>`:''}</div>`; }).join(''):_dayNote(calls.length?'No members are listed on these calls.':'No calls on '+(one?'this day.':'these days.')))
+    +(none&&L.length?`<div style="font-size:12.5px;color:rgba(255,255,255,.6);padding:6px 2px;">${n(none,'call')} had no member written down.</div>`:'');
+}
+let _spd={type:'',q:'',open:''};
+const _spdAvg=m=>{ const t=Object.values(m.types||{}); return t.length?t.reduce((s,x)=>s+(x.pct||0),0)/t.length:0; };
+const _spdPct=v=>{ const n=Math.round(Math.abs(v)); return n<1?'<span style="color:rgba(255,255,255,.75);">Same as others</span>':v<0?`<span style="color:#86efac;">${n}% faster</span>`:`<span style="color:#fca5a5;">${n}% slower</span>`; };
+function renderSpeed(){
+  const el=document.getElementById('st-speed'); if(!el) return; const P=Object.entries(PERF_DATA||{}).filter(([,m])=>m&&m.types&&Object.keys(m.types).length);
+  if(!P.length){ el.innerHTML=_dayNote('No speed numbers yet.'); return; }
+  const cnt={}; P.forEach(([,m])=>Object.entries(m.types).forEach(([t,d])=>{ cnt[t]=(cnt[t]||0)+(d.n||0); }));
+  if(!document.getElementById('spdType')) el.innerHTML=`<div style="font-size:13px;color:rgba(255,255,255,.75);line-height:1.45;margin-bottom:10px;">From the call going out until it was closed, compared with other members on the same type of call. Updated every night.</div><select class="input" id="spdType" aria-label="Call type" style="margin-bottom:8px;" onchange="_spd.type=this.value;_spd.open='';_spdDraw()"></select><div class="search-bar" style="margin-bottom:10px;"><span class="search-icon">🔍</span><input type="text" id="spdQ" placeholder="Name or BC number" oninput="_spd.q=this.value;_spdDraw()"/></div><div id="spdOut"></div>`;
+  const sel=document.getElementById('spdType'); sel.innerHTML='<option value="">All call types</option>'+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).map(t=>`<option value="${_dayE(t)}">${_dayE(t)}</option>`).join(''); sel.value=_spd.type; _spdDraw();
+}
+function _spdDraw(){
+  const T=_spd.type, q=_spd.q.trim().toLowerCase().replace(/^bc-?\s*/,''), N=m=>Object.values(m.types).reduce((s,x)=>s+(x.n||0),0);
+  const cnt=m=>T?m.types[T].n||0:N(m), few=m=>cnt(m)<10;   // a handful of calls says little: those members come after everyone else
+  let i=0, L=Object.entries(PERF_DATA).filter(([,m])=>m&&m.types&&(T?m.types[T]:Object.keys(m.types).length)).sort((a,b)=>(few(a[1])-few(b[1]))||(T?(a[1].types[T].med-b[1].types[T].med)||(b[1].types[T].n-a[1].types[T].n):_spdAvg(a[1])-_spdAvg(b[1]))).map(x=>[...x,few(x[1])?'':++i]); let cut=0;
+  if(q) L=L.filter(([u,m])=>/^\d+$/.test(q)?_normUnit(u)===_normUnit(q):String(m.name).toLowerCase().includes(q));
+  document.getElementById('spdOut').innerHTML=L.length?L.map(([u,m,i])=>{ const d=T&&m.types[T], op=_spd.open===u, hd=few(m)&&!cut++?'<div class="section-label" style="margin:16px 0 8px;">Fewer than 10 calls</div>':'';
+    return hd+`<div style="${_dayRow}"><button type="button" aria-expanded="${op}" onclick="_spd.open=_spd.open==='${u}'?'':'${u}';_spdDraw()" style="width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;min-height:50px;background:none;border:none;text-align:left;cursor:pointer;color:#fff;font-family:inherit;"><span style="min-width:24px;font-size:13px;font-weight:700;color:rgba(255,255,255,.6);">${i}</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;">${_dayE(m.name)}</span><span style="display:block;font-size:12px;color:rgba(255,255,255,.65);">BC-${_dayE(u)} · ${d?d.n:N(m)} calls</span></span><span style="text-align:right;font-size:13px;font-weight:700;white-space:nowrap;">${d?`${Math.round(d.med)} min<br>`:''}${_spdPct(d?d.pct:_spdAvg(m))}</span><span style="color:rgba(255,255,255,.5);">${op?'▴':'▾'}</span></button>${op?`<div style="padding:0 12px 8px;">${Object.entries(m.types).sort((a,b)=>(b[1].n||0)-(a[1].n||0)).map(([t,x])=>`<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:rgba(255,255,255,.88);"><span><b style="color:#fff;">${_dayE(t)}</b><br><span style="font-size:12px;color:rgba(255,255,255,.65);">${x.n} calls · others ${Math.round(x.peer_med)} min</span></span><span style="text-align:right;font-weight:700;">${Math.round(x.med)} min<br>${_spdPct(x.pct||0)}</span></div>`).join('')}</div>`:''}</div>`; }).join(''):_dayNote('No one found.');
+}
+let _trk={open:'',seq:0};
+async function renderTrucks(){
+  const el=document.getElementById('st-trucks'); if(!el) return; const q=++_trk.seq, Y=stYear==='all'?null:String(stYear), now=new Date().getFullYear(), ys=Y?[Number(Y)]:Array.from({length:now-2020},(_,i)=>2021+i);
+  if(ys.some(y=>!_dayRec[y])) el.innerHTML=_dayNote('Loading…');
+  let all; try{ all=(await Promise.all(ys.map(_dayYear))).flat(); }catch(e){ console.warn('trucks',e); if(q===_trk.seq) el.innerHTML=_dayNote('Can’t load the vehicles right now.')+'<button type="button" class="btn-sm btn-ghost" style="width:100%;padding:12px;font-size:14px;" onclick="renderTrucks()">Try again</button>'; return; }
+  if(q!==_trk.seq) return; const T={};
+  [...all,..._dayApp()].filter(c=>!Y||String(new Date(c.at).getFullYear())===Y).forEach(c=>new Set([...c.p,...c.b,...c.o].filter(_dayTruck)).forEach(u=>(T[u]=T[u]||[]).push(c)));
+  (STATE.vehicles||[]).forEach(v=>{ const k=_vehKey(v.name); if(k) T[k]=T[k]||[]; });   // every vehicle shows, even with no calls
+  const L=Object.entries(T).sort((a,b)=>b[1].length-a[1].length), max=Math.max(1,...L.map(x=>x[1].length));
+  el.innerHTML=L.length?L.map(([u,cs])=>{ const op=_trk.open===u; return `<div style="${_dayRow}"><button type="button" aria-expanded="${op}" onclick="_trk.open=_trk.open==='${u}'?'':'${u}';renderTrucks()" style="width:100%;padding:12px;background:none;border:none;text-align:left;cursor:pointer;color:#fff;font-family:inherit;"><span style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;font-weight:700;"><span>${/truck/i.test(_VEH[u])?'🚛':'🚗'} ${_dayE(_bdName(u))}</span><span>${cs.length} call${cs.length===1?'':'s'} <span style="color:rgba(255,255,255,.5);">${op?'▴':'▾'}</span></span></span><span style="display:block;height:7px;border-radius:4px;background:rgba(255,255,255,.12);margin-top:9px;"><span style="display:block;height:7px;border-radius:4px;background:#d4a93a;width:${cs.length?Math.max(4,cs.length/max*100):0}%;"></span></span></button>${op?`<div style="padding:0 12px 8px;">${[...cs].sort((a,b)=>b.at-a.at).map(c=>`<div style="padding:7px 0;border-top:1px solid rgba(255,255,255,.1);font-size:13px;color:rgba(255,255,255,.88);line-height:1.4;"><b style="color:#fff;">#${_dayE(c.num)}</b> · ${_dayE(c.type)}<div style="font-size:12px;color:rgba(255,255,255,.65);">${[new Date(c.at).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}),_dayE(c.town),[...c.p,...c.b].filter(x=>!_dayTruck(x)).map(x=>'BC-'+x.replace('x','')).join(', ')].filter(Boolean).join(' · ')}</div></div>`).join('')}</div>`:''}</div>`; }).join(''):_dayNote('No vehicle calls'+(Y?' in '+Y:'')+'.');
+}
+// Compare: speed side by side for the two members picked
+function _cmpHist(bc){   // website history + calls made in the app
+  const h=_memberHist(bc)||{years:{},totalAll:0,totalP:0,totalB:0,totalO:0}, u=_normUnit(bc);
+  _dayApp().forEach(c=>{ const w=c.p.includes(u), o=!w&&c.o.includes(u); if(!w&&!o) return; const y=String(new Date(c.at).getFullYear()), Y=h.years[y]=h.years[y]||{tot:0}; Y.tot++; h.totalAll++; if(w) h.totalP++; else h.totalO++; });
+  return h.totalAll?h:null;
+}
+function _cmpSpeed(){
+  const A=_lookupStats(PERF_DATA,cmpSelA.bc), B=_lookupStats(PERF_DATA,cmpSelB.bc); if(!A||!B||!A.types||!B.types) return '';
+  const ty=Object.keys(A.types).filter(t=>B.types[t]).sort((x,y)=>(A.types[y].n+B.types[y].n)-(A.types[x].n+B.types[x].n)); if(!ty.length) return '';
+  const c=(x,o)=>`<div style="text-align:center;"><div style="font-size:15px;font-weight:700;color:${x.med<=o.med?'var(--green)':'var(--text2)'};">${Math.round(x.med)} min</div><div style="font-size:10.5px;color:var(--text3);">${x.n} calls</div></div>`;
+  return `<div class="chart-card" style="margin-top:10px;"><div class="chart-title">⚡ Speed by Call Type</div><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px 6px;align-items:center;"><div></div><div style="text-align:center;font-size:12px;font-weight:700;">BC-${_dayE(cmpSelA.bc)}</div><div style="text-align:center;font-size:12px;font-weight:700;">BC-${_dayE(cmpSelB.bc)}</div>${ty.map(t=>`<div style="font-size:12.5px;font-weight:700;">${_dayE(t)}</div>${c(A.types[t],B.types[t])}${c(B.types[t],A.types[t])}`).join('')}</div></div>`;
+}
 function renderStatsSub() {
-  const map={mine:renderMyStats,overview:renderStatsOverview,dispatch:renderStatsDispatch,monthly:renderStatsMonthly,members:renderStatsMembers,search:renderStatsSearch,compare:renderStatsCompare,leaderboard:()=>renderAdminLeaderboard('lbYearSel','lbList','lbSearch'),interesting:renderInteresting};
+  const map={mine:renderMyStats,overview:renderStatsOverview,dispatch:renderStatsDispatch,monthly:renderStatsMonthly,members:renderStatsMembers,search:renderStatsSearch,compare:renderStatsCompare,leaderboard:()=>renderAdminLeaderboard('lbYearSel','lbList','lbSearch'),interesting:renderInteresting,byday:renderByDay,speed:renderSpeed,trucks:renderTrucks};
   map[stSub]?.();
 }
 
@@ -22182,12 +22288,12 @@ function renderMyStats(bcArg, opts) {
     if(row){yearStats.push({yr,tot:row[1],mp:row[2],mb:row[3],mo:row[4]});totalAll+=row[1];totalP+=row[2];totalB+=row[3];totalO+=row[4];}
   });
   }
-  const liveCalls=_allCalls().filter(c=>_statCallForMember(c)&&_holderCall(bc,c)&&(c.responders||[]).some(r=>String(r.unit).replace(/^BC-?/i,'')===bc));
+  const liveCalls=_allCalls().filter(c=>_statCallForMember(c)&&_holderCall(bc,c)&&(c.responders||[]).some(r=>_normUnit(r.unit)===_normUnit(bc)));
   const liveCount=liveCalls.length;
   // Split the live count into Primary/Backup too, so the displayed P+B+O always
   // sums to the grand total (previously live calls only inflated the top number).
   liveCalls.forEach(c=>{
-    const r=(c.responders||[]).find(r=>String(r.unit).replace(/^BC-?/i,'')===bc);
+    const r=(c.responders||[]).find(r=>_normUnit(r.unit)===_normUnit(bc));
     if(r && _statKind(c,r)==='o') totalO++; else totalP++;
   });
   const grandTotal=totalAll+liveCount;
@@ -22305,7 +22411,7 @@ function renderMyStats(bcArg, opts) {
       const tLabel=cleanLabel(typeRaw.startsWith('other:')?typeRaw.replace('other:',''):(CALL_TYPE_LABELS[typeRaw]||typeRaw));
       const dt=new Date(c.completedAt||c.createdAt||0);
       const dStr=dt.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'2-digit'});
-      const myR=(c.responders||[]).find(r=>String(r.unit).replace(/^BC-?/i,'')===bc);
+      const myR=(c.responders||[]).find(r=>_normUnit(r.unit)===_normUnit(bc));
       const rTag=myR&&_statKind(c,myR)==='o'?'<span style="font-size:9px;font-weight:800;color:#7c3aed;background:rgba(124,58,237,.12);border-radius:5px;padding:1px 5px;margin-left:6px;">OBSERVED</span>':'';
       // Other members who responded with you on this call
       const withOthers=(c.responders||[]).filter(r=>String(r.unit).replace(/^BC-?/i,'')!==bc)
@@ -22358,12 +22464,13 @@ function renderMyStats(bcArg, opts) {
       </div>
     </div>`;
     // Call History — per-call detail (type, date, call #), scoped to the year picker above.
-    if(_detRows){
+    if(_detRows||_self){
       html+=`<div class="chart-card" style="margin-bottom:12px;">
-        <div class="chart-title" onclick="this.parentElement.classList.toggle('open')" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;">📋 Call History<span class="acc-caret" style="font-size:13px;color:var(--text3);transition:transform .2s;">▾</span></div>
+        <div class="chart-title" onclick="this.parentElement.classList.toggle('open');${_self?'_oldOpen()':''}" style="cursor:pointer;display:flex;align-items:center;justify-content:space-between;">📋 Call History<span class="acc-caret" style="font-size:13px;color:var(--text3);transition:transform .2s;">▾</span></div>
         <div class="acc-body">
           <div>${_detRows}</div>
           ${_scopeCalls.length>50?`<div style="font-size:11px;color:var(--text3);text-align:center;padding-top:8px;">Showing latest 50 of ${_scopeCalls.length}</div>`:''}
+          ${_self?`<div id="myOldCalls" data-yr="${_yrSel}"></div>`:''}
         </div>
       </div>`;
     }
@@ -22375,15 +22482,9 @@ function renderMyStats(bcArg, opts) {
     html+=buildMyDispatchBlock();
   }
 
-  if(isAdminRole()) html+=`<a href="https://aryehw330-lgtm.github.io/Chaverim-Statistics/" target="_blank" rel="noopener" style="display:flex;align-items:center;justify-content:space-between;gap:10px;background:linear-gradient(135deg,var(--navy),var(--navy3));border-radius:var(--radius);padding:13px 15px;margin-top:6px;text-decoration:none;color:#fff;">
-    <div style="min-width:0;">
-      <div style="font-size:11px;font-weight:700;color:var(--gold-light,#d4a93a);letter-spacing:1.2px;text-transform:uppercase;">Archived History</div>
-      <div style="font-size:13px;font-weight:700;margin-top:2px;">View all-time stats on the website →</div>
-    </div>
-    <span style="font-size:18px;flex-shrink:0;">📊</span>
-  </a>`;
   html+=`</div>`;
-  el.innerHTML=html;
+  const _wasOpen=_self&&!!document.getElementById('myOldCalls')?.closest('.chart-card.open'); el.innerHTML=html;
+  if(_wasOpen){ document.getElementById('myOldCalls')?.closest('.chart-card').classList.add('open'); _old.n=50; _oldOpen(); }
 
   // Render year chart after DOM settles
   if(yearStats.length>0) {
@@ -22822,7 +22923,7 @@ function selectCompare(side,bc,name) {
 
 function buildCompareResult() {
   const el=document.getElementById('st-compare-result');
-  const getStats=(bc)=>{let tot=0,mp=0,mb=0,mo=0;Object.values(HIST).forEach(y=>{const r=y.top25.find(x=>x[0]===bc);if(r){tot+=r[1];mp+=r[2];mb+=r[3];mo+=r[4];}});return{tot,mp,mb,mo};};
+  const getStats=(bc)=>{const h=_cmpHist(bc);if(h)return{tot:h.totalAll,mp:h.totalP,mb:h.totalB,mo:h.totalO};let tot=0,mp=0,mb=0,mo=0;Object.values(HIST).forEach(y=>{const r=y.top25.find(x=>x[0]===bc);if(r){tot+=r[1];mp+=r[2];mb+=r[3];mo+=r[4];}});return{tot,mp,mb,mo};};
   const a=getStats(cmpSelA.bc),b=getStats(cmpSelB.bc);
   const winner=a.tot>=b.tot?cmpSelA:cmpSelB;
   const diff=Math.abs(a.tot-b.tot);
@@ -22855,12 +22956,12 @@ function buildCompareResult() {
     <div class="chart-card" style="margin-top:10px;">
       <div class="chart-title">📊 Year by Year Comparison</div>
       <div class="chart-wrap"><canvas id="ch-compare"></canvas></div>
-    </div>`;
+    </div>${_cmpSpeed()}`;
   setTimeout(()=>{
     const yrs=Object.keys(HIST);
     mkChart('ch-compare',{type:'line',data:{labels:yrs,datasets:[
-      {label:cmpSelA.name.split(' ')[0],data:yrs.map(yr=>{const r=getYearData(yr).top25.find(x=>x[0]===cmpSelA.bc);return r?r[1]:0;}),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#2563eb'},
-      {label:cmpSelB.name.split(' ')[0],data:yrs.map(yr=>{const r=getYearData(yr).top25.find(x=>x[0]===cmpSelB.bc);return r?r[1]:0;}),borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#16a34a'},
+      {label:cmpSelA.name.split(' ')[0],data:yrs.map(yr=>{const h=_cmpHist(cmpSelA.bc);if(h)return(h.years[yr]||{}).tot||0;const r=getYearData(yr).top25.find(x=>x[0]===cmpSelA.bc);return r?r[1]:0;}),borderColor:'#2563eb',backgroundColor:'rgba(37,99,235,.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#2563eb'},
+      {label:cmpSelB.name.split(' ')[0],data:yrs.map(yr=>{const h=_cmpHist(cmpSelB.bc);if(h)return(h.years[yr]||{}).tot||0;const r=getYearData(yr).top25.find(x=>x[0]===cmpSelB.bc);return r?r[1]:0;}),borderColor:'#16a34a',backgroundColor:'rgba(22,163,74,.1)',fill:true,tension:.4,pointRadius:4,pointBackgroundColor:'#16a34a'},
     ]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'top',labels:{font:{size:11}}}},scales:{x:{grid:{display:false}},y:{beginAtZero:true,grid:{color:'#f8fafc'}}}}});
   },100);
 }
