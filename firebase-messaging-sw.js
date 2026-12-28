@@ -2,6 +2,26 @@
 // This file MUST sit at the root of your hosting (same level as index.html)
 // URL when deployed: https://aryehw330-lgtm.github.io/cobc-dispatch/firebase-messaging-sw.js
 
+// iPhone, locked with the app still on screen (Dec 28 2026): Firebase sees a "visible" app, shows nothing and hands
+// the push to the page. But that page is frozen, so the notification waited until something woke the phone.
+// So on iPhone/iPad/Safari WE show it right here, always, and only then tell the open app (for its in-app message).
+// Must stay ABOVE the Firebase scripts: the first listener wins.
+const _IS_APPLE = /iPhone|iPad|iPod/.test(self.navigator.userAgent) || (/Macintosh/.test(self.navigator.userAgent) && !/Chrome|Firefox/.test(self.navigator.userAgent));
+if (_IS_APPLE) self.addEventListener('push', (event) => {
+  let m = null; try { m = event.data.json(); } catch (e) {}
+  if (!m || !(m.data || m.notification)) return;   // not ours: Firebase handles it
+  event.stopImmediatePropagation();
+  const n = m.notification || {}, d = m.data || {};
+  event.waitUntil((async () => {
+    await Promise.all([_showAlert(n.title || d.title || 'COBC Dispatch', n.body || d.body || '', d, false), _recordPush(d)]);
+    try {
+      const w = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      const msg = Object.assign({}, m, { data: Object.assign({}, d, { swShown: '1' }), isFirebaseMessaging: true, messageType: 'push-received' });
+      w.filter((c) => c.visibilityState === 'visible').forEach((c) => c.postMessage(msg));
+    } catch (e) {}
+  })());
+});
+
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js');
 importScripts('https://www.gstatic.com/firebasejs/10.7.1/firebase-messaging-compat.js');
 
@@ -328,6 +348,7 @@ messaging.onBackgroundMessage((payload) => {
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SHOW_NOTIFICATION') {
     const { title, body, data } = event.data;
+    if (data && data.swShown) return;   // already on the phone (see the iPhone part on top): never a second one
     const p = Promise.all([_showAlert(title, body, data || {}, true), _recordPush(data || {})]);
     if (event.waitUntil) event.waitUntil(p);
   }
