@@ -1580,6 +1580,7 @@ textarea.input{min-height:80px;resize:vertical;}
 
       <!-- Pending Responder Requests Banner (admin/dispatch only) -->
       <div id="pendingRespondersBanner" style="display:none;"></div>
+      <div id="isNeed"></div>
       <div id="callsList"></div>
       <div id="interstateBox"></div>
 
@@ -3896,11 +3897,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612280111';
-const APP_BUILD = 'Build 2026-12-28 01:11';
+const APP_BUILD_ID = '202612280123';
+const APP_BUILD = 'Build 2026-12-28 01:23';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
+  { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it. A line above the calls tells you when Interstate is waiting on you.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
   { date:'2026-12-28', notes:['Dispatchers: a call Interstate finished now clears from your Dispatch page by itself after 10 minutes. It stays in History.'] },
   { date:'2026-12-27', notes:['Dispatchers: on a call sent to Interstate, you can now add or change who from us took it, up to 4 people. The town no longer shows twice in the address.'] },
   { date:'2026-12-27', notes:['Dispatchers: when an address is outside our area, New Call shows just the group’s name and phone number.'] },
@@ -11798,10 +11799,32 @@ function _isLine(r){
 }
 const _isSlow=r=>r.state==='accepted'&&!_isTold(r)&&Date.now()-(r.acceptedHere||r.acceptedAt||r.at||0)>=IS_SLOW_MS;   // accepted, but nobody on it after 15 minutes
 const _isOurs=c=>((c&&c.responders)||[]).filter(r=>!_isInterstateUnit(r.unit)&&!r.isObserver&&!r.observerOnly).map(r=>_normU(r.unit));
+// One thin line above the calls, only when an Interstate call is waiting for a dispatcher to do something (owner, Dec 28 2026: our calls stay first).
+function _isNeeds(r){
+  const c=r.callId?(STATE.calls||[]).find(x=>x.id===r.callId):null, live=c&&['open','active'].includes(c.status), n=r.callNum?'Call #'+r.callNum:'a call', mine=_isOurs(c);
+  if(r.callId&&!live) return '';
+  if(r.state==='closed') return live?`Interstate finished ${n}. Tap to close it`:'';
+  if(['received','accepted','covered'].includes(r.state)&&_isTold(r)&&live&&r.ours.card&&!mine.length) return `Tell Interstate ${_isBC(_isOurU(r.ours))} is off ${n}`;
+  if(mine.length||_isTold(r)) return '';   // one of ours is on it
+  if(r.state==='rejected') return `Interstate can’t take ${n}`;
+  if(r.state==='failed'||_isStuck(r)) return `${n.replace('a call','A call')} may not have reached Interstate`;
+  if(r.state==='received'&&Date.now()-(r.receivedAt||r.at)>=IS_NAG_MS) return `Interstate hasn’t answered ${n}`;
+  return _isSlow(r)?`Interstate has no member yet for ${n}`:'';
+}
+function _isNeedDraw(show){
+  const el=document.getElementById('isNeed'); if(!el) return;
+  const L=show.map(r=>[r.ref,_isNeeds(r)]).filter(x=>x[1]);
+  el.innerHTML=L.length?`<button type="button" onclick="_isNeedGo('${L[0][0]}')" style="display:flex;align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:0 0 10px;padding:9px 13px;border:1px solid #fbbf24;border-radius:11px;background:rgba(120,53,15,.55);color:#fde68a;font-family:inherit;font-size:13.5px;font-weight:800;line-height:1.3;text-align:left;cursor:pointer;"><span style="flex:1;min-width:0;">🌐 ${L.length>1?`${L.length} Interstate calls need you`:_ncEsc(L[0][1])}</span><span aria-hidden="true">›</span></button>`:'';
+}
+function _isNeedGo(ref){
+  const x=[...document.querySelectorAll('.is-card')].find(e=>e.dataset.ref===ref); if(!x) return;
+  x.scrollIntoView({block:'center',behavior:'smooth'}); x.style.boxShadow='0 0 0 3px #fbbf24'; setTimeout(()=>{ x.style.boxShadow=''; },1600);
+}
 function _renderInterstate(){
   const box=document.getElementById('interstateBox'); if(!box) return;
   const staff=SESSION&&['admin','dispatch'].includes(SESSION.role), show=staff?_isRecs.filter(r=>r.open!==false&&Date.now()-(r.at||0)<86400000&&!(r.state==='closed'&&r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['done','cancelled'].includes(x.status)))&&!(r.state==='closed'&&Date.now()-(r.closedAt||0)>600000&&!(r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['open','active'].includes(x.status))))):[];   // finished: gone after 10 minutes, unless our own call is still open (owner, Dec 28 2026)
   const slots=[...document.querySelectorAll('#callsList .is-slot')], rest=slots.find(x=>!x.dataset.is)||box; box.innerHTML=''; slots.forEach(x=>{ x.innerHTML=''; });
+  _isNeedDraw(show);
   if(!show.length) return;
   const b=(t,fn,bg)=>`<button type="button" onclick="${fn}" style="border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13px;font-weight:800;color:#fff;background:${bg};cursor:pointer;">${t}</button>`, GREEN='#047857', GREY='rgba(255,255,255,.14)';
   const phone=`<a href="tel:+18454254357" style="border-radius:10px;padding:9px 12px;font-size:13px;font-weight:800;color:#fff;background:#1d4ed8;text-decoration:none;">📞 Call them</a>`;
@@ -11825,7 +11848,7 @@ function _renderInterstate(){
     if(!r.callId&&['received','accepted','rejected','failed'].includes(r.state)) out.push(b('Make it our call',`_isMakeOurs('${k}')`,GREY));
     if(r.state!=='closed'&&!out.includes(phone)) out.push(phone);   // every unfinished card: they can't take it, the caller cancelled, no answer (owner, Dec 28 2026)
     if(c&&!slot) out.push(b('Open call',`openCallDetail('${_ncEsc(r.callId)}')`,GREY));
-    (slot||rest).insertAdjacentHTML('beforeend',`<div class="is-card" style="border:1px solid ${bad?'#f87171':_isSlow(noOne?{...r,ours:null}:r)||noOne?'#fbbf24':'rgba(52,211,153,.55)'};border-radius:14px;padding:11px 13px;margin-bottom:10px;background:${bad?'rgba(127,29,29,.45)':_isSlow(noOne?{...r,ours:null}:r)||noOne?'rgba(120,53,15,.55)':'rgba(4,60,45,.5)'};"><div style="display:flex;align-items:flex-start;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:#fff;">${slot?`🌐 Interstate${r.callNum?' · Call #'+_ncEsc(r.callNum):''}</div>`:`🌐 ${r.callNum?'Call #'+_ncEsc(r.callNum):'Sent to Interstate'} · ${_ncEsc((r.call||{}).nature||'')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow-wrap:anywhere;">${_ncEsc((r.call||{}).address||'')}</div>`}</div><button type="button" aria-label="Take off this list" onclick="_isHide('${k}')" style="flex-shrink:0;width:36px;height:36px;margin:-6px -8px 0 0;border:none;background:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;">×</button></div><div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;line-height:1.4;">${_isLine(noOne?{...r,ours:null}:r)}</div>${r.apiId?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;">Their call number: ${_ncEsc(r.apiId)}</div>`:''}${extra?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin-top:4px;">${extra}</div>`:''}${out.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">${out.join('')}</div>`:''}</div>`);
+    (slot||rest).insertAdjacentHTML('beforeend',`<div class="is-card" data-ref="${_ncEsc(k)}" style="border:1px solid ${bad?'#f87171':_isSlow(noOne?{...r,ours:null}:r)||noOne?'#fbbf24':'rgba(52,211,153,.55)'};border-radius:14px;padding:11px 13px;margin-bottom:10px;background:${bad?'rgba(127,29,29,.45)':_isSlow(noOne?{...r,ours:null}:r)||noOne?'rgba(120,53,15,.55)':'rgba(4,60,45,.5)'};"><div style="display:flex;align-items:flex-start;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:#fff;">${slot?`🌐 Interstate${r.callNum?' · Call #'+_ncEsc(r.callNum):''}</div>`:`🌐 ${r.callNum?'Call #'+_ncEsc(r.callNum):'Sent to Interstate'} · ${_ncEsc((r.call||{}).nature||'')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow-wrap:anywhere;">${_ncEsc((r.call||{}).address||'')}</div>`}</div><button type="button" aria-label="Take off this list" onclick="_isHide('${k}')" style="flex-shrink:0;width:36px;height:36px;margin:-6px -8px 0 0;border:none;background:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;">×</button></div><div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;line-height:1.4;">${_isLine(noOne?{...r,ours:null}:r)}</div>${r.apiId?`<div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:2px;">Their call number: ${_ncEsc(r.apiId)}</div>`:''}${extra?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin-top:4px;">${extra}</div>`:''}${out.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">${out.join('')}</div>`:''}</div>`);
   });
 }
 // On our own call card, for everyone: is Interstate on it too, and who (saved on the call by our server).
