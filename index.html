@@ -3897,8 +3897,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612280123';
-const APP_BUILD = 'Build 2026-12-28 01:23';
+const APP_BUILD_ID = '202612280133';
+const APP_BUILD = 'Build 2026-12-28 01:33';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it. A line above the calls tells you when Interstate is waiting on you.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
@@ -5269,7 +5269,8 @@ function _waMsgBackup(call, backupReq) {
 // "✅ Call #322 completed. Thank you BC-29, BC-38" — short (Nov 2026: no type/location)
 function _waMsgComplete(call) {
   const _int = call.completionOutcome==='INT';
-  let msg = _int ? `*Call #${call.callNum||''} closed — sent to Chaverim Interstate.*`
+  let msg = _int && _isDoneThere(call) ? `*✅ Call #${call.callNum||''} completed by Interstate.*`
+                 : _int ? `*Call #${call.callNum||''} closed — sent to Chaverim Interstate.*`
                  : `*✅ Call #${call.callNum||''} completed.*`;
   const responders = (call.responders||[]).filter(r=>!_isInterstateUnit(r.unit));
   if (responders.length) {
