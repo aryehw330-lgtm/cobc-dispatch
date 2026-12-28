@@ -3907,10 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281021';
-const APP_BUILD = 'Build 2026-12-28 10:21';
+const APP_BUILD_ID = '202612281052';
+const APP_BUILD = 'Build 2026-12-28 10:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
   { date:'2026-12-28', notes:['Members: new Past Calls in Settings. See finished calls with the number, type, town, time and who went.','Navigate: New York addresses open correctly. Before, the app added NJ to them.','Dispatchers: when a name does not fit in the On Duty bar, it shows the BC number instead of a cut-off name.'] },
   { date:'2026-12-28', notes:['iPhone: notifications come right away even if you lock the phone with the app still on the screen. Before, one could wait until the next one came.'] },
   { date:'2026-12-28', notes:['Dispatchers, calls sent to Interstate: every open card now has Call them, the card turns orange if they still have no member after 15 minutes, and you pick who from us took it from a list of names. Make it our call turns one into our own call card. When Interstate finishes, you get a notification and only the Interstate card stays, and Complete our call closes it. A line above the calls tells you when Interstate is waiting on you.','Everyone: a call card now shows when Interstate has it too, and who from Interstate is on it, next to our own people. Tap the badge to call them.'] },
@@ -21650,7 +21651,10 @@ function _isCurrentMemberRow(bc, name){
     return (_nameAliases[u]||[]).some(a=>norm(a)===nm);   // same person, name was fixed on the sheet
   }catch(e){ return true; }
 }
+// A year with no website numbers starts empty. It used to borrow 2026's, so on Jan 1 2027 the new year would have shown last year's calls (Dec 28 2026).
+function _histYear(y){ return HIST[y]||(HIST[y]={total:0,cancelled:0,members:0,call_types:{},monthly_total:Array(13).fill(0),type_by_month:{},dow:Array(7).fill(0),hours:Array(24).fill(0),top_cities:[],top_disp:[],top8_disp:[],disp_by_month:[],top25:[],top_type:'',top_type_cnt:0,top_r_bc:'',top_r_name:'',top_r_cnt:0,note:null,rt:{avg:0,median:0,under30:0,under60:0,count:0}}); }
 function getYearData(yr) {
+  _histYear(String(new Date().getFullYear()));
   if (yr==='all') {
     const c={total:0,cancelled:0,members:0,call_types:{},monthly_total:Array(13).fill(0),type_by_month:{},dow:Array(7).fill(0),hours:Array(24).fill(0),top_cities:[],top_disp:[],top8_disp:[],disp_by_month:[],top25:[],note:null,rt:{avg:0,median:0,under30:0,under60:0,count:0}};
     Object.values(HIST).forEach(y=>{
@@ -21685,7 +21689,7 @@ function getYearData(yr) {
     // frozen historical snapshot and could look identical to just this year.
     return _currentOnlyTop(mergeWithLive(c, calcLiveStats('all'), 'all'));
   }
-  const base = HIST[yr]||HIST['2026'];
+  const base = _histYear(String(yr));
   return _currentOnlyTop(mergeWithLive(base, calcLiveStats(yr), yr));
 }
 // Leaderboard rows: current members only, top 25 (works whether or not live calls were merged).
@@ -21983,20 +21987,20 @@ async function _loadTelzioYearCount(yr){
 }
 function _renderStatsYear(yr){
   const el = document.querySelector('.yr-btn.active');
-  // Use ONLY live app data — no historical HIST merging
-  const d = calcLiveStats(yr);
+  // Admins: app calls only (their boxes sit under "In-App Stats Only"). Everyone else: the same totals as the charts below (Dec 28 2026).
+  const d = isAdminRole() ? calcLiveStats(yr) : getYearData(yr);
   const noteEl = document.getElementById('st-year-note');
   noteEl.style.display = 'none';
   if (!d || d.total === 0) {
     const yrLabel = yr==='all' ? 'all time' : yr;
-    document.getElementById('st-kpis').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text3);font-size:14px;">No app calls recorded${yr!=='all'?' for '+yrLabel:' yet'}.</div>`;
+    document.getElementById('st-kpis').innerHTML = `<div style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text3);font-size:14px;">No calls${yr!=='all'?' for '+yrLabel:' yet'}.</div>`;
     renderStatsSub();
     return;
   }
   const topDispName = d.top_disp?.[0]?.[0]||'';
   const topDispCnt  = d.top_disp?.[0]?.[1]||0;
   const topDispShort = topDispName ? (topDispName.split(' ')[0]||'—') : '—';
-  const yrLabel = yr==='all' ? 'All Time' : yr+' YTD';
+  const yrLabel = yr==='all' ? 'All Time' : String(yr)===String(new Date().getFullYear()) ? yr+' YTD' : yr;
   if (isAdminRole()) {
     document.getElementById('st-kpis').innerHTML=`
       <div class="kpi-card kpi-blue"><div class="kpi-num">${d.total.toLocaleString()}</div><div class="kpi-lbl">Total Calls — ${yrLabel}</div><div class="kpi-sub">${d.cancelled} cancelled</div></div>
