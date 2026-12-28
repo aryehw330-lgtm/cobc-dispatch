@@ -3896,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612272352';
-const APP_BUILD = 'Build 2026-12-27 23:52';
+const APP_BUILD_ID = '202612280005';
+const APP_BUILD = 'Build 2026-12-28 00:05';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['Dispatchers: a call Interstate finished now clears from your Dispatch page by itself after 10 minutes. It stays in History.'] },
   { date:'2026-12-27', notes:['Dispatchers: on a call sent to Interstate, you can now add or change who from us took it, up to 4 people. The town no longer shows twice in the address.'] },
   { date:'2026-12-27', notes:['Dispatchers: when an address is outside our area, New Call shows just the group’s name and phone number.'] },
   { date:'2026-12-27', notes:['New How To videos: a whole shift, tire calls and EZ Spare, Missing Person, and getting started. Go to Settings, then How To, and tap a section to open it.','EZ Spare Protocol now shows how they pay: scan the code, or send them the link.'] },
@@ -11784,7 +11785,7 @@ function _isLine(r){
 const _isOurs=c=>((c&&c.responders)||[]).filter(r=>!_isInterstateUnit(r.unit)&&!r.isObserver&&!r.observerOnly).map(r=>_normU(r.unit));
 function _renderInterstate(){
   const box=document.getElementById('interstateBox'); if(!box) return;
-  const staff=SESSION&&['admin','dispatch'].includes(SESSION.role), show=staff?_isRecs.filter(r=>r.open!==false&&Date.now()-(r.at||0)<86400000&&!(r.state==='closed'&&Date.now()-(r.closedAt||0)>2*3600000)):[];
+  const staff=SESSION&&['admin','dispatch'].includes(SESSION.role), show=staff?_isRecs.filter(r=>r.open!==false&&Date.now()-(r.at||0)<86400000&&!(r.state==='closed'&&Date.now()-(r.closedAt||0)>600000&&!(r.callId&&(STATE.calls||[]).some(x=>x.id===r.callId&&['open','active'].includes(x.status))))):[];   // finished: gone after 10 minutes, unless our own call is still open (owner, Dec 28 2026)
   const slots=[...document.querySelectorAll('#callsList .is-slot')], rest=slots.find(x=>!x.dataset.is)||box; box.innerHTML=''; slots.forEach(x=>{ x.innerHTML=''; });
   if(!show.length) return;
   const b=(t,fn,bg)=>`<button type="button" onclick="${fn}" style="border:none;border-radius:10px;padding:9px 12px;font-family:inherit;font-size:13px;font-weight:800;color:#fff;background:${bg};cursor:pointer;">${t}</button>`, GREEN='#047857', GREY='rgba(255,255,255,.14)';
