@@ -1971,9 +1971,10 @@ textarea.input{min-height:80px;resize:vertical;}
         </div>
         <div class="card" id="settings-ios-sound" style="margin-bottom:10px;display:none;">
           <div class="card-title">🔊 Sound</div>
-          <div class="card-desc" style="margin-bottom:8px;">Tap a sound to hear it and use it on this phone.</div>
+          <div class="card-desc" style="margin-bottom:8px;">Pick a sound to hear it. It is used on this phone only.</div>
+          <div class="card-desc" style="margin:0 0 6px;font-weight:700;">Normal notifications</div>
           <div id="iosSoundCall"></div>
-          <div class="card-desc" style="margin:10px 0 6px;font-weight:700;">🚨 Urgent calls</div>
+          <div class="card-desc" style="margin:12px 0 6px;font-weight:700;">🚨 Urgent calls</div>
           <div id="iosSoundUrgent"></div>
         </div>
 
@@ -3897,10 +3898,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281808';
-const APP_BUILD = 'Build 2026-12-28 18:08';
+const APP_BUILD_ID = '202612281835';
+const APP_BUILD = 'Build 2026-12-28 18:35';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick any iPhone sound in Settings, Notifications.'] },
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
   { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
   { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
@@ -4448,7 +4450,7 @@ async function _backupPush(payload){
     const tok=await _pushAuth();
     const r=await fetch(BACKUP_PUSH_URL,{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({ authToken:tok, target:payload.target, unit:payload.unit, units:payload.units, topic:payload.topic,
-        title:payload.title, body:payload.body, url:payload.url, urgent:payload.urgent, callId:payload.callId })});
+        title:payload.title, body:payload.body, url:payload.url, urgent:payload.urgent, callUrgent:payload.callUrgent, callId:payload.callId })});
     const j=await r.json().catch(()=>({}));
     console.warn('[backup alert]', j);
     return !!(j&&j.ok);
@@ -4689,7 +4691,7 @@ async function initPushModule() {
 
 async function enablePushForThisDevice() {
   try{ localStorage.removeItem(_pushUserOffKey()); }catch(e){}
-  if(_isNativeApp()){ const ok=await _nativePushSetup(true); showToast(ok?'✅ Notifications enabled!':(_isIosApp()?'⚠️ Turn on iPhone Settings → Notifications → COBC Dispatch → Allow Notifications':'⚠️ Allow notifications for COBC Dispatch in Android Settings → Apps')); try{ renderSettingsTab(); }catch(e){} return; }
+  if(_isNativeApp()){ const ok=await _nativePushSetup(true); showToast(ok?'✅ Notifications enabled!':(_isIosApp()?'⚠️ Turn on iPhone Settings → Notifications → COBC → Allow Notifications':'⚠️ Allow notifications for COBC Dispatch in Android Settings → Apps')); try{ renderSettingsTab(); }catch(e){} return; }
   if (!SESSION.unit) { showToast('Log in first'); return; }
 
   const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -10926,7 +10928,7 @@ function _locBanner(){
     <button id="locHow" style="background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">How to turn on</button>
     <button id="locX" aria-label="Dismiss" style="background:none;border:none;color:rgba(255,255,255,.6);font-size:16px;cursor:pointer;padding:2px 4px;">✕</button></div>
     <div id="locSteps" style="display:none;margin-top:8px;line-height:1.6;color:rgba(255,255,255,.85);">${_isIosApp()
-      ? '1. iPhone <b>Settings → Apps → COBC Dispatch → Location</b><br>2. Choose <b>While Using the App</b>, with <b>Precise Location</b> on<br>3. Open COBC again'
+      ? '1. iPhone <b>Settings → Apps → COBC → Location</b><br>2. Choose <b>While Using the App</b>, with <b>Precise Location</b> on<br>3. Open COBC again'
       : ios
       ? '1. iPhone <b>Settings → Privacy &amp; Security → Location Services</b>: On<br>2. Scroll down to <b>Safari Websites</b>: <b>While Using the App</b><br>3. Close COBC fully and open it again, then tap <b>Allow</b>'
       : '1. Long-press the <b>COBC</b> icon → <b>App info</b> (or ⓘ)<br>2. <b>Permissions → Location → Allow</b><br>3. Open COBC again'}
@@ -12445,7 +12447,7 @@ async function _createCallInner() {
       // Every approver EXCEPT the person who made it — they already see the red banner, and if they
       // approve it themselves a push would just be a double (owner, Nov 23: "make sure no doubles go out").
       const _apUnits=_dedupeUnits([..._adminUnits(), ..._searchSupUnits()]).filter(u=>String(u)!==_me).map(String);
-      if(_apUnits.length) sendPush({ target:'units', units:_apUnits, title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId:call.id });   // ONE request for all approvers (Dec 1 2026)
+      if(_apUnits.length) sendPush({ target:'units', units:_apUnits, title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callUrgent:'true', callId:call.id });   // ONE request for all approvers (Dec 1 2026)
     }catch(e){ console.warn('approval push', e); }
   } else if (dontPublish) {
     showToast('Notes: Call saved as draft');
@@ -12854,7 +12856,7 @@ function confirmRespond() {
 
   // One alert per person: on-duty dispatchers (or all dispatchers if nobody is on duty) + admins,
   // de-duplicated, so someone who is both dispatcher and admin gets it ONCE.
-  _notifyStaff(pushTitle, pushBody, '/cobc-dispatch/?page=dispatch');
+  _notifyStaff(pushTitle, pushBody, '/cobc-dispatch/?page=dispatch', null, call);
 
   showToast('Response request sent to on-duty dispatchers & admin');
 }
@@ -13302,7 +13304,7 @@ function rejectResponder(callId,unit) {
       try{ logCallEvent(call,'responder_rejected',{responder:unit,rejectedBy:SESSION.unit,overrode:res.overrode}); }catch(e){}
       save(); renderCalls(); renderHome();
       showToast('❌ BC-'+_normU(unit)+' rejected — replaced earlier decision ('+res.overrode+')');
-      sendPush({target:'unit',unit:String(unit),title:`❌ Change: you're NOT on Call #${call.callNum||''}`,body:`Do not respond · ${_nWhat(call)}`,url:'/cobc-dispatch/',callId:call.id,urgent:'true'});
+      sendPush({target:'unit',unit:String(unit),title:`❌ Change: you're NOT on Call #${call.callNum||''}`,body:`Do not respond · ${_nWhat(call)}`,url:'/cobc-dispatch/',callId:call.id,urgent:'true',callUrgent:_nUrgent(call)?'true':'false'});
       return;
     }
     _rejectResponderApply(call, unit, res.req, _rejAt);
@@ -13424,7 +13426,7 @@ function _requestTakenPopup(title, msg){
 function _submitBackupNotify(call,_approved,id){
   showToast('🆘 Backup request sent to dispatch');
   const _bTitle=`${_nUrgent(call)?'🚨 ':''}BC-${String(SESSION.unit||'').replace(/^BC-?/i,'')} needs backup · Call #${call.callNum||''}`, _bBody=_nWhat(call);
-  _notifyStaff(_bTitle, _bBody, '/cobc-dispatch/?page=dispatch');
+  _notifyStaff(_bTitle, _bBody, '/cobc-dispatch/?page=dispatch', null, call);
 }
 
 // ── Dispatcher APPROVES a backup request → broadcasts to all (push + WhatsApp) ──
@@ -14518,7 +14520,7 @@ function _myRoleStr(){
 function _mpPush(units, title, body, callId){
   const me=_normU(SESSION.unit||'');
   const _mpU=_dedupeUnits(units).filter(u=>_normU(u)!==me).map(u=>String(_normU(u)));
-  if(_mpU.length) try{ sendPush({ target:'units', units:_mpU, title, body, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callId }); }catch(e){}   // ONE request (Dec 1 2026)
+  if(_mpU.length) try{ sendPush({ target:'units', units:_mpU, title, body, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callUrgent:'true', callId }); }catch(e){}   // ONE request (Dec 1 2026)
 }
 async function _mpApprove(id){
   const call=(STATE.calls||[]).find(c=>c.id===id); if(!call) return;
@@ -15246,6 +15248,11 @@ function _retryUnsyncedCompletions(){
     });
   }catch(e){}
 }
+// The server's repeat reminder (DoneReminder.gs) builds the same title: change both together.
+function _doneTitle(call,cq){
+  const bc='BC-'+String(cq.by||SESSION.unit||'').replace(/^BC-?/i,''), first=String(cq.name||'').trim().split(/\s+/)[0];
+  return `${first&&!/^BC-?\d/i.test(first)?first:bc} needs dispatcher: Call #${call.callNum||''} done`;
+}
 function _submitCompletionNotify(call){
   const id=call.id;
   showTab(SESSION.role==='dispatch'||SESSION.role==='admin' ? 'dispatch' : 'home');
@@ -15253,7 +15260,8 @@ function _submitCompletionNotify(call){
   const _tl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
   // Admins + on-duty dispatchers (all dispatchers if nobody is on duty), one alert per person.
   const _cq=call.completionRequest||{};
-  _notifyStaff(`📋 BC-${String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,'')} says Call #${call.callNum||''} is done`, [_cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch', _cq.by||SESSION.unit);
+  // "Mike needs dispatcher: Call #459 done" (owner, Dec 28 2026). The BC number is in the message. A normal alert, even on an urgent call.
+  _notifyStaff(_doneTitle(call,_cq), ['BC-'+String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,''), _cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch', _cq.by||SESSION.unit);
 }
 async function approveCallCompletion(id){
   const _c0=STATE.calls.find(c=>c.id===id);
@@ -16509,18 +16517,20 @@ function _staffUnitsForAlert(){
     .map(m=>String(m.unit||m.id||'').replace(/^BC-?/i,'')).filter(Boolean);
   return _dedupeUnits([...disp, ..._adminUnits()]);
 }
-function _notifyStaff(title, body, url, notUnit){
+// call = the call it is about: only an urgent call makes it Time Sensitive on the iPhone app (owner, Dec 28 2026).
+function _notifyStaff(title, body, url, notUnit, call){
+  const callUrgent=call&&_nUrgent(call)?'true':'false';
   let units=_staffUnitsForAlert();
   if(!units.length){ // member list not loaded yet: fall back to the server's role lists
-    try{ sendPush({target:'dispatchers',title,body,url,urgent:'true'}); }catch(e){}
-    try{ sendPush({target:'topic',topic:'admin',title,body,url,urgent:'true'}); }catch(e){}
+    try{ sendPush({target:'dispatchers',title,body,url,urgent:'true',callUrgent}); }catch(e){}
+    try{ sendPush({target:'topic',topic:'admin',title,body,url,urgent:'true',callUrgent}); }catch(e){}
     return;
   }
   // The person who did it doesn't need a notice about their own tap (owner, Dec 25 2026).
   if(notUnit){ units=units.filter(u=>_normUnit(u)!==_normUnit(notUnit)); if(!units.length) return; }
   // ONE request for all staff (Dec 1 2026): sending one per person made ~20-30 server requests
   // queue up at once, so each alert waited several seconds in line.
-  try{ sendPush({target:'units',units:units.map(String),title,body,url,urgent:'true'}); }catch(e){}
+  try{ sendPush({target:'units',units:units.map(String),title,body,url,urgent:'true',callUrgent}); }catch(e){}
 }
 function _dedupeUnits(arr){
   const seen=new Set(), out=[];
@@ -17840,9 +17850,12 @@ async function _renderIosSounds(){
   card.style.display=N?'':'none'; if(!N) return;
   try{
     const r=await N.getSounds();
+    // A dropdown of the iPhone's own sounds (owner, Dec 28 2026). The list comes from the phone itself.
     const paint=(id,kind,cur)=>{ const el=document.getElementById(id); if(!el) return;
-      el.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:6px;">'+r.sounds.map(x=>'<button class="btn-sm '+(x.id===cur?'btn-primary':'btn-ghost')+'" data-s="'+escapeHTML(x.id)+'">'+(x.id===cur?'✓ ':'')+escapeHTML(x.name)+'</button>').join('')+'</div>';
-      el.querySelectorAll('button').forEach(b=>b.onclick=async()=>{ try{ await N.setSound({kind,id:b.dataset.s}); _renderIosSounds(); }catch(e){ showToast('Could not change the sound. Try again.'); } }); };
+      const groups=[...new Set(r.sounds.map(x=>x.group||''))], opt=x=>'<option value="'+escapeHTML(x.id)+'"'+(x.id===cur?' selected':'')+'>'+escapeHTML(x.name)+'</option>';
+      el.innerHTML='<select class="input" style="width:100%;">'+groups.map(g=>{ const o=r.sounds.filter(x=>(x.group||'')===g).map(opt).join(''); return g?'<optgroup label="'+escapeHTML(g)+'">'+o+'</optgroup>':o; }).join('')+'</select>';
+      const sel=el.querySelector('select'); let was=cur;
+      sel.onchange=async()=>{ try{ await N.setSound({kind,id:sel.value}); was=sel.value; }catch(e){ sel.value=was; showToast('Could not change the sound. Try again.'); } }; };
     paint('iosSoundCall','alert',r.alert); paint('iosSoundUrgent','urgent',r.urgent);
   }catch(e){ card.style.display='none'; }
 }
@@ -27558,7 +27571,7 @@ function fmtMemberBadgeD(memberStr) {
     try{ await callRef(c.id).update({ ezSpareAsk:ask, updatedAt:Date.now() }); }
     catch(e){ console.warn('[EZ Spare] ask',e); b.disabled=false; b.textContent='Ask dispatch to add it to the call'; const m=document.getElementById('ezfMsg'); if(m) m.innerHTML='<div class="ezf-err">Could not send it. Try again, or tell dispatch the size: '+ask.size+'</div>'; return; }
     (call()||c).ezSpareAsk=ask; { const m=document.getElementById('ezfMsg'); if(m) m.innerHTML=''; } b.outerHTML='<div class="ezf-note" id="ezfWait" style="margin:4px 0 0;">✓ Sent. It goes on the call when dispatch adds it.</div>';
-    _notifyStaff(`Call #${c.callNum||''} | Add EZ Spare?`, `BC-${_normU(SESSION.unit)} asks: ${ask.size}\n${_tireCar(fit)}`, '/cobc-dispatch/?page=dispatch', SESSION.unit);
+    _notifyStaff(`Call #${c.callNum||''} | Add EZ Spare?`, `BC-${_normU(SESSION.unit)} asks: ${ask.size}\n${_tireCar(fit)}`, '/cobc-dispatch/?page=dispatch', SESSION.unit, c);
     try{ renderCalls(); renderHome(); }catch(e){}
   };
   // Dispatch answers. Two dispatchers at once: only the first answer counts.
