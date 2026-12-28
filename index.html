@@ -3897,10 +3897,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281200';
-const APP_BUILD = 'Build 2026-12-28 12:00';
+const APP_BUILD_ID = '202612281452';
+const APP_BUILD = 'Build 2026-12-28 14:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
   { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
   { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
   { date:'2026-12-28', notes:['Members: new Past Calls in Settings. See finished calls with the number, type, town, time and who went.','Navigate: New York addresses open correctly. Before, the app added NJ to them.','Dispatchers: when a name does not fit in the On Duty bar, it shows the BC number instead of a cut-off name.'] },
@@ -4555,6 +4556,15 @@ if(_isNativeApp() && !_isIosApp()){
   window.open=function(u){ const r=Array.prototype.slice.call(arguments); if(u) r[0]=_extMapUrl(u); return _winOpen.apply(null,r); };
 }
 let _nativePushWired=false;
+// Tapped alert in the Android / iPhone app (owner, Dec 28 2026): the page the alert asks for (a request = Dispatch
+// for all staff), otherwise a call alert opens Dispatch for whoever is on duty and Open Calls for everyone else.
+function _openTappedAlert(d, title){
+  let pg=null; try{ pg=new URL(d.url||'', location.origin).searchParams.get('page'); }catch(e){}
+  const page=pg || (d.callId||/Call #/.test(title||'') ? 'call' : null);
+  window._alertHandledAt=Date.now();
+  if(d.callId){ window._pendingDeepLink=d.callId; window._pendingDeepPage=pg; try{ tryOpenPendingDeepLink(); }catch(e){} }
+  if(page) _openPageWhenReady(page);
+}
 async function _nativePushSetup(askPermission){
   try{
     if(!_isNativeApp() || typeof SESSION==='undefined' || !SESSION || !SESSION.unit) return false;
@@ -4577,8 +4587,7 @@ async function _nativePushSetup(askPermission){
       });
       // Tapped a notification → open that call.
       PN.addListener('pushNotificationActionPerformed', a=>{
-        const d=(a&&a.notification&&a.notification.data)||{};
-        if(d.callId){ window._pendingDeepLink=d.callId; try{ tryOpenPendingDeepLink(); }catch(e){} }
+        const n=(a&&a.notification)||{}; _openTappedAlert(n.data||{}, n.title||(n.data&&n.data.title)||'');
       });
     }
     let p=await PN.checkPermissions();
@@ -4651,7 +4660,7 @@ async function initPushModule() {
       try{ _noteFgReqAlert((payload.data&&payload.data.url)||'', t, _dupToast); }catch(e){}
       // iPhone backup (Dec 9 2026): app just went to the background but is still running, so the alert
       // lands here. Remember request alerts; when the app comes forward, staff go to the Dispatch tab.
-      try{ if(document.visibilityState==='hidden'){ const _pg=new URL((payload.data&&payload.data.url)||'', location.origin).searchParams.get('page'); if(_pg){ window._bgReqAlert={page:_pg, at:Date.now()}; } } _tapLog('fg push vis='+document.visibilityState+' url='+((payload.data&&payload.data.url)||'')); }catch(e){}
+      try{ if(document.visibilityState==='hidden'){ const _pg=new URL((payload.data&&payload.data.url)||'', location.origin).searchParams.get('page')||(payload.data&&payload.data.callId?'call':null); if(_pg){ window._bgReqAlert={page:_pg, at:Date.now()}; } } _tapLog('fg push vis='+document.visibilityState+' url='+((payload.data&&payload.data.url)||'')); }catch(e){}
       // Also ask the service worker to show a system banner (works on Android/desktop;
       // iOS suppresses banners while the PWA is active — the toast above covers that case)
       if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
@@ -8748,9 +8757,9 @@ setTimeout(()=>{
     showTab('dispatch');
   } else if (_goPage === 'more') {
     showTab('more');   // member sheet change to check (Dec 17 2026)
-  } else if (SESSION.role === 'dispatch') {
-    // Dispatchers land on the Dispatch board first
-    showTab('dispatch');
+  } else {
+    // Whoever is on duty (dispatcher or admin) starts on Dispatch; everyone else on Open Calls (owner, Dec 28 2026)
+    _whenDutyKnown(on=>{ if(on && currentTab==='home') showTab('dispatch'); });
   }
 },100);
 }
@@ -10849,7 +10858,8 @@ function _locChoices(){
     if(_etaWatchId!==null){ try{ navigator.geolocation.clearWatch(_etaWatchId); }catch(e){} _etaWatchId=null; }
     _hideMyEtas(); try{ syncLocationWatchers(); }catch(e){}
   }
-  if(document.querySelector('.a2hs-sheet') || _locSheetOpen()){ setTimeout(_locChoices,4000); return; }
+  // One question at a time: never on top of the notification test (owner, Dec 28 2026).
+  if(document.querySelector('.a2hs-sheet') || _locSheetOpen() || document.getElementById('alertCheckSheet') || window._acWaiting){ clearTimeout(window._locChoicesT); window._locChoicesT=setTimeout(_locChoices,2500); return; }
   const el=document.createElement('div'); el.id='locChoices';
   el.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:99990;display:flex;align-items:flex-end;justify-content:center;';
   el.innerHTML=`<div style="background:linear-gradient(160deg,#1c1814,#0a0a0a);border:1px solid rgba(230,196,99,.4);border-radius:22px 22px 0 0;padding:22px 20px calc(22px + env(safe-area-inset-bottom));width:100%;max-width:480px;max-height:92vh;overflow-y:auto;box-shadow:0 -10px 40px rgba(0,0,0,.5);">
@@ -13752,7 +13762,7 @@ function checkIdbPendingCall() {
                 try{ _tapLog('lastReqAlert '+JSON.stringify(r.v)+' age='+Math.round((now-r.at)/1000)+'s ok='+ok); }catch(e){}
                 if (!ok) return;
                 store.delete('lastReqAlert');
-                _openPageWhenReady(r.v.page);
+                _openPageWhenReady(r.v.duty?'call':r.v.page);
               };
             }
             }
@@ -13838,12 +13848,21 @@ async function _nameCheckTap(unit, a){
 }
 // Open the page a tapped alert asked for (e.g. 'dispatch') once the app is signed in (Dec 2026).
 // Dispatch is only for dispatchers/admins; anyone else stays where they are.
+// On duty now (Primary or Secondary)? Right after a start the live schedule can still be loading: wait for it, 4 s at most.
+function _whenDutyKnown(cb, t0){
+  t0 = t0 || Date.now();
+  if ((_schedRemoteApplied && _schedOverridesRemoteApplied) || Date.now()-t0 > 4000 || !isDispatchRole()){ let on=null; try{ on=_onShiftNow(); }catch(e){} cb(!!on && isDispatchRole()); return; }
+  setTimeout(()=>_whenDutyKnown(cb, t0), 150);
+}
+// A normal call alert: Dispatch for whoever is on duty, Open Calls for everyone else (owner, Dec 28 2026).
+function _landForCall(){ _whenDutyKnown(on=>{ try{ showTab(on?'dispatch':'home'); }catch(e){} }); }
 function _openPageWhenReady(page, tries){
   tries = tries || 0;
   if (!page) return;
   if (!SESSION || !SESSION.role || typeof showTab !== 'function') { if (tries < 40) setTimeout(()=>_openPageWhenReady(page, tries+1), 500); return; }
   try{ _tapLog('openPage '+page+' staff='+isDispatchRole()+' tries='+tries); }catch(e){}
   if (page === 'dispatch' && !isDispatchRole()) return;
+  if (page === 'call') { if (!window._pendingDeepPage) window._pendingDeepLink = null; _landForCall(); return; }
   if (!window._pendingDeepPage) window._pendingDeepLink = null;   // an older call note must not switch the tab again when calls load
   try { showTab(page); } catch(e) {}
   // A report's notification can arrive a moment before the sheet is marked: look once more.
@@ -13864,11 +13883,10 @@ function tryOpenPendingDeepLink() {
   // Everyone lands on Open Calls; a staff alert (member request) lands dispatchers/admins on Dispatch.
   const _pg = window._pendingDeepPage; window._pendingDeepPage = null;
   try { hideModal('callDetailModal'); } catch(e) {}
-  // Dec 21 2026 (owner): the on-duty Primary/Secondary lands on Dispatch for every alert, not Open Calls.
-  let _onShift=null; try{ _onShift=_onShiftNow(); }catch(e){}
-  const _tab = (isDispatchRole() && (_pg === 'dispatch' || _onShift)) ? 'dispatch' : 'home';
+  // Requests: Dispatch for all staff. Any other call alert: Dispatch only when on duty (owner, Dec 28 2026).
+  const _tab = (_pg === 'dispatch' && isDispatchRole()) ? 'dispatch' : 'by duty';
   try{ _tapLog('deepLink tab='+_tab+' pg='+_pg+' staff='+isDispatchRole()+' found='+!!call); }catch(e){}
-  try { showTab(_tab); } catch(e) {}
+  if (_tab === 'dispatch') { try { showTab(_tab); } catch(e) {} } else _landForCall();
   if (call && call.status === 'done') showToast('That call has already been completed');
   else if (call && call.status === 'cancelled') showToast('That call was cancelled');
 }
@@ -18844,6 +18862,7 @@ function _acOfferOnce(){
     if(localStorage.getItem('cobc_alertcheck_offered') || localStorage.getItem('cobc_alertcheck')) return;
     if(!SESSION||!SESSION.unit) return;
     if(document.getElementById('alertCheckSheet') || document.getElementById('androidSetupAsk')) return;   // never two pop-ups at once
+    if(_locSheetOpen() || document.getElementById('locChoices') || Date.now()-(window._locTurningOn||0)<20000){ clearTimeout(window._acOfferT); window._acOfferT=setTimeout(_acOfferOnce,3000); return; }   // location question first, then this one
     if(_isAndroid() && localStorage.getItem('cobc_android_setup_seen')!=='1') return;   // Android: the first-time pop-up opens this check
     localStorage.setItem('cobc_alertcheck_offered','1');
     _acSheet(`<div style="font-size:18px;font-weight:800;margin-bottom:6px;">🔔 Make sure calls reach you</div>

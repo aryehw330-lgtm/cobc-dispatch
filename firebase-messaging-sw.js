@@ -285,7 +285,9 @@ async function _showAlert(title, body, data, fromForeground) {
   try {
     if (!fromForeground) {
       let pg = null; try { pg = new URL(data.url || '', self.location.origin).searchParams.get('page'); } catch (e) {}
-      if (pg) idbPut('lastReqAlert', { page: pg, callId: data.callId || null, title: String(title || '').slice(0, 60) });
+      // Any other call alert (owner, Dec 28 2026): duty = the app opens Dispatch only for who is on duty, else Open Calls.
+      const duty = !pg && !!data.callId; if (duty) pg = 'dispatch';
+      if (pg) idbPut('lastReqAlert', { page: pg, duty, callId: data.callId || null, title: String(title || '').slice(0, 60) });
     }
   } catch (e) {}
   try {
