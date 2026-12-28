@@ -3897,8 +3897,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281452';
-const APP_BUILD = 'Build 2026-12-28 14:52';
+const APP_BUILD_ID = '202612281808';
+const APP_BUILD = 'Build 2026-12-28 18:08';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
@@ -4565,7 +4565,21 @@ function _openTappedAlert(d, title){
   if(d.callId){ window._pendingDeepLink=d.callId; window._pendingDeepPage=pg; try{ tryOpenPendingDeepLink(); }catch(e){} }
   if(page) _openPageWhenReady(page);
 }
+// Listen for taps from the first moment, not after the sign-up below: after a fresh start that came 1.5 s late (Dec 28 2026).
+let _nativeTapWired=false;
+function _wireNativeTap(){
+  try{
+    if(_nativeTapWired || !_isNativeApp()) return;
+    const PN=window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications; if(!PN) return;
+    _nativeTapWired=true;
+    PN.addListener('pushNotificationActionPerformed', a=>{
+      const n=(a&&a.notification)||{}; _openTappedAlert(n.data||{}, n.title||(n.data&&n.data.title)||'');
+    });
+  }catch(e){ console.warn('tap listener', e); }
+}
+setTimeout(_wireNativeTap, 0);
 async function _nativePushSetup(askPermission){
+  _wireNativeTap();
   try{
     if(!_isNativeApp() || typeof SESSION==='undefined' || !SESSION || !SESSION.unit) return false;
     const PN = window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications; if(!PN) return false;
@@ -4584,10 +4598,6 @@ async function _nativePushSetup(askPermission){
         const d=(n&&n.data)||{}; const t=(n&&n.title)||d.title||'COBC'; const b=(n&&n.body)||d.body||'';
         let tt=t, tb=b; try{ const mn=_mineAlertText(t,b,_normUnitPg(SESSION&&SESSION.unit)); if(mn){ tt=mn.t; tb=mn.b; } }catch(e){}
         showToast('🔔 '+tt+(tb?': '+tb:''));
-      });
-      // Tapped a notification → open that call.
-      PN.addListener('pushNotificationActionPerformed', a=>{
-        const n=(a&&a.notification)||{}; _openTappedAlert(n.data||{}, n.title||(n.data&&n.data.title)||'');
       });
     }
     let p=await PN.checkPermissions();
@@ -8759,6 +8769,7 @@ setTimeout(()=>{
     showTab('more');   // member sheet change to check (Dec 17 2026)
   } else {
     // Whoever is on duty (dispatcher or admin) starts on Dispatch; everyone else on Open Calls (owner, Dec 28 2026)
+    try{ if(_onShiftNow() && isDispatchRole() && currentTab==='home') showTab('dispatch'); }catch(e){}   // saved schedule first, so it doesn't wait
     _whenDutyKnown(on=>{ if(on && currentTab==='home') showTab('dispatch'); });
   }
 },100);
@@ -13855,11 +13866,16 @@ function _whenDutyKnown(cb, t0){
   setTimeout(()=>_whenDutyKnown(cb, t0), 150);
 }
 // A normal call alert: Dispatch for whoever is on duty, Open Calls for everyone else (owner, Dec 28 2026).
-function _landForCall(){ _whenDutyKnown(on=>{ try{ showTab(on?'dispatch':'home'); }catch(e){} }); }
+// Goes right away by the schedule saved on this phone; if the live one says otherwise a moment later, corrects it once.
+function _landForCall(){
+  let on=false; try{ on=isDispatchRole() && !!_onShiftNow(); }catch(e){}
+  const tab=on?'dispatch':'home'; try{ showTab(tab); }catch(e){}
+  _whenDutyKnown(now=>{ if(now!==on && currentTab===tab) try{ showTab(now?'dispatch':'home'); }catch(e){} });
+}
 function _openPageWhenReady(page, tries){
   tries = tries || 0;
   if (!page) return;
-  if (!SESSION || !SESSION.role || typeof showTab !== 'function') { if (tries < 40) setTimeout(()=>_openPageWhenReady(page, tries+1), 500); return; }
+  if (!SESSION || !SESSION.role || typeof showTab !== 'function') { if (tries < 200) setTimeout(()=>_openPageWhenReady(page, tries+1), 100); return; }
   try{ _tapLog('openPage '+page+' staff='+isDispatchRole()+' tries='+tries); }catch(e){}
   if (page === 'dispatch' && !isDispatchRole()) return;
   if (page === 'call') { if (!window._pendingDeepPage) window._pendingDeepLink = null; _landForCall(); return; }
