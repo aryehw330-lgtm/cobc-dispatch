@@ -3896,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612272304';
-const APP_BUILD = 'Build 2026-12-27 23:04';
+const APP_BUILD_ID = '202612272352';
+const APP_BUILD = 'Build 2026-12-27 23:52';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-27', notes:['Dispatchers: on a call sent to Interstate, you can now add or change who from us took it, up to 4 people. The town no longer shows twice in the address.'] },
   { date:'2026-12-27', notes:['Dispatchers: when an address is outside our area, New Call shows just the group’s name and phone number.'] },
   { date:'2026-12-27', notes:['New How To videos: a whole shift, tire calls and EZ Spare, Missing Person, and getting started. Go to Settings, then How To, and tap a section to open it.','EZ Spare Protocol now shows how they pay: scan the code, or send them the link.'] },
   { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words. Tap a box to see its choices.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
@@ -11697,7 +11698,7 @@ function _isFromForm(){
   if(!address){ showToast('⚠️ Enter an address first'); return null; }
   const townSel=document.getElementById('callTown').value, town=townSel==='Other'?val('callTownText'):townSel;
   const pick=(a,b)=>val(a)==='Other'?val(b):val(a), ll=_lastCallLatLng&&_lastCallLatLng.lat&&(_lastCallLatLng.addr===address||_lastCallLatLng.addr===undefined)?_lastCallLatLng:null;
-  return { nature:cleanLabel(type.startsWith('other:')?type.replace('other:',''):CALL_TYPE_LABELS[type]||type), address:address+(town?', '+town:''), phone:val('callPhone'), caller:val('callCaller'), notes:val('callNotes'),
+  return { nature:cleanLabel(type.startsWith('other:')?type.replace('other:',''):CALL_TYPE_LABELS[type]||type), address:fmtLoc({address,town}), phone:val('callPhone'), caller:val('callCaller'), notes:val('callNotes'),
     urgent:val('callPriority')==='urgent', make:pick('carMake','carMakeOther').replace(/_/g,' '), model:pick('carModel','carModelOther'), year:val('carYear'), color:val('carColor'),
     unsafe:document.getElementById('carInfoSection')?.style.display==='block'&&val('carSafeLoc')==='no', lat:ll?ll.lat:null, lng:ll?ll.lng:null, isTest:!!(window._testMode||window._oneTestCall), form:true };
 }
@@ -11765,9 +11766,11 @@ document.addEventListener('click',e=>{
 },true);
 function _isSheetWA(){ const x=_isDraft; if(!x||x.view==='busy') return; const tried=x.view!=='ask'; _isOpenWA(x.d); x.wa=true; if(tried&&!x.rec) _isAsk({action:'dismiss',ref:x.ref,via:'whatsapp'}); x.view='wa'; _isCloseSheet(); }
 // One line that says where a sent call stands.
+const _isOurU=o=>(o&&(o.units||[o.unit])||[]).map(_normU), _isBC=u=>u.map(x=>'BC-'+_ncEsc(x)).join(' and '), _isTold=r=>!!(r.ours&&r.ours.state==='sent');
 function _isLine(r){
   const e=_ncEsc, m=Math.max(0,Math.round((Date.now()-(r.receivedAt||r.at||0))/60000)), tel=p=>{ const n=String(p||'').replace(/\D/g,''); return n.length>=10?` · <a href="tel:${n}" onclick="event.stopPropagation()" style="color:#93c5fd;font-weight:800;">${e(p)}</a>`:''; };
   if(_isStuck(r)) return '⚠️ No clear answer. They may or may not have it.';
+  if(_isTold(r)&&['received','accepted'].includes(r.state)) return '🚗 '+_isBC(_isOurU(r.ours))+' from us '+(_isOurU(r.ours).length>1?'are':'is')+' on it';
   switch(r.state){
     case 'sending': return 'Sending…';
     case 'failed': return '❌ Not sent. '+e(r.error||'')+'.';
@@ -11789,15 +11792,15 @@ function _renderInterstate(){
   show.sort((a,c)=>(c.at||0)-(a.at||0)).forEach(r=>{
     const slot=r.callId&&slots.find(x=>x.dataset.is===String(r.callId));   // it sits right under our own call: no need to repeat the address
     const c=r.callId?(STATE.calls||[]).find(x=>x.id===r.callId):null, k=r.ref, bad=_isStuck(r)||['failed','rejected'].includes(r.state)||(r.state==='received'&&Date.now()-(r.receivedAt||r.at)>=IS_NAG_MS), out=[]; let extra='';
-    const there=['received','accepted','covered'].includes(r.state), told=r.ours&&r.ours.state==='sent', us=_isOurs(c).filter(u=>!(told&&_normU(r.ours.unit)===u));
+    const there=['received','accepted','covered'].includes(r.state), told=_isTold(r), all=[...new Set(_isOurs(c))].slice(0,4), us=told&&all.every(u=>_isOurU(r.ours).includes(u))?[]:all;
     if(there&&c&&c.status==='cancelled'){ extra='We cancelled this call. Call Interstate to tell them.'; out.push(phone); }
-    else if(there&&c&&us.length){ extra='BC-'+_ncEsc(us[0])+' from us is on this call.'; out.push(b(r._telling?'Telling…':'Tell Interstate',`_isTellCovered('${k}','${_ncEsc(us[0])}')`,GREEN)); }
-    else if(told) extra='We told them BC-'+_ncEsc(r.ours.unit)+' took it.';
-    if(r.ours&&['failed','unsure','unmatched'].includes(r.ours.state)){ extra='Could not tell Interstate that BC-'+_ncEsc(r.ours.unit)+' took it. Call them.'; if(!out.includes(phone)) out.push(phone); }
+    else if(there&&c&&us.length){ extra=_isBC(us)+' from us '+(us.length>1?'are':'is')+' on this call.'; out.push(b(r._telling?'Telling…':'Tell Interstate',`_isTellCovered('${k}','${_ncEsc(us.join())}')`,GREEN)); }
+    else if(told&&there) extra=r._telling?'Telling Interstate…':'We told Interstate.';
+    if(r.ours&&['failed','unsure','unmatched'].includes(r.ours.state)){ extra='Could not tell Interstate that '+_isBC(_isOurU(r.ours))+' took it. Call them.'; if(!out.includes(phone)) out.push(phone); }
     if(_isStuck(r)||r.state==='failed') out.push(b('Try again',`_isRetry('${k}')`,GREEN));
     if(r.state==='failed') out.push(b('💬 WhatsApp',`_isRecWA('${k}')`,GREY));
     if((_isStuck(r)||(r.state==='received'&&bad))&&!out.includes(phone)) out.push(phone);
-    if(there&&!r.callId&&!told) out.push(b('One of ours took it',`_isAskUnit('${k}')`,GREY));
+    if(there&&!r.callId) out.push(b(told?'Add or change':'One of ours took it',`_isAskUnit('${k}')`,GREY));
     if(r.state==='closed'&&c&&['open','active'].includes(c.status)) out.push(b('Complete our call',`openCompleteModal('${_ncEsc(r.callId)}')`,GREEN));
     if(c&&!slot) out.push(b('Open call',`openCallDetail('${_ncEsc(r.callId)}')`,GREY));
     (slot||rest).insertAdjacentHTML('beforeend',`<div class="is-card" style="border:1px solid ${bad?'#f87171':'rgba(52,211,153,.55)'};border-radius:14px;padding:11px 13px;margin-bottom:10px;background:${bad?'rgba(127,29,29,.45)':'rgba(4,60,45,.5)'};"><div style="display:flex;align-items:flex-start;gap:8px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:800;color:#fff;">${slot?`🌐 Interstate${r.callNum?' · Call #'+_ncEsc(r.callNum):''}</div>`:`🌐 ${r.callNum?'Call #'+_ncEsc(r.callNum):'Sent to Interstate'} · ${_ncEsc((r.call||{}).nature||'')}</div><div style="font-size:12.5px;color:rgba(255,255,255,.7);margin-top:1px;overflow-wrap:anywhere;">${_ncEsc((r.call||{}).address||'')}</div>`}</div><button type="button" aria-label="Take off this list" onclick="_isHide('${k}')" style="flex-shrink:0;width:36px;height:36px;margin:-6px -8px 0 0;border:none;background:none;color:rgba(255,255,255,.7);font-size:20px;cursor:pointer;">×</button></div><div style="font-size:14px;font-weight:700;color:#fff;margin-top:6px;line-height:1.4;">${_isLine(r)}</div>${extra?`<div style="font-size:13px;font-weight:700;color:#fde68a;margin-top:4px;">${extra}</div>`:''}${out.length?`<div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;">${out.join('')}</div>`:''}</div>`);
@@ -11816,7 +11819,7 @@ function _isDetailHTML(call){
 const _isOld={};
 // How it ended, for History: never "waiting 900 minutes".
 function _isEnd(r){
-  const e=_ncEsc; if(r.ours&&r.ours.state==='sent') return '✅ One of ours took it: BC-'+e(r.ours.unit);
+  const e=_ncEsc; if(r.ours&&r.ours.state==='sent') return '✅ One of ours took it: '+_isBC(_isOurU(r.ours));
   if(r.via==='whatsapp') return '💬 Sent by WhatsApp instead';
   if(Date.now()-(r.at||0)<86400000&&r.open!==false) return _isLine(r);
   if(r.state==='received') return '⚠️ They never answered in the app';
@@ -11860,11 +11863,18 @@ async function _isHide(ref){
   if(waiting&&!confirm('Interstate still has this call. Take it off your list anyway?\n\nThis does not cancel it there.')) return;
   _isHideBusy[ref]=1; const j=await _isAsk({action:'dismiss',ref}); delete _isHideBusy[ref]; if(j.ok){ r.open=false; _renderInterstate(); } else showToast(j.error||'Could not save. Check your connection and try again');
 }
-function _isAskUnit(ref){ const u=String(prompt('Which BC number took this call?')||'').replace(/^\s*BC-?/i,'').trim(); if(!u) return; if(!(STATE.members||[]).some(m=>_normU(m.unit)===_normU(u))){ showToast('BC-'+u+' is not on the member list'); return; } _isTellCovered(ref,_normU(u)); }
-async function _isTellCovered(ref,unit){
+function _isAskUnit(ref){
+  const r=_isRecs.find(x=>x.ref===ref), was=r&&_isTold(r)?_isOurU(r.ours):[];
+  const u=[...new Set(String(prompt(was.length?'Who is on this call? Put a comma between BC numbers.':'Which BC number took this call? More than one: put a comma between them.',was.join(', '))||'').split(/[,;&+\s]+|\band\b/i).map(x=>x.replace(/^BC-?/i,'')).filter(Boolean).map(_normU))];
+  if(!u.length||u.join()===was.join()) return; if(u.length>4){ showToast('Up to 4 people'); return; }
+  const no=u.find(x=>!(STATE.members||[]).some(m=>_normU(m.unit)===x)); if(no){ showToast('BC-'+no+' is not on the member list'); return; }
+  _isTellCovered(ref,u.join());
+}
+async function _isTellCovered(ref,list){
+  const units=String(list).split(',');
   const r=_isRecs.find(x=>x.ref===ref); if(!r||r._telling) return; r._telling=true; _renderInterstate();
-  const j=await _isAsk({action:'covered',ref,unit}); const n=_isRecs.find(x=>x.ref===ref); if(n) delete n._telling; _renderInterstate();
-  showToast(j.ok?'🌐 Interstate was told BC-'+unit+' took it':(j.error||'Could not tell Interstate. Please call them'));
+  const j=await _isAsk({action:'covered',ref,unit:units[0],units}); const n=_isRecs.find(x=>x.ref===ref); if(n) delete n._telling; _renderInterstate();
+  showToast(j.ok?'🌐 Interstate was told '+units.map(x=>'BC-'+x).join(' and ')+' took it':(j.error||'Could not tell Interstate. Please call them'));
 }
 let _isSwitching=false;
 async function _isSwitch(){
