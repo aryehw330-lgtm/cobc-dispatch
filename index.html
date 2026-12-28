@@ -3898,11 +3898,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281835';
-const APP_BUILD = 'Build 2026-12-28 18:35';
+const APP_BUILD_ID = '202612281850';
+const APP_BUILD = 'Build 2026-12-28 18:50';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick any iPhone sound in Settings, Notifications.'] },
+  { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
   { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
   { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
@@ -17850,10 +17850,10 @@ async function _renderIosSounds(){
   card.style.display=N?'':'none'; if(!N) return;
   try{
     const r=await N.getSounds();
-    // A dropdown of the iPhone's own sounds (owner, Dec 28 2026). The list comes from the phone itself.
+    // A dropdown (owner, Dec 28 2026). The list comes from the app; only = offered for that one alone (Siren: urgent calls).
     const paint=(id,kind,cur)=>{ const el=document.getElementById(id); if(!el) return;
-      const groups=[...new Set(r.sounds.map(x=>x.group||''))], opt=x=>'<option value="'+escapeHTML(x.id)+'"'+(x.id===cur?' selected':'')+'>'+escapeHTML(x.name)+'</option>';
-      el.innerHTML='<select class="input" style="width:100%;">'+groups.map(g=>{ const o=r.sounds.filter(x=>(x.group||'')===g).map(opt).join(''); return g?'<optgroup label="'+escapeHTML(g)+'">'+o+'</optgroup>':o; }).join('')+'</select>';
+      const list=r.sounds.filter(x=>!x.only||x.only===kind), groups=[...new Set(list.map(x=>x.group||''))], opt=x=>'<option value="'+escapeHTML(x.id)+'"'+(x.id===cur?' selected':'')+'>'+escapeHTML(x.name)+'</option>';
+      el.innerHTML='<select class="input" style="width:100%;">'+groups.map(g=>{ const o=list.filter(x=>(x.group||'')===g).map(opt).join(''); return g?'<optgroup label="'+escapeHTML(g)+'">'+o+'</optgroup>':o; }).join('')+'</select>';
       const sel=el.querySelector('select'); let was=cur;
       sel.onchange=async()=>{ try{ await N.setSound({kind,id:sel.value}); was=sel.value; }catch(e){ sel.value=was; showToast('Could not change the sound. Try again.'); } }; };
     paint('iosSoundCall','alert',r.alert); paint('iosSoundUrgent','urgent',r.urgent);
