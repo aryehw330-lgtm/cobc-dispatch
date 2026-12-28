@@ -3896,10 +3896,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612271951';
-const APP_BUILD = 'Build 2026-12-27 19:51';
+const APP_BUILD_ID = '202612272304';
+const APP_BUILD = 'Build 2026-12-27 23:04';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-27', notes:['Dispatchers: when an address is outside our area, New Call shows just the group’s name and phone number.'] },
   { date:'2026-12-27', notes:['New How To videos: a whole shift, tire calls and EZ Spare, Missing Person, and getting started. Go to Settings, then How To, and tap a section to open it.','EZ Spare Protocol now shows how they pay: scan the code, or send them the link.'] },
   { date:'2026-12-27', notes:['Equipment: the form now asks "Where is it?" in plain words. Tap a box to see its choices.','Your own items are on top when you tap Out.','Dispatchers and admins: tap an item that is out to see who took it, which call, the address and the caller’s number.'] },
   { date:'2026-12-27', notes:['Fixed: items signed out a while ago can be checked in right away. The app keeps the call they went out on.','New How To videos: Settings, then How To.','Dispatchers: only an admin can delete a call. To stop a call, use Cancel Call.'] },
@@ -11893,6 +11894,7 @@ let _isAreaT=null; const _isAreaKeep={}, _isAreaKey=ll=>Number(ll.lat).toFixed(5
 // Opening New Call wakes the server, so the first address doesn't wait for it.
 let _isWokeAt=0;
 function _isWake(){ if(Date.now()-_isWokeAt<300000||!SESSION||!['admin','dispatch'].includes(SESSION.role)) return; _isWokeAt=Date.now(); try{ fetch(INTERSTATE_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:'{"action":"wake"}'}).catch(()=>{}); }catch(e){} }
+const _isAreaName=n=>String(n||'').replace(/[\s,\-–(]*\bprimary\b(\s+area)?\)?\s*$/i,'').trim()||String(n||'');   // "Primary" says nothing a dispatcher needs; Secondary stays
 function _isAreaCheck(badge, ll){
   clearTimeout(_isAreaT);
   const here=()=>badge._ll===ll&&!!_lastCallLatLng, key=_isAreaKey(ll), old=()=>badge._saved||'', RED=['rgba(220,38,38,.14)','#dc2626'];
@@ -11902,16 +11904,16 @@ function _isAreaCheck(badge, ll){
   const saved=a=>{
     if(!here()) return; if(!a||!a.matched){ _countyNote(badge,ll,gotSaved); return; }
     const down=badge._down===ll?' · saved map, may be outdated':'';
-    if(a.ours){ badge._label='✕ Out of Bergen area — '+a.name; badge._saved='we can dispatch here'; badge._ours=ll; } else { badge._label='✕ Out of Bergen area'; badge._saved=a.name+(a.phone?' · '+a.phone:''); }
+    if(a.ours){ badge._label='✕ Out of Bergen area — '+a.name; badge._saved='we can dispatch here'; badge._ours=ll; } else { badge._label='✕ Out of Bergen area'; badge._saved=_isAreaName(a.name)+(a.phone?' · '+a.phone:''); }
     if(badge._live===ll){ gotSaved(); return; }               // Interstate already answered
     if(a.ours){ badge.style.background='rgba(37,99,235,.14)'; badge.style.color='#2563eb'; } _zoneBadgeSet(badge,badge._label,badge._saved+down); gotSaved();
   };
   const live=j=>{
     if(!here()) return;
     if(!j.ok){ badge._down=ll; if(old()&&!/^No local/.test(old())) _zoneBadgeSet(badge, badge._label||'✕ Out of Bergen area', old()+' · saved map, may be outdated'); return; }
-    badge._live=ll; const type=j.type?' ('+j.type+')':'', tel=j.phone?' · '+j.phone:'';
-    if(j.matched&&/\bbergen\b/i.test(j.name)&&!/north bergen/i.test(j.name)){ badge.style.background='rgba(212,169,58,.18)'; badge.style.color='#b8902a'; _zoneBadgeSet(badge,'● Interstate lists this as ours',j.name+type); return; }
-    if(j.matched){ const ours=badge._ours===ll; if(!ours){ badge.style.background=RED[0]; badge.style.color=RED[1]; } _zoneBadgeSet(badge,'✕ Out of Bergen area',j.name+type+tel+(ours?' · we can dispatch here':'')); return; }
+    badge._live=ll; const name=_isAreaName(j.name), type=j.type&&j.type!=='primary'&&!name.toLowerCase().includes(j.type)?' ('+j.type+')':'', tel=j.phone?' · '+j.phone:'';
+    if(j.matched&&/\bbergen\b/i.test(j.name)&&!/north bergen/i.test(j.name)){ badge.style.background='rgba(212,169,58,.18)'; badge.style.color='#b8902a'; _zoneBadgeSet(badge,'● Interstate lists this as ours',name+type); return; }
+    if(j.matched){ const ours=badge._ours===ll; if(!ours){ badge.style.background=RED[0]; badge.style.color=RED[1]; } _zoneBadgeSet(badge,'✕ Out of Bergen area',name+type+tel+(ours?' · we can dispatch here':'')); return; }
     _zoneBadgeSet(badge,'✕ Out of Bergen area','Interstate lists no group here: use 🌐 Send to Interstate · '+INTERSTATE_PHONE);
   };
   _isAreaT=setTimeout(async()=>{
