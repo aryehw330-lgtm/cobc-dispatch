@@ -3907,11 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612282212';
-const APP_BUILD = 'Build 2026-12-28 22:12';
+const APP_BUILD_ID = '202612282220';
+const APP_BUILD = 'Build 2026-12-28 22:20';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.'] },
+  { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.','iPhone app: the urgent sound list is down to the three loud ones.'] },
   { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
   { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
   { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
@@ -17902,7 +17902,8 @@ async function _renderIosSounds(){
     const r=await N.getSounds();
     // A dropdown (owner, Dec 28 2026). The list comes from the app; only = offered for that one alone (Siren: urgent calls).
     const paint=(id,kind,cur)=>{ const el=document.getElementById(id); if(!el) return;
-      const list=r.sounds.filter(x=>!x.only||x.only===kind), groups=[...new Set(list.map(x=>x.group||''))], opt=x=>'<option value="'+escapeHTML(x.id)+'"'+(x.id===cur?' selected':'')+'>'+escapeHTML(x.name)+'</option>';
+      const U=['siren','sirendeep','alert'];   // urgent: only the three loud ones (owner, Dec 28 2026); a sound picked before stays until changed
+      const list=kind==='urgent'?[...U.map(i=>r.sounds.find(x=>x.id===i)),r.sounds.find(x=>x.id===cur&&!U.includes(cur))].filter(Boolean):r.sounds.filter(x=>!x.only||x.only===kind), groups=[...new Set(list.map(x=>x.group||''))], opt=x=>'<option value="'+escapeHTML(x.id)+'"'+(x.id===cur?' selected':'')+'>'+escapeHTML(x.name)+'</option>';
       el.innerHTML='<select class="input" style="width:100%;">'+groups.map(g=>{ const o=list.filter(x=>(x.group||'')===g).map(opt).join(''); return g?'<optgroup label="'+escapeHTML(g)+'">'+o+'</optgroup>':o; }).join('')+'</select>';
       const sel=el.querySelector('select'); let was=cur;
       sel.onchange=async()=>{ try{ await N.setSound({kind,id:sel.value}); was=sel.value; }catch(e){ sel.value=was; showToast('Could not change the sound. Try again.'); } }; };
