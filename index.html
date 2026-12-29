@@ -3907,8 +3907,8 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612282225';
-const APP_BUILD = 'Build 2026-12-28 22:25';
+const APP_BUILD_ID = '202612282237';
+const APP_BUILD = 'Build 2026-12-28 22:37';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
   { date:'2026-12-28', notes:['When a call is re-opened, everyone is told on their phone and in WhatsApp.'] },
@@ -3916,7 +3916,7 @@ const APP_CHANGELOG = [
   { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
   { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
   { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
-  { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
+  { date:'2026-12-28', notes:['When a member says a call is done, dispatchers get "Approval needed: Call #460 CC" (or CNC). If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
   { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
   { date:'2026-12-28', notes:['My Stats: the total on top now matches the charts, and the new year starts from zero on January 1.','Interesting: old call notes no longer show names, addresses or phone numbers.'] },
@@ -15311,8 +15311,7 @@ function _retryUnsyncedCompletions(){
 }
 // The server's repeat reminder (DoneReminder.gs) builds the same title: change both together.
 function _doneTitle(call,cq){
-  const bc='BC-'+String(cq.by||SESSION.unit||'').replace(/^BC-?/i,''), first=String(cq.name||'').trim().split(/\s+/)[0];
-  return `${first&&!/^BC-?\d/i.test(first)?first:bc} needs dispatcher: Call #${call.callNum||''} done`;
+  return `Approval needed: Call #${call.callNum||''} ${cq.outcome==='CNC'?'CNC':'CC'}`;
 }
 function _submitCompletionNotify(call){
   const id=call.id;
@@ -15321,8 +15320,8 @@ function _submitCompletionNotify(call){
   const _tl=cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
   // Admins + on-duty dispatchers (all dispatchers if nobody is on duty), one alert per person.
   const _cq=call.completionRequest||{};
-  // "Mike needs dispatcher: Call #459 done" (owner, Dec 28 2026). The BC number is in the message. A normal alert, even on an urgent call.
-  _notifyStaff(_doneTitle(call,_cq), ['BC-'+String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,''), _cq.outcome, _cq.note, _nWhat(call)].filter(Boolean).join(' · '), '/cobc-dispatch/?page=dispatch', _cq.by||SESSION.unit);
+  // "Approval needed: Call #460 CC" / "BC-46 is done. Tap to approve and close it" (owner, Dec 28 2026: the title must say something is needed). Normal sound.
+  _notifyStaff(_doneTitle(call,_cq), 'BC-'+String(_cq.by||SESSION.unit||'').replace(/^BC-?/i,'')+(_cq.outcome==='CNC'?(_cq.note?': '+String(_cq.note).replace(/[.\s]+$/,''):' could not complete it'):' is done')+'. Tap to approve and close it\n'+_nWhat(call), '/cobc-dispatch/?page=dispatch', _cq.by||SESSION.unit);
 }
 async function approveCallCompletion(id){
   const _c0=STATE.calls.find(c=>c.id===id);
