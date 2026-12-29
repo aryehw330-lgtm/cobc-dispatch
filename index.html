@@ -51,6 +51,7 @@ html.booting #loginShader{transition:opacity .6s ease!important;}
 /* Returning user (saved session): never paint the login screen at all — go straight
    to the app. Class is set synchronously below, before <body> parses. */
 html.has-session #login-screen{display:none!important;}
+html.wait-sa body{opacity:0!important;}   /* iPhone app: wait for the clock/bottom-bar sizes, see below */
 /* Dec 2026: iPhone date boxes ran past the screen edge (Call History). Let them shrink to fit,
    and let the quick-pick chips wrap instead of being cut off. */
 .input-group{min-width:0;}
@@ -131,6 +132,14 @@ select.eq-filter-select.cdd-on{display:none!important;}
   // Set has-session BEFORE the body parses so the login screen never flashes for
   // returning users (the CSS above hides it immediately).
   try{ var _s=JSON.parse(localStorage.getItem('cobc_session')||'null'); if(_s&&_s.unit&&_s.role) document.documentElement.classList.add('has-session'); }catch(e){}
+  /* iPhone app only (Dec 28 2026, owner's recording): the first drawing came before iPhone said how much room the clock and the
+     bottom bar need, so everything started under the clock and jumped into place. Keep it black until that arrives (about 2 frames;
+     never more than 1 s, and not when held sideways). */
+  try{ if(window.Capacitor&&Capacitor.getPlatform&&Capacitor.getPlatform()==='ios'&&window.innerWidth<=window.innerHeight){ var _de=document.documentElement,_sp=document.createElement('div'),_s0=Date.now();
+    _sp.style.cssText='position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top);visibility:hidden;pointer-events:none';
+    _de.classList.add('wait-sa'); _de.appendChild(_sp);
+    var _sw=function(){ var ok=true; try{ ok=_sp.offsetHeight>0||Date.now()-_s0>1000; }catch(e){} if(!ok) return setTimeout(_sw,8); _de.classList.remove('wait-sa'); _sp.remove(); };
+    _sw(); } }catch(e){ document.documentElement.classList.remove('wait-sa'); }
 </script>
 <script>
   // Remove the boot-suppression class once the app has had a chance to settle:
@@ -3898,10 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281949';
-const APP_BUILD = 'Build 2026-12-28 19:49';
+const APP_BUILD_ID = '202612282103';
+const APP_BUILD = 'Build 2026-12-28 21:03';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
   { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
   { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
   { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
