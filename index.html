@@ -3907,10 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612282221';
-const APP_BUILD = 'Build 2026-12-28 22:21';
+const APP_BUILD_ID = '202612282225';
+const APP_BUILD = 'Build 2026-12-28 22:25';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['When a call is re-opened, everyone is told on their phone and in WhatsApp.'] },
   { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.','iPhone app: the three loud sounds are now just for urgent calls.'] },
   { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
   { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
@@ -10027,13 +10028,23 @@ function renderHistoryDay() {
     </div>`;
   }).join('');
 }
+// Everyone is told a call is open again, phones and WhatsApp (owner, Dec 28 2026: a second "completed" out of nowhere looked weird).
+// Normal sound, also on an urgent call. If nobody is on it, it reaches everyone; otherwise their "updates" choice applies.
+function _tellReopened(call){
+  if(call.needsApproval || (call.isTest && call.type==='missing_person')) return false;
+  const on=_onCallNames(call), head=`Call #${call.callNum||''} re-opened`, tst=call.isTest?'🧪 TEST — ':'';
+  const who=on.length?'On call: '+_waJoinUnits(on):'Nobody is on it yet';
+  setTimeout(()=>{ try{ sendPush({target:'all',...(on.length?{category:'updates'}:{}),always:_callUnits(call).filter(u=>!_isInterstateUnit(u)),callId:call.id,title:tst+(_nUrgent(call)?'🚨 ':'')+head,body:[_nType(call),fmtLoc(call),who].filter(Boolean).join('\n'),url:'/cobc-dispatch/'}); }catch(e){} },0);
+  setTimeout(()=>{ try{ sendWA({target:'all',message:`*${tst}🔄 ${head}*\n${[_nType(call),fmtLoc(call)].filter(Boolean).join(' · ')}\n${who}`}); }catch(e){} },400);
+  return true;
+}
 // ── Re-open a completed/cancelled call from History — returns it to the active board ──
 function reopenCall(id){
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
   if(!['admin','dispatch'].includes(SESSION.role)) { showToast('Only dispatch can re-open calls'); return; }
-  if(!confirm(call.silent ? 'This was a Silent call.\n\nRe-opening makes it a normal call. If no one takes it, reminders go out to everyone.\n\nRe-open it?'
-    : 'Re-open this call? It will return to the active dispatch board.')) return;
+  if(!confirm(call.silent ? 'This was a Silent call.\n\nRe-opening makes it a normal call and tells everyone. If no one takes it, reminders go out.\n\nRe-open it?'
+    : 'Re-open this call?\n\nIt goes back on the board, and everyone is told on their phone and WhatsApp.')) return;
   call.status='open';
   call.completedAt=null; call.cancelledAt=null; call.activatedAt=null;
   // Start the waiting clock over: the reminder server times from publishedAt, and removes an open call with nobody on it
@@ -10041,9 +10052,10 @@ function reopenCall(id){
   call.rrLastSent=call.publishedAt=call.reopenedAt=Date.now(); call.waitAlertCount=0; call.silent=false;
   save(); firestoreUpsertCall(call);
   try { logCallEvent(call,'reopened',{dispatcher:SESSION.unit}); } catch(e){}
+  const _told=_tellReopened(call);
   renderCalls(); renderHome(); renderHistoryDay();
   try { renderMoreHistory(); } catch(e){}
-  showToast('🔄 Call re-opened');
+  showToast(_told?'🔄 Call re-opened. Everyone was told':'🔄 Call re-opened');
 }
 // ── Equipment-page Dispatch Call History (look up caller phone for overdue gear) ──
 function renderEqActivityHistory(){
@@ -17390,7 +17402,7 @@ async function _checkMissedAlerts(){
     if(!localStorage.getItem('cobc_fcm_token_'+SESSION.unit)) return;                          // phone not signed up for alerts
     if(Date.now()-_missedCheckAt<20000) return; _missedCheckAt=Date.now();
     const since=_missedTrackSince(), now=Date.now();
-    const sent=(STATE.calls||[]).filter(c=>c && c.publishedAt && !c.silent && !c.reopenedAt /* re-opening sends no alert, so nothing was missed */ && !(c.isTest && c.type==='missing_person')
+    const sent=(STATE.calls||[]).filter(c=>c && c.publishedAt && !c.silent && !c.reopenedAt /* the first alert was long ago; a re-open notice isn't counted as a missed call */ && !(c.isTest && c.type==='missing_person')
       && c.publishedAt>since && c.publishedAt<now-_MISSED_GRACE_MS && c.publishedAt>now-24*3600000);
     if(!sent.length){ _showMissedBanner([]); return; }
     const got=await _idbRecvCalls(); if(!got) return;   // can't read — say nothing rather than guess
