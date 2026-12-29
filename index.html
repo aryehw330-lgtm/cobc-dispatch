@@ -3566,7 +3566,7 @@ textarea.input{min-height:80px;resize:vertical;}
     <button type="button" onclick="coOpenScanner()" style="width:100%;margin-bottom:10px;padding:11px;background:#eef2f7;color:var(--navy);border:1.5px dashed var(--navy);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">📷 Scan another item</button>
     <div id="coModalLoggedRow" style="display:flex;align-items:center;gap:8px;background:#eef2f7;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--navy);"><span>👤</span><span id="coModalLoggedAs">Logged in as —</span></div>
     <div class="input-group" id="coModalForWrap" style="display:none;margin-bottom:8px;">
-      <label class="input-label" id="coModalForLbl">Who has it</label>
+      <label class="input-label" id="coModalForLbl">Who is signing in/out</label>
       <select class="input" id="coModalForUnit" onchange="updateCoModalForNote()"></select>
     </div>
     <div id="coModalForNote" style="display:none;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:8px 11px;margin-bottom:10px;font-size:12px;font-weight:700;color:#b45309;line-height:1.4;"></div>
@@ -3898,10 +3898,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281939';
-const APP_BUILD = 'Build 2026-12-28 19:39';
+const APP_BUILD_ID = '202612281949';
+const APP_BUILD = 'Build 2026-12-28 19:49';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
   { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
   { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
@@ -23686,7 +23687,7 @@ function openCheckout(row, defaultAction) {
     _forWrap.style.display='none';
     if(_forSel) _forSel.innerHTML='';
   }
-  { const lr=document.getElementById('coModalLoggedRow'); if(lr) lr.style.display=(_forWrap&&_forWrap.style.display==='block')?'none':'flex'; }   // the "Who has it" list already says it
+  { const lr=document.getElementById('coModalLoggedRow'); if(lr) lr.style.display=(_forWrap&&_forWrap.style.display==='block')?'none':'flex'; }   // the "Who is signing" list already says it
   updateCoModalForNote();
   renderCOModalList();
   showModal('checkoutModal');
@@ -23829,7 +23830,7 @@ function updateCoModalButtons(){
       }
     }
   }
-  { const t=document.getElementById('coModalTitle'); if(t) t.textContent=show==='in'?'Check In':show==='out'?'Check Out':'Check In / Out'; const l=document.getElementById('coModalForLbl'); if(l) l.textContent=show==='in'?'Who brought it back':'Who has it'; }
+  { const t=document.getElementById('coModalTitle'); if(t) t.textContent=show==='in'?'Check In':show==='out'?'Check Out':'Check In / Out'; const l=document.getElementById('coModalForLbl'); if(l) l.textContent=show==='in'?'Who is signing in':show==='out'?'Who is signing out':'Who is signing in/out'; }
   bIn.style.display  = show==='out' ? 'none' : 'block';
   bOut.style.display = show==='in'  ? 'none' : 'block';
   { const back=!hasCar&&nonCar.length>0&&nonCar.every(it=>it.status==='out'), homes=[...new Set(nonCar.map(it=>it.location))]; const forced=back&&show==='out';
