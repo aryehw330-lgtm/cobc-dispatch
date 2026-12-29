@@ -626,6 +626,9 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .btn-ghost.btn-primary,#callDetailModal .modal.dd-dark .btn-primary{background:linear-gradient(180deg,#3b82f6,#1d4ed8)!important;color:#fff!important;}
 .dd-waiver{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;background:rgba(230,196,99,.08);border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0 12px;color:#fff;}
 .dd-waiver b{color:#fbbf24;font-weight:800;} .dd-waiver b.ok{color:#4ade80;} .dd-waiver.ok{background:rgba(22,163,74,.1);border-color:rgba(74,222,128,.45);}
+.textok-btn{min-width:58px;min-height:44px;border-radius:10px;border:1.5px solid var(--border2,#ccc);background:transparent;color:var(--text);font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;}
+.textok-btn.on[data-v=yes]{background:#15803d;border-color:#15803d;color:#fff;}
+.textok-btn.on[data-v=no]{background:#475569;border-color:#475569;color:#fff;}
 .dd-waiver-t{display:block;font-size:12px;font-weight:600;opacity:.8;margin-top:2px;}
 .dd-waiver-btns{display:flex;gap:6px;flex-shrink:0;}
 .dd-mini{font:inherit;font-size:12.5px;font-weight:800;padding:7px 11px;border-radius:9px;border:1px solid rgba(230,196,99,.6);color:#f2d27a;background:rgba(230,196,99,.1);text-decoration:none;white-space:nowrap;cursor:pointer;}
@@ -2316,12 +2319,12 @@ textarea.input{min-height:80px;resize:vertical;}
               <button id="isSwitchBtn" style="flex-shrink:0;padding:11px 18px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="_isSwitch()">Turn on</button>
             </div>
           </div>
-          <!-- AUTOMATIC WAIVER TEXT (test app only for now) -->
+          <!-- AUTOMATIC TEXT TO CALLERS -->
           <div id="autoTextCard" hidden style="background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:14px;padding:16px;margin-bottom:12px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
               <div style="flex:1;min-width:0;">
-                <div style="font-size:15px;font-weight:800;color:#fff;">📝 Automatic Waiver Text <span id="autoTextState" style="font-size:12px;font-weight:700;color:var(--gold-light,#e6c463);">OFF</span></div>
-                <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.5;margin-top:2px;">ON: when a call goes out, the caller gets one text with the waiver link.</div>
+                <div style="font-size:15px;font-weight:800;color:#fff;">💬 Automatic Text to Callers <span id="autoTextState" style="font-size:12px;font-weight:700;color:var(--gold-light,#e6c463);">OFF</span></div>
+                <div style="font-size:12px;color:rgba(255,255,255,.6);line-height:1.5;margin-top:2px;">ON: when the first member is approved, the caller gets one text: how long the member will take, and the waiver link. Only if the caller said yes to texts.</div>
               </div>
               <button id="autoTextBtn" style="flex-shrink:0;padding:11px 18px;background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;" onclick="toggleAutoText()">Turn on</button>
             </div>
@@ -2986,6 +2989,14 @@ textarea.input{min-height:80px;resize:vertical;}
       <div class="input-group" style="margin-bottom:0;">
         <label class="input-label">Caller Phone</label>
         <input class="input" type="tel" id="callPhone" placeholder="Phone"/>
+      </div>
+    </div>
+    <!-- OK to text the caller? Shown only while an admin has the automatic text on (owner, Dec 29 2026) -->
+    <div id="textOkRow" hidden style="margin-bottom:10px;">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--text);line-height:1.3;">OK to text the caller?<div style="font-size:12px;font-weight:500;color:var(--text2);">Ask them: “Can we text you?”</div></div>
+        <button type="button" class="textok-btn" data-v="yes" onclick="_textOkTap('yes')" aria-pressed="false">Yes</button>
+        <button type="button" class="textok-btn" data-v="no" onclick="_textOkTap('no')" aria-pressed="false">No</button>
       </div>
     </div>
 
@@ -3907,10 +3918,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612282237';
-const APP_BUILD = 'Build 2026-12-28 22:37';
+const APP_BUILD_ID = '202612291509';
+const APP_BUILD = 'Build 2026-12-29 15:09';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-29', notes:['Admins: a new switch for an automatic text to the caller when a member is on the way. It is off for now.','Missing Person: after approval the call just goes out. To use the search map, open the call and tap Start the search.'] },
   { date:'2026-12-28', notes:['When a call is re-opened, everyone is told on their phone and in WhatsApp.'] },
   { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.','iPhone app: the three loud sounds are now just for urgent calls.'] },
   { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
@@ -11492,7 +11504,7 @@ function populateModels() {
 
 
 function clearNewCallForm() {
-  window._sendMode=''; window._oneTestCall=false; window._isLink=null; try{ updateDispatchBtn(); }catch(e){}
+  window._sendMode=''; window._oneTestCall=false; window._isLink=null; _textOkReset(); try{ updateDispatchBtn(); }catch(e){}
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
   const _cm=document.getElementById('carMake'); if(_cm){_cm.value=''; _cm.dataset.populated='';}
@@ -12418,6 +12430,7 @@ async function _createCallInner() {
   const call = {
     id:'C'+Date.now(),
     waiverCode:_newWaiverCode(),
+    textOk:_textOkValue(),
     callNum: _callNum,
     callNumPending: _callNumPending,
     isTest: !!(window._testMode || window._oneTestCall),
@@ -12473,6 +12486,7 @@ async function _createCallInner() {
   if(_silent) logCallEvent(call, 'completed', {outcome:'CC', silent:true, responders:(call.responders||[]).length, by:(call.responders||[]).map(r=>r.unit).join(','), durationMin:0});
   try{ _maybeSaveCustomCar(carMake, carModel, _usedOtherMake, _usedOtherModel); }catch(e){}
   window._ncFresh=true;   // sent: the next New Call starts empty
+  _textOkReset();
   hideModal('newCallModal');
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ updateCallZoneBadge(); }catch(e){}   // address is empty now: take down the last call's area label (owner, Dec 24 2026)
@@ -12971,7 +12985,7 @@ function approveWithdraw(callId, unit){
   try{ renderCallDetail(callId); }catch(e){}
   renderCalls(); renderHome();
   showToast('✅ BC-'+u+' removed from call');
-  if(call.responders.length<_was) _waOff(call,u);
+  if(call.responders.length<_was){ _waOff(call,u); _callerWasTold(call); }
   setTimeout(()=>{ try{ sendPush({target:'unit',unit:u,title:`✓ You're off Call #${call.callNum||''}`,body:'Dispatch approved your request.',url:'/cobc-dispatch/'}); }catch(e){} },0);
 }
 // Dispatch says no: they stay on the call, the request is cleared, and they are told (owner, Dec 23 2026).
@@ -13021,7 +13035,7 @@ function removeApprovedResponder(callId, unit) {
     const _was=call.responders.length;
     call.responders=call.responders.filter(r=>String(r.unit)!==String(unit));
     if(!call.responders.length && !call.pendingResponders?.length) call.status='open';
-    if(call.responders.length<_was) _waOff(call,unit);
+    if(call.responders.length<_was){ _waOff(call,unit); _callerWasTold(call); }
     logCallEvent(call,'responder_removed',{responder:unit,removedBy:SESSION.unit});
     save(); firestoreUpsertCall(call); renderCalls(); renderHome();
     hideModal('callDetailModal');
@@ -14328,8 +14342,19 @@ function _waiverUrl(c){
   if(c.callNum) q.push('call='+encodeURIComponent(c.callNum));
   return WAIVER_URL+(q.length?'?'+q.join('&'):'');
 }
-// The server texts the caller this call's waiver link by itself, once, when the call goes out (functions-auth/autoText.js). TEST app only until the owner says so.
-const AUTO_TEXT_ON=IS_TEST_APP;
+// The server texts the caller by itself, once, when the first member is approved: the member's time + this call's waiver link (functions-auth/autoText.js). Off until an admin turns it on.
+const AUTO_TEXT_ON=true;
+// New Call: "OK to text the caller?" (owner, Dec 29 2026). Not answered = no text. A Yes counts only for the phone number it was given for.
+let _textOk='', _textOkPh='';
+const _textOkDigits=()=>_rcDigits((document.getElementById('callPhone')||{}).value||'');
+function _textOkPaint(){ const r=document.getElementById('textOkRow'); if(!r) return; r.hidden=!(AUTO_TEXT_ON&&window._autoText);
+  r.querySelectorAll('.textok-btn').forEach(b=>{ const on=b.dataset.v===_textOk; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); }); }
+function _textOkTap(v){ _textOk=_textOk===v?'':v; _textOkPh=_textOkDigits(); _textOkPaint(); }   // tap again to clear
+function _textOkReset(){ _textOk=_textOkPh=''; _textOkPaint(); }
+function _textOkValue(){ return AUTO_TEXT_ON && window._autoText && _textOk && (!_textOkPh || _textOkPh===_textOkDigits()) ? _textOk : null; }
+// The caller was told somebody is coming, and now nobody is on the call: tell whoever took that member off.
+function _callerWasTold(call){ const w=AUTO_TEXT_ON&&call&&call.waiverText;
+  if(w && w.state!=='failed' && ['open','active'].includes(call.status) && !(call.responders||[]).some(r=>r&&!r.observerOnly)) setTimeout(()=>_requestTakenPopup('Please call the caller','They were told a member is on the way, and nobody is on Call #'+(call.callNum||'')+' now.'),300); }
 function _waiverTextLine(c){   // what really happened to that text, or nothing
   const w=AUTO_TEXT_ON&&c&&c.waiverText; if(!w||!w.at||_waiverSigned(c)) return ''; const t=new Date(w.at).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
   return w.state==='sent'?'Text sent · '+t:w.state==='failed'?'Text didn\'t go through':w.state==='unsure'?'Text may not have gone through':'';
@@ -14595,7 +14620,7 @@ async function _mpApprove(id){
   showToast('✅ Approved — sent out as call #'+(c.callNum||''));
   _mpPush([intake], (c.isTest?'🧪 TEST — ':'')+'✅ Missing Person sent out · Call #'+(c.callNum||''),
     (c.address?c.address+' · ':'')+'Approved by BC-'+_normU(SESSION.unit), c.id);
-  if(!c.isTest && typeof cmOfferSearch==='function') setTimeout(()=>{ try{ cmOfferSearch(c.id); }catch(e){} },600);
+  // Owner, Dec 29 2026: no "Start the search now?" question here. The button on the call stays for a big search.
 }
 async function _mpReject(id){
   const call=(STATE.calls||[]).find(c=>c.id===id); if(!call) return;
@@ -24603,12 +24628,12 @@ function subscribeAppFlags(){
     });
   }catch(e){ console.warn('appFlags sub:', e); }
 }
-// Admin on/off switch: the server texts the caller the waiver link when a call goes out.
-function _autoTextPaint(){ const c=document.getElementById('autoTextCard'); if(c) c.hidden=!AUTO_TEXT_ON; const t=document.getElementById('autoTextState'), b=document.getElementById('autoTextBtn'); if(t) t.textContent=window._autoText?'ON':'OFF'; if(b) b.textContent=window._autoText?'Turn off':'Turn on'; }
+// Admin on/off switch: the server texts the caller when the first member is approved.
+function _autoTextPaint(){ _textOkPaint(); const c=document.getElementById('autoTextCard'); if(c) c.hidden=!AUTO_TEXT_ON; const t=document.getElementById('autoTextState'), b=document.getElementById('autoTextBtn'); if(t) t.textContent=window._autoText?'ON':'OFF'; if(b) b.textContent=window._autoText?'Turn off':'Turn on'; }
 async function toggleAutoText(){
   if((SESSION.role||'')!=='admin'){ showToast('Admin only'); return; }
-  const on=!window._autoText; if(!confirm(on?'Text every new caller the waiver link by itself?':'Stop the automatic waiver text?')) return;
-  try{ await firebase.firestore().collection('config').doc('appFlags').set({autoWaiver:on},{merge:true}); window._autoText=on; _autoTextPaint(); showToast(on?'✅ Automatic waiver text is on':'Automatic waiver text is off'); }
+  const on=!window._autoText; if(!confirm(on?'Turn on automatic texts to callers?\n\nWhen the first member is approved, the caller gets one text with the time and the waiver link. Only callers who said yes.':'Stop the automatic texts to callers?')) return;
+  try{ await firebase.firestore().collection('config').doc('appFlags').set({autoWaiver:on},{merge:true}); window._autoText=on; _autoTextPaint(); showToast(on?'✅ Automatic texts are on':'Automatic texts are off'); }
   catch(e){ console.warn('auto text switch',e); showToast('⚠️ Not saved — check your connection and try again'); }
 }
 // Admin on/off switch for the dispatcher chat (hides it on every phone; messages are kept).
