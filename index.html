@@ -3907,10 +3907,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612282103';
-const APP_BUILD = 'Build 2026-12-28 21:03';
+const APP_BUILD_ID = '202612282212';
+const APP_BUILD = 'Build 2026-12-28 22:12';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.'] },
   { date:'2026-12-28', notes:['iPhone app: opens cleanly, without the screen jumping into place.'] },
   { date:'2026-12-28', notes:['Equipment: the name box now says "Who is signing in" or "Who is signing out".'] },
   { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
@@ -11222,11 +11223,23 @@ async function _liveEta(call, pt, exact){
   return { mins:i.mins, traffic:i.traffic, distText:i.distText, old:from.old };
 }
 // Cards: Google is asked when the card shows, then again after 10 min or 2 miles. Daily limit for calls you haven't opened.
+// Once somebody is on the call it is NOT asked again for people who aren't on it (owner, Dec 28 2026: save lookups). They still get
+// their first real time; a new address, or a call for backup nobody new has answered yet, turns it back on; and opening the call or Respond always gets the real time.
+function _wantsMore(call){   // backup asked for (waiting or approved) or "Ask for one more", and nobody new approved since
+  const at=b=>Number(b&&(b.approvedAt||b.time))||0, last=Math.max(0,Number(call.oneMoreAt)||0,...[...(call.backupRequests||[]),...(call.pendingBackups||[])].map(at));
+  return last>0 && !(call.responders||[]).some(r=>r && !r.observerOnly && Math.max(Number(r.approvedAt)||0,Number(r.assignedAt)||0,Number(r.time)||0)>last);
+}
+function _etaCardDone(call){
+  if(!(call.responders||[]).length || _wantsMore(call)) return false;
+  const me=_normUnit((SESSION&&SESSION.unit)||''), on=a=>(a||[]).some(r=>_normUnit((r&&r.unit)||r||'')===me);
+  return !on(call.responders) && !on(call.pendingResponders);
+}
 const _cardAsked = {};
 function _cardMayAsk(call){
   const last=_cardAsked[call.id]||0, e=_callEtaOf(call.id), moved=_callEta[call.id]&&!e || e&&_myLoc&&_haversineMi(e.lat,e.lng,_myLoc.lat,_myLoc.lng)>2;
   if(document.visibilityState!=='visible') return false;
   if(last && !moved && Date.now()-last<600000) return false;
+  if((last||e) && !(_callEta[call.id]&&!e) && _etaCardDone(call)) return false;
   if(_etaWantFor(call)) return true;
   try{ const d=new Date().toDateString(), k=JSON.parse(localStorage.getItem('cobc_cardEta')||'{}'), n=k.d===d?k.n:0; if(n>=25) return false; localStorage.setItem('cobc_cardEta',JSON.stringify({d,n:n+1})); }catch(e){}
   return true;
@@ -16344,6 +16357,7 @@ function resendCallAlert(id, btn) {
   if(_going.length){
     if(btn){ btn.disabled=true; const _o=btn.innerHTML; btn.innerHTML='👥 Sent'; setTimeout(()=>{ btn.disabled=false; btn.innerHTML=_o; }, 2500); }
     window._oneMoreAt=window._oneMoreAt||{}; if(Date.now()-(_oneMoreAt[id]||0)<10000) return; _oneMoreAt[id]=Date.now();
+    call.oneMoreAt=Date.now(); try{ _callFieldsUpdate(call,{oneMoreAt:call.oneMoreAt}); }catch(e){}   // members' cards ask Google for their time again
     sendPush({ target:'all', category:'backup', always:_callUnits(call), title:`Call #${call.callNum||''} | Anyone to back up?`,
       body:[_nType(call), fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'), url:'/cobc-dispatch/', callId:call.id,
       waChat: WA_GROUP_ID, waText:`*Anyone available to back up call #${call.callNum||''}?*\nOn call: ${_waJoinUnits(_going)}` });
