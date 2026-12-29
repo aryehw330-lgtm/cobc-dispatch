@@ -1373,7 +1373,7 @@ textarea.input{min-height:80px;resize:vertical;}
   <div style="flex: 1; height: 1px; background: rgba(255,255,255,0.2);"></div>
 </div>
     <label class="lv2-label" for="loginUnit">BC number</label>
-    <input class="login-input" id="loginUnit" type="text" inputmode="numeric" placeholder="Unit number" autocomplete="off"/>
+    <input class="login-input" id="loginUnit" type="text" oninput="_practiceTyped(this)" inputmode="numeric" placeholder="Unit number" autocomplete="off"/>
     <label class="lv2-label" for="loginPass">PIN</label>
     <input class="login-input" id="loginPass" type="password" inputmode="numeric" placeholder="Your PIN" autocomplete="off"/>
     <button class="login-btn" id="loginBtn" onclick="doLogin()">Sign In</button>
@@ -3898,10 +3898,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612281850';
-const APP_BUILD = 'Build 2026-12-28 18:50';
+const APP_BUILD_ID = '202612281939';
+const APP_BUILD = 'Build 2026-12-28 19:39';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-28', notes:['A practice sign-in for the app store reviewers, with sample calls only. Nothing changes for members.'] },
   { date:'2026-12-28', notes:['When a member says a call is done, dispatchers see who needs them, like "Mike needs dispatcher: Call #459 done". If nobody answers, the dispatcher on duty gets a reminder every 3 minutes.','New iPhone app: only urgent calls come as Time Sensitive. Pick your own sound in Settings, Notifications.','Android app 1.5.0 and up: urgent calls have their own siren. To change it: phone Settings, Apps, COBC Dispatch, Notifications, COBC urgent calls, Sound.'] },
   { date:'2026-12-28', notes:['On dispatch duty: the app starts on Dispatch, and tapping any call notification opens Dispatch. Off duty: a request to approve opens Dispatch, other calls open Open Calls.','The location question no longer pops up in the middle of the notification test.'] },
   { date:'2026-12-28', notes:['My Stats: Call History now shows every call you went on since 2021.','Admins, in Admin Stats: By Day shows which members went out on any day. Speed compares members by call type. Vehicles shows every call each truck and car went on.'] },
@@ -4206,6 +4207,30 @@ document.addEventListener('touchstart', function(e) {
 // "COBC Dispatch Test" Firebase project, its own sign-in, its own push server (no WhatsApp)
 // and a small test roster. Nothing done in the test app reaches the live app or members.
 const IS_TEST_APP = /^cobc-dispatch-test\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+// Practice login (Dec 28 2026): BC-9001 is for Apple's and Google's reviewers (9000 = Google's old number). It never opens the real app: typing it goes to the
+// practice site (made-up calls and people), which then says "Practice mode" instead of "TEST APP".
+const PRACTICE_URL='https://cobc-dispatch-test.web.app/cobc-dispatch/?practice=1', LIVE_URL='https://aryehw330-lgtm.github.io/cobc-dispatch/';
+const IS_PRACTICE = IS_TEST_APP && (()=>{ try{ if(/[?&]practice=1/.test(location.search)) localStorage.setItem('cobc_practice','1'); return localStorage.getItem('cobc_practice')==='1'; }catch(e){ return false; } })();
+function _practiceTyped(el){ if(!IS_TEST_APP && /^(BC-?)?900[01]$/i.test(String(el.value||'').trim())){ el.value=''; location.href=PRACTICE_URL; } }
+// Sample calls for the practice login, public buildings only. Put back whenever they are missing, closed or more than an hour old.
+function _practiceCalls(){
+  const t=setInterval(async()=>{ try{
+    if(!SESSION || !/9001$/.test(SESSION.unit||'') || !firebase.auth().currentUser) return;
+    clearInterval(t);
+    const col=firebase.firestore().collection('calls'), n=Date.now(), M=60000;
+    const R=(unit,name,eta)=>({unit,name,phone:'2015550100',eta,vehicles:[],notes:'',time:n-4*M,status:'enroute',approved:true});
+    const C=(k,num,type,address,town,ago,x)=>({id:'PRAC'+k,callNum:num,type,address,town,caller:'Sample Caller',phone:'2015550123',priority:'normal',notes:'',status:'open',createdAt:n-ago*M,publishedAt:n-ago*M,updatedAt:n,rrLastSent:n,rrCount:1,responders:[],pendingResponders:[],rejectedResponders:[],createdBy:'BC-901',...x});
+    const done=(d,x)=>({status:'done',completedAt:n-d*1440*M+40*M,completedBy:'BC-901',closedBy:'BC-901',completionOutcome:'CC',...x});
+    const list=[C(1,101,'jump_start','840 Teaneck Road, Teaneck, NJ','',4,{notes:'Car is in the parking lot'}),
+      C(2,102,'flat_tire_spare','50 West Clinton Avenue, Bergenfield, NJ','',12,{status:'active',activatedAt:n-9*M,notes:'Has a spare',responders:[R('BC-901','Mike Sample',6),R('BC-904','Sarah Demo',11)]}),
+      C(3,98,'jump_start','10-01 Fair Lawn Avenue, Fair Lawn, NJ','',1440,done(1,{responders:[R('BC-907','Adam Practice',8)]})),
+      C(4,97,'flat_tire_spare','840 Teaneck Road, Teaneck, NJ','',2880,done(2,{responders:[R('BC-905','Josh Sample',10)]})),
+      C(5,96,'flood','50 West Clinton Avenue, Bergenfield, NJ','',4320,done(3,{responders:[R('BC-901','Mike Sample',12)]}))];
+    for(const c of list){ const d=(await col.doc(c.id).get()).data();
+      if(!d || (c.status!=='done' && (!/open|active/.test(d.status) || n-(d.createdAt||0)>60*M))) await col.doc(c.id).set(c); }
+  }catch(e){ console.warn('practice calls',e&&e.message); clearInterval(t); } },1000);
+}
+function _leavePractice(){ try{ localStorage.removeItem('cobc_practice'); }catch(e){} location.href=LIVE_URL; }
 const FCM_CONFIG = IS_TEST_APP ? {
   apiKey: "AIzaSyDjl4U4K-jhfHqnt26lTxTv8guH0TRQyw4",
   authDomain: "cobc-dispatch-test.firebaseapp.com",
@@ -5346,7 +5371,7 @@ function conditionFromSheet(s){return s||'OK';}
 // Test app: the equipment / member sheet is REAL, so the test app never talks to it.
 const EQ_SCRIPT_URL=IS_TEST_APP ? 'https://test-app.invalid/' : 'https://script.google.com/macros/s/AKfycbwjnEHbt8v1aVKUO7361uc8XTodz5yBWGKoRgQ3H26UFOJeAQarVQAGaEuYj277Ed14rw/exec';
 // Test roster (test app only): you as admin + the test member BC-999 + a pretend dispatcher.
-const TEST_ROSTER=[
+const TEST_ROSTER=IS_PRACTICE ? [['9001','Sample','Dispatcher','Dispatch'],['901','Mike','Sample','Member, Dispatch'],['902','Rachel','Example','Member'],['903','David','Practice','Member, Dispatch'],['904','Sarah','Demo','Member'],['905','Josh','Sample','Member'],['906','Leah','Example','Member'],['907','Adam','Practice','Member'],['908','Dina','Demo','Member']].map(m=>({unit:'BC-'+m[0],first:m[1],last:m[2],role:m[3]})) : [
   {unit:'BC-38', first:'Aryeh', last:'Wizman', role:'Admin, Dispatch'},
   {unit:'BC-999', first:'Test', last:'Member', role:'Member'},
   {unit:'BC-998', first:'Test', last:'Dispatcher', role:'Dispatch'}
@@ -5380,7 +5405,7 @@ function sheetGET(params={}){
 // No Content-Type header on POST — keeps it a "simple request" and avoids CORS preflight
 // (Apps Script ignores OPTIONS preflight; removing Content-Type skips it entirely)
 function sheetPOST(body){
-  if(IS_TEST_APP){ try{ showToast('🧪 Test app: equipment and member-sheet changes are turned off'); }catch(e){} return Promise.resolve({success:false, testApp:true, error:'Test app: read-only'}); }
+  if(IS_TEST_APP){ try{ showToast(IS_PRACTICE?'Practice mode: equipment changes are not saved':'🧪 Test app: equipment and member-sheet changes are turned off'); }catch(e){} return Promise.resolve({success:false, testApp:true, error:'Test app: read-only'}); }
   // Equipment check-in/out: store it on the phone BEFORE sending (resent next open if the app is
   // closed mid-save), and use keepalive so the send can finish after the app closes.
   const _isEq = _EQ_WRITE_ACTIONS.has(body&&body.action);
@@ -5744,7 +5769,7 @@ async function loadInventoryFromSheet(forceRefresh=false){
       if(invData&&invData.authRequired) window._invNeedsAuth=true;   // reload as soon as sign-in is ready
       window._invRetry=(window._invRetry||0)+1;
       if(window._invRetry<=60) setTimeout(()=>{ try{ loadInventoryFromSheet(true); }catch(e){} }, window._invRetry<=12?5000:30000);
-      if(sub) sub.textContent='Waiting for sign-in…';
+      if(sub) sub.textContent=(IS_PRACTICE?'':'Waiting for sign-in…');
       return;
     }
     window._invRetry=0;
@@ -27692,11 +27717,13 @@ function fmtMemberBadgeD(memberStr) {
 <script>
 // TEST APP banner (Dec 2026) - always visible so the test app is never mistaken for the real one.
 (function(){ try{ if(typeof IS_TEST_APP==='undefined' || !IS_TEST_APP) return;
-  document.title='COBC TEST';
+  document.title=IS_PRACTICE?'COBC Practice':'COBC TEST';
   var b=document.createElement('div'); b.id='testAppBanner';
-  b.textContent='🧪 TEST APP — not real calls';
-  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:1500;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;background:#dc2626;color:#fff;font:800 11px/1.2 -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.5px;pointer-events:none;';
+  b.textContent=IS_PRACTICE?'Practice mode · sample calls only':'🧪 TEST APP — not real calls';
+  b.style.cssText='position:fixed;left:0;right:0;top:0;z-index:1500;padding:calc(env(safe-area-inset-top) + 2px) 0 2px;background:'+(IS_PRACTICE?'#1d4ed8':'#dc2626')+';color:#fff;font:800 11px/1.2 -apple-system,system-ui,sans-serif;text-align:center;letter-spacing:.5px;pointer-events:none;';
   document.body.appendChild(b);
+  if(IS_PRACTICE){ _practiceCalls(); var u=document.getElementById('loginUnit'), h=document.querySelector('#login-screen .lv2-help'); if(u&&!u.value) u.value='9001';
+    if(h) h.innerHTML='Practice mode: enter the practice PIN. <a href="#" onclick="_leavePractice();return false" style="color:#fff;font-weight:800;">Go to the real app</a>'; }
 }catch(e){} })();
 </script>
 </body>
