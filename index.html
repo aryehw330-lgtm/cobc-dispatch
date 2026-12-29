@@ -626,7 +626,9 @@ textarea.input{min-height:80px;resize:vertical;}
 #callDetailModal .modal.dd-dark .btn-ghost.btn-primary,#callDetailModal .modal.dd-dark .btn-primary{background:linear-gradient(180deg,#3b82f6,#1d4ed8)!important;color:#fff!important;}
 .dd-waiver{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:700;background:rgba(230,196,99,.08);border:1px solid rgba(230,196,99,.45);border-radius:12px;padding:8px 8px 8px 12px;margin:8px 0 12px;color:#fff;}
 .dd-waiver b{color:#fbbf24;font-weight:800;} .dd-waiver b.ok{color:#4ade80;} .dd-waiver.ok{background:rgba(22,163,74,.1);border-color:rgba(74,222,128,.45);}
-.textok-btn{min-width:50px;min-height:34px;padding:0 10px;border-radius:10px;border:1.5px solid #94a3b8;background:transparent;color:var(--text);font-size:14px;font-weight:800;font-family:inherit;cursor:pointer;}
+#textOkRow{box-sizing:border-box;padding:3px 4px 3px 9px;border-radius:10px;border:1.5px solid #94a3b8;}   /* plain outlined box as wide as the ones around it; Yes / No fill the rest (owner, Dec 29 2026) */
+.textok-btn{position:relative;flex:1;min-width:42px;min-height:27px;padding:0 8px;border-radius:7px;border:1.5px solid #94a3b8;background:transparent;color:var(--text);font-size:13px;font-weight:800;font-family:inherit;cursor:pointer;}
+.textok-btn::after{content:"";position:absolute;inset:-9px -3px;}   /* small to look at, still easy to tap */
 .textok-btn.on[data-v=yes]{background:#15803d;border-color:#15803d;color:#fff;}
 .textok-btn.on[data-v=no]{background:#475569;border-color:#475569;color:#fff;}
 .dd-waiver-t{display:block;font-size:12px;font-weight:600;opacity:.8;margin-top:2px;}
@@ -2999,8 +3001,8 @@ textarea.input{min-height:80px;resize:vertical;}
     <div id="repeatCallerBox" style="display:none;margin-bottom:10px;"></div>
     <!-- OK to text the caller? Shown only while an admin has the automatic text on (owner, Dec 29 2026) -->
     <div id="textOkRow" hidden style="margin-bottom:10px;">
-      <div style="display:flex;align-items:center;gap:8px;">
-        <div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--text);line-height:1.3;">OK to text the caller?</div>
+      <div style="display:flex;align-items:center;gap:6px;">
+        <div style="min-width:0;margin-right:4px;white-space:nowrap;font-size:13px;font-weight:700;color:var(--text);line-height:1.3;">💬 OK to text the caller?</div>
         <button type="button" class="textok-btn" data-v="yes" onclick="_textOkTap('yes')" aria-pressed="false">Yes</button>
         <button type="button" class="textok-btn" data-v="no" onclick="_textOkTap('no')" aria-pressed="false">No</button>
       </div>
@@ -3917,10 +3919,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612291513';
-const APP_BUILD = 'Build 2026-12-29 15:13';
+const APP_BUILD_ID = '202612291559';
+const APP_BUILD = 'Build 2026-12-29 15:59';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-29', notes:['Your ETA no longer gets stuck on "…". If your phone is slow to give your location, you see a time with ~ (a guess) from your last spot, or "No location", and it keeps trying by itself.'] },
   { date:'2026-12-29', notes:['Admins: a new switch for an automatic text to the caller when a member is on the way. It is off for now.','Missing Person: after approval the call just goes out. To use the search map, open the call and tap Start the search.'] },
   { date:'2026-12-28', notes:['When a call is re-opened, everyone is told on their phone and in WhatsApp.'] },
   { date:'2026-12-28', notes:['Urgent calls: the siren plays only when the call goes out and on its reminders. Everything else uses your normal sound.','Urgent calls nobody has answered now go out again every minute.','iPhone app: the three loud sounds are now just for urgent calls.'] },
@@ -10571,10 +10574,10 @@ function _callCardHTMLInner(call, mini=false) {
   const statusColors={open:'var(--amber)',active:'var(--green)',done:'var(--text3)',draft:'var(--purple)'};
   const sc = _sceneStatusLabel(call)==='FINISHED'?'#4ade80':(statusColors[_shownStatus(call)]||'var(--text3)');
   const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:none;"><span id="card-eta-${call.id}" style="display:none;"></span></span>`;
-  const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1em;height:1em;line-height:1;overflow:visible;margin:0 .1em;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span></div>`;
+  const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1.4em;height:1em;line-height:1;overflow:visible;text-align:center;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span></div>`;
   // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
   const _hand=(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)));   // signed: the hand replaces the dot and the row is a touch smaller, so it never wraps and moves the buttons (Dec 25 2026)
-  const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:${_hand?3:6}px;white-space:nowrap;margin-left:auto;${_hand?'font-size:.94em;':''}"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1em;height:1em;line-height:1;overflow:visible;margin:0 .1em;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span>`;
+  const cornerNumHTML = `<span style="display:inline-flex;align-items:center;gap:${_hand?3:6}px;white-space:nowrap;margin-left:auto;${_hand?'font-size:.94em;':''}"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1.4em;height:1em;line-height:1;overflow:visible;text-align:center;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span>`;
   const etaWrap = '';
   const carInfo = (call.carMake && !['lockout','missing_person'].includes(call.type)) ? `${[call.carYear,call.carMake,call.carModel,call.carTrim,call.carColor].filter(Boolean).join(' ')}` : '';
   // Boost calls: show the vehicle inline next to the call type after a small dash
@@ -10724,12 +10727,19 @@ function _callCardHTMLInner(call, mini=false) {
 let _myLoc = null;           // { lat, lng, ts, acc }
 // One fresh location for every ETA (Dec 17 2026): a phone that was in a pocket kept its old spot and
 // showed the drive time from miles back. ts = when the phone really took the fix, not when we got it.
-let _locStale = false, _locAsk = null, _locFailAt = 0;
+let _locStale = false, _locAsk = null, _locFailAt = 0, _locRetryT = null;
+// The phone gave no fresh spot (Dec 29 2026: cards sat on "…"). Say so on the cards and keep trying by itself.
+function _locNoFix(){
+  _locFailAt=Date.now(); clearTimeout(_locRetryT);
+  const again=()=>{ if(document.visibilityState==='visible' && _locStale) _freshLoc().then(()=>{ try{ fillCardETAs(); }catch(e){} }); };
+  _locRetryT=setTimeout(again,20000);
+}
+function _locGuess(){ return !!(_locStale && _locFailAt && _myLoc && Date.now()-_myLoc.ts<600000); }   // last spot under 10 min old: usable, shown with "~"
 function _setLoc(pos){
   const now=Date.now(), t=Number(pos.timestamp)||0, ts=(t>now||t<now-86400000)?now:t, acc=Number(pos.coords.accuracy)||0;
   if(_myLoc && (ts<_myLoc.ts || (acc>1000 && (_myLoc.acc||0)<acc && ts-_myLoc.ts<60000))) return _myLoc;   // older or much rougher than what we have
   _myLoc={ lat:pos.coords.latitude, lng:pos.coords.longitude, ts, acc };
-  if(now-ts<90000) _locStale=false;
+  if(now-ts<90000){ _locStale=false; _locFailAt=0; clearTimeout(_locRetryT); }
   return _myLoc;
 }
 function _freshLoc(maxAge){
@@ -10739,9 +10749,10 @@ function _freshLoc(maxAge){
   if(_locAsk) return _locAsk;
   const usable=()=>_myLoc && Date.now()-_myLoc.ts<600000 ? Object.assign({old:Date.now()-_myLoc.ts>120000},_myLoc) : null;
   if(!navigator.geolocation || _locPref().s!=='yes') return Promise.resolve(usable());
-  _locAsk=new Promise(res=>{
-    navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); _locStale=false; _locFailAt=0; res(_myLoc); }, err=>{ _locFailAt=Date.now(); _locDenied(err); res(usable()); }, { enableHighAccuracy:true, maximumAge:10000, timeout:8000 });
-    setTimeout(()=>res(usable()),9500);
+  let done=false;
+  _locAsk=new Promise(ok=>{ const res=v=>{ done=true; ok(v); };
+    navigator.geolocation.getCurrentPosition(pos=>{ _setLoc(pos); const late=!_locAsk; _locStale=false; _locFailAt=0; clearTimeout(_locRetryT); res(_myLoc); if(late) try{ fillCardETAs(); }catch(e){} }, err=>{ _locNoFix(); _locDenied(err); res(usable()); }, { enableHighAccuracy:true, maximumAge:10000, timeout:8000 });
+    setTimeout(()=>{ if(!done){ _locNoFix(); res(usable()); } },9500);
   }).then(l=>{ _locAsk=null; return l; });
   return _locAsk;
 }
@@ -11323,18 +11334,19 @@ async function fillCardETAs() {
         const _ce = _callEtaFresh(call.id);
         const _real = !!_ce && !_locStale;
         if (!_real && !_locStale && !_callEtaBusy[call.id] && _cardMayAsk(call)) _callEtaFetch(call, pt);
-        const _wait = _locStale || (_callEtaBusy[call.id] && !_callEtaDone[call.id] && !_ownFactor(call.id));   // the real time is on its way: no guess first
+        const _guess = _locGuess();   // no fresh spot: last one, marked ~
+        const _wait = (_locStale && !_guess) || (_callEtaBusy[call.id] && !_callEtaDone[call.id] && !_ownFactor(call.id));   // the real time is on its way: no guess first
         // No guessed minutes any more: until Google's live-traffic time is in, show the
         // distance (as the crow flies). Then the real drive time, same as inside the call.
         if (!_real) {
           // Free estimate: my road time (OSRM) × this call's traffic calibration.
-          const _est = _wait ? null : _cardEstFresh(call.id);
+          const _est = _wait ? null : (_guess && _ce) || _cardEstFresh(call.id);
           if (!_est && !_wait) _cardEstFetch(call, pt);
           const em = _est ? _est.mins : null;
           const ec = em==null?'#374151':em<=5?'#15803d':em<=12?'#92400e':'#374151';
           const ebg= em==null?'#f3f4f6':em<=5?'#dcfce7':em<=12?'#fef3c7':'#f3f4f6';
           span.style.cssText += `background:${ebg};color:${ec};text-shadow:none;font-weight:700;`;   // crisp text on the light pill (owner, Dec 10 2026)
-          span.textContent = em==null ? 'Your ETA: …' : _ownFactor(call.id) ? `Your ETA: ${em}m` : `Your ETA: ~${em}m`;
+          span.textContent = em==null ? (_locStale && _locFailAt && !_guess ? 'No location' : 'Your ETA: …') : _ownFactor(call.id) && !_guess ? `Your ETA: ${em}m` : `Your ETA: ~${em}m`;
         } else {
           const gm = _ce.mins;
           const gc = gm<=5?'#15803d':gm<=12?'#92400e':'#374151';
