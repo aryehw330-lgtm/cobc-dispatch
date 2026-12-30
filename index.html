@@ -534,6 +534,13 @@ textarea.input{min-height:80px;resize:vertical;}
 
 /* Modals: GPU layer so sheet animations run on compositor thread */
 .modal-overlay{will-change:transform;}
+.mp-meet{display:block;font-size:13px;font-weight:800;letter-spacing:.3px;color:#fecaca;line-height:1.3;}
+#mpModal{z-index:1100;}
+.mpn{border:2px solid #dc2626;border-radius:18px;background:linear-gradient(160deg,#5a1010,#2a0808);padding:14px;margin-bottom:12px;color:#fff;}
+.mpn-r{padding:8px 0;border-top:1px solid rgba(255,255,255,.12);}
+.mpn-r span{display:block;font-size:12.5px;color:#e5b8b8;}.mpn-r b{font-size:16px;overflow-wrap:anywhere;white-space:pre-line;}
+.mp-go{width:100%;border:none;border-radius:13px;padding:15px 12px;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;background:#dc2626;color:#fff;}
+.mp-go:disabled{opacity:.6;}
 .call-card{padding:2px 4px 5px;margin-bottom:10px;box-shadow:var(--shadow);border-left:4px solid var(--border);position:relative;}
 .call-card.open{border-left-color:var(--amber);}
 .call-card.active{border-left-color:var(--green);}
@@ -1558,6 +1565,7 @@ textarea.input{min-height:80px;resize:vertical;}
       </div>
 
       <!-- Stats stacked left + On Duty card right — same height row -->
+      <div id="mpNotesDispatch"></div>
       <div id="ds-pending-card" style="display:none;"></div>
       <div id="dsTopRow" style="display:flex;gap:8px;align-items:stretch;margin-bottom:12px;">
         <!-- Open / Active / Pending stacked vertically -->
@@ -2232,7 +2240,7 @@ textarea.input{min-height:80px;resize:vertical;}
           <div class="section-label">Missing Person</div>
           <div style="background:linear-gradient(135deg,rgba(30,58,95,.4),rgba(59,130,246,.15));border:1px solid rgba(96,165,250,.4);border-radius:14px;padding:16px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:12px;">
             <div style="flex:1;min-width:0;font-size:13px;color:rgba(255,255,255,.8);line-height:1.5;">Run a search with a live map of everyone on it.</div>
-            <button onclick="openMissingPersonAdmin()" style="flex-shrink:0;padding:12px 16px;background:#b91c1c;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">🔍 Start a search</button>
+            <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;"><button onclick="openMissingPersonAdmin()" style="flex-shrink:0;padding:12px 16px;background:#b91c1c;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;">🔍 Start a search</button><button onclick="_mpPastNotes()" style="padding:9px 16px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;">Closed notes</button></div>
           </div>
         </div>
 
@@ -2297,6 +2305,7 @@ textarea.input{min-height:80px;resize:vertical;}
               </div>
               <div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">
                 <button onclick="openMissingPersonAdmin()" style="padding:11px 16px;background:#1d4ed8;color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;">Start / Open</button>
+                <button onclick="_mpPastNotes()" style="padding:9px 16px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">Closed notes</button>
                 <button id="mpOpenBtn" onclick="openCommandView()" style="display:none;padding:9px 16px;background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:10px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">Open Map</button>
               </div>
             </div>
@@ -2955,6 +2964,36 @@ textarea.input{min-height:80px;resize:vertical;}
 </div>
 
 <!-- New Call -->
+<!-- MISSING PERSON: hidden notes, or members to a meeting place (owner, Dec 29 2026) -->
+<div class="modal-overlay hidden" id="mpModal" onclick="if(event.target===this)hideModal('mpModal')"><div class="modal">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+    <button type="button" id="mpBack" onclick="_mpStep('pick')" style="background:var(--border2);border:none;border-radius:8px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;">‹ Back</button>
+    <div id="mpTitle" style="flex:1;font-size:19px;font-weight:800;color:var(--text);"></div>
+    <button type="button" aria-label="Close" onclick="hideModal('mpModal')" style="background:var(--border2);border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;color:var(--text2);">x</button>
+  </div>
+  <div id="mpPick">
+    <button type="button" class="mp-go" onclick="_mpStep('notes')" style="text-align:left;padding:18px 16px;font-size:18px;">Missing Person Notes<br><span style="font-size:13.5px;font-weight:600;line-height:1.45;display:block;margin-top:5px;">🔒 Start here when someone calls. Only search supervisors and admins get it. They call the caller, then tell you what to send out.</span></button>
+    <div style="font-size:13px;font-weight:700;color:var(--text2);margin:26px 0 8px;">After a search supervisor tells you to:</div>
+    <button type="button" onclick="_mpStep('meet')" style="width:100%;text-align:left;border:1.5px solid var(--border);border-radius:13px;padding:13px 16px;background:transparent;font-family:inherit;font-size:15px;font-weight:800;color:var(--text);cursor:pointer;">📢 Send Members to Meeting Place<br><span style="font-size:13px;font-weight:600;color:var(--text2);">Goes to everyone. Only a name and the address.</span></button>
+  </div>
+  <div id="mpNotesForm" hidden>
+    <div style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px;">🔒 Only search supervisors and admins will see this</div>
+    <div class="input-group" style="position:relative;"><label class="input-label" for="mpAddr">Location</label><input class="input" type="text" id="mpAddr" autocomplete="off" placeholder="Start typing the address" oninput="addrAutoLookup(this,'','')" onblur="setTimeout(()=>{mpAddrSuggest.style.display='none'},200)"/><div id="mpAddrSuggest" class="addr-suggest" style="display:none;"></div></div>
+    <div class="input-group"><label class="input-label" for="mpPhone">Phone number</label><input class="input" type="tel" id="mpPhone" autocomplete="off"/></div>
+    <div class="input-group"><label class="input-label" for="mpAge">Age</label><input class="input" type="text" id="mpAge" maxlength="60" autocomplete="off"/></div>
+    <div class="input-group"><label class="input-label" for="mpMed">Any medical condition</label><textarea class="input" id="mpMed" rows="2" maxlength="1000"></textarea></div>
+    <div class="input-group"><label class="input-label" for="mpLong">How long missing</label><input class="input" type="text" id="mpLong" maxlength="200" autocomplete="off"/></div>
+    <div class="input-group"><label class="input-label" for="mpOther">Anything else</label><textarea class="input" id="mpOther" rows="2" maxlength="2000"></textarea></div>
+    <button type="button" class="mp-go" id="mpNotesBtn" onclick="_mpSendNotes()">Send to search supervisors</button>
+  </div>
+  <div id="mpMeetForm" hidden>
+    <div style="background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px;">📢 This goes to ALL members. Nothing private here.</div>
+    <div class="input-group"><label class="input-label" for="mpLabel">Name of the call (you can change it)</label><input class="input" type="text" id="mpLabel" maxlength="50" autocomplete="off" value="Missing Person"/></div>
+    <div class="input-group" style="position:relative;"><label class="input-label" for="mpMeet">Meeting place</label><input class="input" type="text" id="mpMeet" autocomplete="off" placeholder="Address the supervisor gave you" oninput="addrAutoLookup(this,'','')" onblur="setTimeout(()=>{mpMeetSuggest.style.display='none'},200)"/><div id="mpMeetSuggest" class="addr-suggest" style="display:none;"></div></div>
+    <button type="button" class="mp-go" id="mpMeetBtn" onclick="_mpSendMeet()">Send to all members</button>
+  </div>
+  <div id="mpRead" hidden></div>
+</div></div>
 <div class="modal-overlay hidden" id="newCallModal">
   <div class="modal" style="max-height:92dvh;">
     <div class="modal-handle"></div>
@@ -3028,7 +3067,7 @@ textarea.input{min-height:80px;resize:vertical;}
       <button class="qtype-btn qtype-group" data-top="1" onclick="openCallTypeGroup('tire')">Flat Tire ▸<br><span style="font-size:10px;opacity:.7;">Spare · No Spare</span></button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('flood',this)">Flood</button>
       <button class="qtype-btn qtype-group" data-top="1" onclick="openCallTypeGroup('lockout')">Lockout ▸<br><span style="font-size:10px;opacity:.7;">Car · House</span></button>
-      <button class="qtype-btn" data-top="1" onclick="selectCallType('missing_person',this)">Missing Person</button>
+      <button class="qtype-btn" data-top="1" onclick="selectCallType('missing_person',this)">Missing Person ▸<br><span style="font-size:10px;opacity:.7;">Notes · Meeting place</span></button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('medical',this)">🚨 911 Call</button>
       <button class="qtype-btn" data-top="1" onclick="selectCallType('out_of_gas',this)">⛽ Out Of Gas</button>
       <button class="qtype-btn qtype-group" data-top="1" onclick="openCallTypeGroup('vehicle')">Vehicle ▸<br><span style="font-size:10px;opacity:.7;">Stalled · Snow</span></button>
@@ -3919,10 +3958,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612291559';
-const APP_BUILD = 'Build 2026-12-29 15:59';
+const APP_BUILD_ID = '202612292023';
+const APP_BUILD = 'Build 2026-12-29 20:23';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-29', notes:['Missing Person works a new way. New Call, then Missing Person, gives two choices. Missing Person Notes go only to search supervisors and admins; they call the caller. When a supervisor tells you to, Send Members to Meeting Place alerts everyone with just a name and the address.','Picking a suggested address on New Call now saves the town and the exact spot.'] },
   { date:'2026-12-29', notes:['Your ETA no longer gets stuck on "…". If your phone is slow to give your location, you see a time with ~ (a guess) from your last spot, or "No location", and it keeps trying by itself.'] },
   { date:'2026-12-29', notes:['Admins: a new switch for an automatic text to the caller when a member is on the way. It is off for now.','Missing Person: after approval the call just goes out. To use the search map, open the call and tap Start the search.'] },
   { date:'2026-12-28', notes:['When a call is re-opened, everyone is told on their phone and in WhatsApp.'] },
@@ -5263,11 +5303,11 @@ function _nApproved(call, units, others){ const n=u=>String(u||'').replace(/^BC-
   const o=[...new Set(others.map(n))].filter(u=>u && !_isInterstateUnit(u));
   const tail=me.length>1 ? ' · On call: '+[...new Set(me.concat(o))].map(u=>'BC-'+u).join(', ') : (o.length?' · With '+o.map(u=>'BC-'+u).join(', '):'');
   return { units:me.map(u=>u.replace(/^0+(?=\d)/,'')), title:'✅ Approved to respond · Call #'+(call.callNum||''), body:[_nType(call), call.town].filter(Boolean).join(', ')+tail }; }
-function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'; }
+function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'||call.type==='missing_person'||!!call.mpMeet; }
 // New-call alert (owner, Dec 18 2026): "New Call: Flat W/O Spare", message = the address. No call number in the title.
 const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
 function _nUnsafe(call){ return (call&&call.safeLocation==='no')?'⚠️ Not in a safe location':''; }
-function _nNewBody(call){ return [fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
+function _nNewBody(call){ if(call&&call.mpMeet) return 'Meeting place: '+fmtLoc(call); return [fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
 function _reqWord(n){ const W=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']; n=Number(n)||2; if(n<=10) return W[n-1]; const t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
@@ -6144,6 +6184,7 @@ function fmtLocCardParts(call){
   return {line1:fmtLocCard(call), line2:''};
 }
 function fmtLocCardHTML(call){
+  if(call&&call.mpMeet) return '<span class="mp-meet">Meeting place</span>'+fmtLocCardHTML({...call,mpMeet:0});
   const p=fmtLocCardParts(call);
   // GPS pin: same size, right after the location words, as its own map link (owner, Dec 10 2026).
   const _cm=String(p.line2||'').match(/^📍\s*(-?\d{1,3}\.\d+)\s*,\s*(-?\d{1,3}\.\d+)\s*$/);
@@ -8074,6 +8115,7 @@ function _swStoreMyUnit(){
 }
 function _applyRoleUI(role) {
   try{ _nameCheckWatch(role==='admin'); }catch(e){}
+  try{ _mpNotesWatch(); }catch(e){ console.warn('mp notes',e); }
   try{ _isWatch(['admin','dispatch'].includes(role)); }catch(e){ console.warn('interstate',e); }
   try{ _swStoreMyUnit(); }catch(e){}
   try{ clearTimeout(window._acOfferT); window._acOfferT=setTimeout(_acOfferOnce, 6000); }catch(e){}
@@ -9177,6 +9219,7 @@ function _onShiftNow(){
   return null;
 }
 function showTab(tab) {
+  setTimeout(()=>{ try{ _renderMpBanner(); }catch(e){} },60);
   TABS.forEach(t=>{
     document.getElementById(`page-${t}`)?.classList.toggle('hidden',t!==tab);
     document.getElementById(`tab-${t}`)?.classList.toggle('active',t===tab);
@@ -9547,6 +9590,105 @@ function openPendingModal() {
   showModal('pendingModal');
 }
 
+// ── Missing Person, new way (owner + search supervisors, Dec 29 2026) ─────────
+// Notes live in their own locked collection (mpNotes): admins, search supervisors and the ONE dispatcher who
+// sent them. They are never a call, so nothing can publish them. The members' call has only a meeting place.
+const _MP_F=['mpAddr','mpPhone','mpAge','mpMed','mpLong','mpOther'];
+let _mpNotes=[], _mpUnsub=null, _mpWho='', _mpT=0, _mpBusy=false, _mpTry=null;
+const _mpV=id=>String((document.getElementById(id)||{}).value||'').trim();
+function _mpClear(){ [..._MP_F,'mpMeet'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; }); _mpTry=null; }
+function _mpStep(s){
+  const T={pick:'Missing Person',notes:'Missing Person Notes',meet:'Meeting Place',read:'Missing Person Notes'};
+  [['pick','mpPick'],['notes','mpNotesForm'],['meet','mpMeetForm'],['read','mpRead']].forEach(([k,i])=>document.getElementById(i).hidden=k!==s);
+  document.getElementById('mpTitle').textContent=T[s]; document.getElementById('mpBack').style.display=(s==='notes'||s==='meet')?'':'none';
+}
+function openMpSheet(){
+  if(!['admin','dispatch'].includes(SESSION.role)){ showToast('Only dispatch can create calls'); return; }
+  const ph=_mpV('callPhone'), dg=s=>String(s).replace(/\D/g,'');
+  if(ph && _mpV('mpPhone') && dg(ph)!==dg(_mpV('mpPhone'))) _mpClear();   // a different caller: start clean
+  if(ph && !_mpV('mpPhone')) document.getElementById('mpPhone').value=ph;
+  if(_mpV('callAddress') && !_mpV('mpAddr')) document.getElementById('mpAddr').value=_mpV('callAddress');
+  document.getElementById('mpLabel').value='Missing Person';
+  document.getElementById('mpMeet').value='';   // always empty: the caller's home must not slip in
+  _mpStep('pick'); showModal('mpModal');
+}
+async function _mpSendNotes(){
+  if(_mpBusy) return;
+  const d={address:_noCountry(_mpV('mpAddr')),phone:_mpV('mpPhone'),age:_mpV('mpAge'),medical:_mpV('mpMed'),howLong:_mpV('mpLong'),other:_mpV('mpOther')};
+  if(!d.address){ showToast('⚠️ Enter the location'); return; }
+  if(!d.phone){ showToast('⚠️ Enter the phone number, so the supervisor can call'); return; }
+  const b=document.getElementById('mpNotesBtn'), key=JSON.stringify(d);
+  _mpBusy=true; b.disabled=true; b.textContent='Sending…';
+  try{
+    if(!navigator.onLine) throw new Error('offline');
+    if(!_mpTry||_mpTry.key!==key) _mpTry={key,id:'MP'+Date.now()+Math.random().toString(36).slice(2,8)};   // same words again = same card, never a double
+    const db=firebase.firestore(), ref=db.collection('mpNotes').doc(_mpTry.id), uid=firebase.auth().currentUser.uid;
+    // A transaction only succeeds once the server has it; it never waits quietly on the phone.
+    await Promise.race([ db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) t.set(ref,{...d,by:String(SESSION.unit),byUid:uid,at:Date.now(),status:'open'}); }),
+      new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),12000)) ]);
+    const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u))).filter(u=>u!==String(me));
+    if(units.length) sendPush({target:'units',units,title:'🔍 Missing Person notes · please read',body:'From BC-'+me+' · tap to open, then call the caller',url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'true'});
+    hideModal('mpModal'); hideModal('newCallModal'); clearNewCallForm(); window._ncFresh=true;
+    showToast('✅ Sent to search supervisors');
+  }catch(e){ console.warn('mp notes send',e&&e.message); showToast('⚠️ Not sent. Check your connection and tap Send again'); }
+  finally{ _mpBusy=false; b.disabled=false; b.textContent='Send to search supervisors'; }
+}
+async function _mpSendMeet(){
+  if(_mpBusy) return;
+  if(!['admin','dispatch'].includes(SESSION.role)) return;
+  const a=_noCountry(_mpV('mpMeet')); if(!a){ showToast('⚠️ Enter the meeting place'); return; }
+  const lab=_mpV('mpLabel').replace(/\s+/g,' ')||'Missing Person', std=lab.toLowerCase()==='missing person';
+  _mpBusy=true; const b=document.getElementById('mpMeetBtn'); b.disabled=true;
+  try{
+    if(!await _askPop({title:'Send to ALL members?',text:lab+'\nMeeting place: '+a+'\n\nDid a search supervisor tell you to send this?',yes:'Yes, send',no:'Cancel',danger:true})) return;
+    const g=Object.keys(_geocodeCache).find(k=>k.startsWith(a+'|')), geo=g?_geocodeCache[g]:null;
+    const call={id:'C'+Date.now(),waiverCode:_newWaiverCode(),callNum:null,callNumPending:false,isTest:!!(window._testMode||window._oneTestCall),
+      type:std?'missing_person':'other:'+lab,mpMeet:true,address:a,town:'',caller:'',phone:'',priority:'normal',notes:'',status:'draft',silent:false,completedAt:null,completionOutcome:null,
+      createdAt:Date.now(),responders:[],pendingResponders:[],rejectedResponders:[],backupRequests:[],pendingBackups:[],rejectedBackups:[],assignedVehicles:[],assignedEquipment:[],
+      createdBy:SESSION.unit,rrCount:0,rrLastSent:null,publishedAt:null,needsApproval:null,geo:geo?{lat:geo.lat,lng:geo.lng}:null,geoAddr:geo?a:null};
+    STATE.calls.push(call); logCallEvent(call,'created',{dispatcher:SESSION.unit});
+    await publishCall(call.id);
+    hideModal('mpModal'); hideModal('newCallModal'); clearNewCallForm(); window._ncFresh=true;
+  }finally{ _mpBusy=false; b.disabled=false; }
+}
+function _mpNotesWatch(){
+  const uid=(window.firebase&&_firebaseReady&&firebase.auth&&firebase.auth().currentUser||{}).uid, sup=_canApproveMissing(), disp=_isRealDispatchRole();
+  clearTimeout(_mpT);
+  if(!SESSION||!SESSION.unit||!(sup||disp)){ if(_mpUnsub){_mpUnsub();_mpUnsub=null;} _mpWho=''; _mpNotes=[]; _mpNotesPaint(); if(SESSION&&SESSION.unit) _mpT=setTimeout(_mpNotesWatch,15000); return; }
+  if(!uid){ _mpT=setTimeout(_mpNotesWatch,3000); return; }
+  const who=uid+(sup?'|all':'|mine'); if(_mpUnsub&&_mpWho===who) return;
+  if(_mpUnsub) _mpUnsub(); _mpWho=who;
+  let q=firebase.firestore().collection('mpNotes').where('status','==','open'); if(!sup) q=q.where('byUid','==',uid);
+  _mpUnsub=q.onSnapshot(s=>{ _mpNotes=s.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>b.at-a.at); _mpNotesPaint(); },
+    e=>{ console.warn('mp notes',e&&e.code); _mpUnsub=null; _mpWho=''; _mpNotes=[]; _mpNotesPaint(); _mpT=setTimeout(_mpNotesWatch,30000); });
+}
+function _mpCard(n,past){
+  const sup=_canApproveMissing(), mine=_normU(n.by)===_normU(SESSION.unit), when=new Date(n.at).toLocaleString([],past?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{hour:'numeric',minute:'2-digit'});
+  const row=(l,v)=>`<div class="mpn-r"><span>${l}</span><b>${escapeHTML(v||'Not given')}</b></div>`;
+  return `<div class="mpn"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>
+    <div style="font-size:13px;color:#fecaca;margin:3px 0 10px;">🔒 Hidden from members · ${when} · from BC-${escapeHTML(String(_normU(n.by)))}</div>
+    ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors</div>':''}
+    ${row('Location',n.address)}${row('Phone number',n.phone)}${row('Age',n.age)}${row('Medical condition',n.medical)}${row('How long missing',n.howLong)}${n.other?row('Anything else',n.other):''}
+    ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#f1f5f9;color:#334155;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">Close</button></div>`:''}</div>`;
+}
+function _mpNotesPaint(){
+  const el=document.getElementById('mpNotesDispatch'); if(el) el.innerHTML=_mpNotes.map(n=>_mpCard(n)).join('');
+  const rd=document.getElementById('mpRead'); if(rd&&!rd.hidden&&!rd.dataset.past){ if(_mpNotes.length) rd.innerHTML=_mpNotes.map(n=>_mpCard(n)).join(''); else hideModal('mpModal'); }
+  try{ _renderMpBanner(); }catch(e){}
+}
+function _mpOpenNotes(){ const rd=document.getElementById('mpRead'); rd.dataset.past=''; rd.innerHTML=_mpNotes.map(n=>_mpCard(n)).join(''); _mpStep('read'); showModal('mpModal'); }
+async function _mpPastNotes(){
+  if(!_canApproveMissing()) return;
+  const rd=document.getElementById('mpRead'); rd.dataset.past='1'; rd.innerHTML='<div style="padding:20px;text-align:center;color:var(--text2);">Loading…</div>'; _mpStep('read'); showModal('mpModal');
+  try{ const s=await firebase.firestore().collection('mpNotes').orderBy('at','desc').limit(20).get(); const L=s.docs.map(x=>({...x.data(),id:x.id})).filter(n=>n.status==='closed');
+    rd.innerHTML=L.length?L.map(n=>_mpCard(n,true)).join(''):'<div style="padding:20px;text-align:center;color:var(--text2);">No closed notes yet.</div>'; }
+  catch(e){ rd.innerHTML='<div style="padding:20px;text-align:center;color:var(--text2);">Could not load. Check your connection.</div>'; }
+}
+async function _mpClose(id){
+  if(!await _askPop({title:'Close these notes?',text:'They go away for everyone. Supervisors and admins can still find them in Settings.',yes:'Close',danger:true})) return;
+  try{ await firebase.firestore().collection('mpNotes').doc(id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now()}); showToast('Notes closed'); }
+  catch(e){ showToast('⚠️ Could not close. Try again'); }
+}
 // ── Missing Person banner on every screen (Nov 2026) ─────────────────────────
 // Approvers (admin / search supervisor): "waiting for your approval". Dispatch/admin: "approved —
 // Acknowledge & Dispatch". Tap → opens that call. Stacks above the gold pending-approvals banner.
@@ -9557,10 +9699,16 @@ function _renderMpBanner(){
     const pend=(typeof _canApproveMissing==='function' && _canApproveMissing()) ? calls.filter(c=>c.needsApproval) : [];
     const ready=['admin','dispatch'].includes(SESSION.role) ? calls.filter(c=>!c.needsApproval && c.mpApprovedAt) : [];
     const c=pend[0]||ready[0];
-    if(!c){ if(el) el.style.display='none'; return; }
+    const _dp=document.getElementById('page-dispatch'), _onDisp=!!(_dp&&_dp.offsetParent!==null&&_isRealDispatchRole());
+    const nts=(_canApproveMissing()&&!_onDisp)?_mpNotes.filter(n=>_normU(n.by)!==_normU(SESSION.unit)):[];
+    if(!c&&!nts.length){ if(el) el.style.display='none'; return; }
     if(!el){ el=document.createElement('div'); el.id='mpGlobalBanner'; document.body.appendChild(el); }
     const goldOn=(()=>{ const g=document.getElementById('globalPendingBanner'); return g && g.style.display!=='none'; })();
     el.style.cssText='position:fixed;left:0;right:0;z-index:905;padding:0 12px;bottom:calc('+(goldOn?136:70)+'px + env(safe-area-inset-bottom));';
+    if(nts.length){
+      el.innerHTML=`<div role="button" onclick="_mpOpenNotes()" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#b91c1c,#7f1d1d);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);"><div style="font-size:20px;">🔍</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;">Missing Person Notes${nts.length>1?' ('+nts.length+')':''}</div><div style="font-size:12px;opacity:.9;">From BC-${escapeHTML(String(_normU(nts[0].by)))} · Tap to read</div></div><div style="font-size:18px;">›</div></div>`;
+      el.style.display='block'; return;
+    }
     const isPend=!!pend[0], n=isPend?pend.length:ready.length;
     const where=[c.address,c.town].filter(Boolean).join(', ');
     el.innerHTML=`<div onclick="${n>1?`_mpPickList(${isPend?'true':'false'})`:`openCallDetail('${c.id}')`}" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:${isPend?'linear-gradient(135deg,#b91c1c,#7f1d1d)':'linear-gradient(135deg,#15803d,#14532d)'};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);">
@@ -10635,7 +10783,7 @@ function _callCardHTMLInner(call, mini=false) {
          + `</div>`
       : '';
     return `
-    <div class="call-card ${isUrgent?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
+    <div class="call-card ${(isUrgent||(call.mpMeet&&_shownStatus(call)==='open'))?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
       ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:13px;font-weight:800;padding:7px 14px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
       <div class="call-card-header">
         <div style="display:flex;gap:10px;align-items:flex-start;flex:1;min-width:0;">
@@ -10678,7 +10826,7 @@ function _callCardHTMLInner(call, mini=false) {
   }
 
   return `
-  <div class="call-card ${isUrgent?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
+  <div class="call-card ${(isUrgent||(call.mpMeet&&_shownStatus(call)==='open'))?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
     ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:14px;font-weight:800;padding:8px 16px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
     ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button><button onclick="event.stopPropagation();denyCallCompletion('${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button></div>`:''}
     ${isUrgent?'<div style="background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:5px 14px;letter-spacing:.5px;">URGENT</div>':''}
@@ -10762,6 +10910,7 @@ document.addEventListener('visibilitychange',()=>{
   if(_etaWatchId!==null){ try{ navigator.geolocation.clearWatch(_etaWatchId); }catch(e){} _etaWatchId=null; startAutoETA(); }   // iPhone can stop the old watch in the background
   _freshLoc().then(()=>{ try{ fillCardETAs(); }catch(e){} });
 });
+let _geocodeCache = {};     // was used but never created: picking a suggested address stopped halfway (Dec 29 2026)
 let _geoCache = {};          // address string → { lat, lng }
 let _etaWatchId = null;
 // Google Geocoding replaces Nominatim queue
@@ -11515,6 +11664,7 @@ function populateModels() {
 
 
 function clearNewCallForm() {
+  try{ _mpClear(); }catch(e){}
   window._sendMode=''; window._oneTestCall=false; window._isLink=null; _textOkReset(); try{ updateDispatchBtn(); }catch(e){}
   ['callAddress','callCaller','callPhone','callNotes','carYear','carColor','carMakeOther','carModelOther','callTown','callTownText'].forEach(id=>{const e=document.getElementById(id);if(e)e.value='';});try{_growNotes(document.getElementById('callNotes'));}catch(e){}
   try{ const rb=document.getElementById('i911ResendBtn'); if(rb) rb.style.display='none'; _setI911Btn('➤ Request via i911', false); }catch(e){}
@@ -11561,6 +11711,7 @@ function highlightMoreType(sel){
   if(sel) sel.classList.add('active');
 }
 function selectCallType(type, btn) {
+  if(type==='missing_person'){ openMpSheet(); return; }   // two separate forms (owner, Dec 29 2026)
   // Picking from a grid button clears the More… dropdown's active state + selection.
   if(btn){ const _m=document.getElementById('callTypeMore'); if(_m){ _m.classList.remove('active'); _m.value=''; } }
   const _grid=document.getElementById('callTypeGrid');
@@ -12572,6 +12723,11 @@ setTimeout(() => {
 const WA_APP_LINK = '';
 function _waNewCallText(call, typeLabel, urgent){
   const tp = call.isTest ? '🧪 TEST — ' : '';
+  if(call.mpMeet){   // Missing Person: the meeting place and nothing else (owner, Dec 29 2026)
+    let q=`${tp}*COBC Call #${call.callNum||''}*\n\n*${typeLabel||'Missing Person'}*\n\n📍 *Meeting place:* ${fmtLoc(call)}`;
+    try{ const ml=_shortMapUrl(call); if(ml) q+='\n'+ml; }catch(e){}
+    return q;
+  }
   let m = urgent ? `${tp}🚨 *URGENT — COBC Call #${call.callNum||''}*\n\n` : `${tp}*COBC Call #${call.callNum||''}*\n\n`;
   // Location
   m += `📍 ${fmtLoc(call)}\n`;
@@ -14067,7 +14223,7 @@ function _openCallDetailInner(id) {
   const _seeCaller = (_onDispatchTab && _isRealDispatchRole()) || (call.responders||[]).some(r=>_normUnit(r.unit)===_normUnit(SESSION.unit));
   // Details block
   html+=`<div class="detail-section">
-    <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">Address</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
+    <div class="detail-row" style="align-items:center;gap:10px;"><span class="detail-key">${call.mpMeet?'Meeting place':'Address'}</span><a class="detail-addr-fit" onclick="event.preventDefault();event.stopPropagation();openAddressPreviewById('${call.id}')" style="color:var(--blue);text-decoration:none;cursor:pointer;display:block;white-space:nowrap;overflow:hidden;text-align:right;font-weight:700;flex:1;min-width:0;">${call.address}</a></div>
     <div class="detail-row"><span class="detail-key">Time</span><span class="detail-val">${_hdrTime}</span></div>
     ${(call.createdBy && call.status!=='draft')?`<div class="detail-row"><span class="detail-key">Dispatcher</span><span class="detail-val">${[_bcName(call.createdBy), getMemberNameD(call.createdBy)].filter((x,i,a)=>x&&a.indexOf(x)===i).join(' · ')}</span></div>`:''}
     ${(()=>{ const _cv=!!(call.caller && _seeCaller), _pv=!!(call.phone && (isDispatchRole() || _seeCaller));
@@ -14699,7 +14855,7 @@ async function publishCall(id) {
   hideModal('callDetailModal');
   logCallEvent(call, 'published', {dispatcher:SESSION.unit});
   // A 🧪 test Missing Person call goes through approval quietly — no push, no WhatsApp.
-  if(call.isTest && call.type==='missing_person'){ showToast('🧪 Test call approved — no alerts sent'); return; }
+  if(call.isTest && (call.type==='missing_person'||call.mpMeet)){ showToast('🧪 Test call approved — no alerts sent'); return; }
   showToast('📢 Call published');
 
   // Push + WA piggybacked in one server-side request (most reliable path)
@@ -14707,7 +14863,7 @@ async function publishCall(id) {
     target:'all',
     title:_nNewTitle(call),
     body:_nNewBody(call),
-    urgent:(call.type==='missing_person'||call.priority==='high'||call.priority==='urgent')?'true':'false',
+    urgent:(call.type==='missing_person'||call.mpMeet||call.priority==='high'||call.priority==='urgent')?'true':'false',
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
     waText: _waMsg
