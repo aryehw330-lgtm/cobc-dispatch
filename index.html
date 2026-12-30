@@ -2985,11 +2985,11 @@ textarea.input{min-height:80px;resize:vertical;}
   </div>
   <div id="mpPick">
     <div class="mp-step"><b>Step 1.</b> Someone calls about a missing person</div>
-    <button type="button" class="mp-go" onclick="_mpStep('notes')" style="text-align:left;padding:16px;font-size:18px;">Missing Person Notes<br><span style="font-size:14px;font-weight:600;line-height:1.45;display:block;margin-top:4px;">🔒 Only search supervisors and admins see this. Members don't.</span></button>
-    <div class="mp-step"><b>Step 2.</b> Wait for a search supervisor</div>
-    <div style="font-size:14px;line-height:1.5;color:var(--text);border-left:4px solid #dc2626;padding:2px 0 2px 12px;">They call the caller, then they call you.<br><b>Don't send members until they tell you to.</b></div>
+    <div style="border:2px solid #dc2626;border-radius:13px;padding:14px;background:#fef2f2;"><div style="font-size:18px;font-weight:800;color:#b91c1c;">Missing Person Notes</div><div style="font-size:14px;font-weight:600;line-height:1.45;color:#334155;margin:3px 0 12px;">🔒 Only search supervisors and admins see this. Members don't.</div><button type="button" class="mp-go" onclick="_mpStep('notes')">Tap to Start Notes</button></div>
+    <div class="mp-step"><b>Step 2.</b> Call or radio the search supervisors</div>
+    <div style="font-size:14px;line-height:1.5;color:var(--text);border-left:4px solid #dc2626;padding:2px 0 2px 12px;">Do this right after you hang up with the caller. A supervisor calls the caller, then tells you what to do.<br><b>Don't send members until they tell you to.</b></div>
     <div class="mp-step"><b>Step 3.</b> Only when a supervisor tells you to</div>
-    <button type="button" onclick="_mpStep('meet')" style="width:100%;text-align:left;border:2px solid #2563eb;border-radius:13px;padding:16px;background:#eff6ff;font-family:inherit;font-size:18px;font-weight:800;color:#1d4ed8;cursor:pointer;">📢 Send Members to Meeting Place<br><span style="font-size:14px;font-weight:600;line-height:1.45;color:#334155;">Goes to ALL members. Only a name and the meeting place.</span></button>
+    <div style="border:2px solid #2563eb;border-radius:13px;padding:14px;background:#eff6ff;"><div style="font-size:18px;font-weight:800;color:#1d4ed8;">📢 Send Members to Meeting Place</div><div style="font-size:14px;font-weight:600;line-height:1.45;color:#334155;margin:3px 0 12px;">Goes to ALL members. Only a name and the meeting place.</div><button type="button" class="mp-go" onclick="_mpStep('meet')" style="background:#2563eb;">Tap to Enter Meeting Place</button></div>
     <div style="font-size:13.5px;line-height:1.5;color:var(--text2);margin-top:16px;">Something to change after you send the notes? Tell a search supervisor, they can edit them. All other updates go in the WhatsApp group.</div>
   </div>
   <div id="mpNotesForm" hidden>
@@ -3974,10 +3974,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612300138';
-const APP_BUILD = 'Build 2026-12-30 01:38';
+const APP_BUILD_ID = '202612300947';
+const APP_BUILD = 'Build 2026-12-30 09:47';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-30', notes:['WhatsApp: when a call number is changed, messages about the call still show the gray box that opens the original call.','Your ETA on the call cards no longer blinks or jumps when the card refreshes.','Missing Person: right after you send the notes, call or radio the search supervisors. The screen now says so.', 'Missing Person: clearer buttons for Step 1 and Step 3.', 'Missing Person: when a search supervisor or admin taps Call Is Resolved, the dispatcher on duty gets a notification.'] },
   { date:'2026-12-29', notes:['Missing Person Notes: search supervisors and admins can tap Copy All to paste the notes in WhatsApp.', 'Missing Person Notes: search supervisors and admins can tap Edit to fix or add to the notes. No notification goes out.', 'Missing Person: the first screen now shows the 3 steps to follow.', 'Missing Person Notes stay up for search supervisors and admins until the meeting place call is completed, or one of them taps Call Is Resolved.', 'Missing Person Notes: Hide For Me takes the card off your own screen only. Tap Show to bring it back.', 'Missing Person Notes show in a big red bar at the top of the screen for search supervisors and admins.', 'Missing Person Notes are now an urgent alert, with the siren in the iPhone and Android apps, for search supervisors and admins only.', 'Missing Person Notes now have a Supervisor Chat, so search supervisors and admins can write to each other and see who wrote what.', 'Missing Person Notes: if you are an admin or search supervisor and you send the notes yourself, you get the notification too.'] },
   { date:'2026-12-29', notes:['Missing Person works a new way. New Call, then Missing Person, gives two choices. Missing Person Notes go only to search supervisors and admins; they call the caller. When a supervisor tells you to, Send Members to Meeting Place alerts everyone with just a name and the address.','Picking a suggested address on New Call now saves the town and the exact spot.'] },
   { date:'2026-12-29', notes:['Your ETA no longer gets stuck on "…". If your phone is slow to give your location, you see a time with ~ (a guess) from your last spot, or "No location", and it keeps trying by itself.'] },
@@ -9647,7 +9648,7 @@ async function _mpSendNotes(){
     const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u)));   // the sender too, when they are an admin or search supervisor (owner, Dec 30)
     if(units.length) sendPush({target:'units',units,title:'🚨 URGENT: Missing Person Notes',body:'From BC-'+me+' · tap to open, then call the caller',url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'true'});
     hideModal('mpModal'); hideModal('newCallModal'); clearNewCallForm(); window._ncFresh=true;
-    showToast('✅ Sent to search supervisors');
+    showToast('✅ Sent. Now call or radio the search supervisors');
   }catch(e){ console.warn('mp notes send',e&&e.message); showToast('⚠️ Not sent. Check your connection and tap Send again'); }
   finally{ _mpBusy=false; b.disabled=false; b.textContent='Send to search supervisors'; }
 }
@@ -9686,7 +9687,7 @@ function _mpCard(n,past){
   return `<div class="mpn"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>${sup&&!past?`<button type="button" onclick="_mpStartEdit('${escapeHTML(n.id)}')" style="flex-shrink:0;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:0 13px;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">✏️ Edit</button>`:''}</div>
     <div style="font-size:13px;color:#fecaca;margin:3px 0 10px;">🔒 Hidden from members · ${when} · from BC-${escapeHTML(String(_normU(n.by)))}</div>
     ${n.editedAt?`<div style="font-size:13px;color:#fecaca;margin:-6px 0 10px;">✏️ Edited by BC-${escapeHTML(String(_normU(n.editedBy)))} · ${_mpTime(n.editedAt)}</div>`:''}
-    ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors</div>':''}
+    ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors<br><span style="color:#fff;">Now call or radio them</span></div>':''}
     ${past&&n.closedAt?`<div style="font-size:14px;font-weight:700;color:#86efac;margin-bottom:10px;">✅ ${n.closedCall?'Closed when the meeting place call was completed':'Resolved by BC-'+escapeHTML(String(_normU(n.closedBy)))} · ${_mpTime(n.closedAt)}</div>`:''}
     ${row('Location',n.address)}${row('Phone number',n.phone)}${row('Age',n.age)}${row('Medical condition',n.medical)}${row('How long missing',n.howLong)}${n.other?row('Anything else',n.other):''}
     ${sup?`<div class="mpc" data-id="${escapeHTML(n.id)}"${past?' hidden':''}><div class="mpc-t">Supervisor Chat <span>Only search supervisors and admins</span></div><div class="mpc-l"></div>${past?'':`<div class="mpc-s"><input type="text" maxlength="1000" autocomplete="off" placeholder="Write a message" aria-label="Write a message" oninput="_mpDraft['${escapeHTML(n.id)}']=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();_mpChatSend('${escapeHTML(n.id)}')}"/><button type="button" onclick="_mpChatSend('${escapeHTML(n.id)}')">Send</button></div>`}</div>`:''}
@@ -9830,9 +9831,13 @@ async function _mpHide(id){
 }
 async function _mpClose(id){
   const n=_mpNotes.find(x=>x.id===id), out=n&&(STATE.calls||[]).some(c=>c&&c.mpMeet&&c.createdAt>n.at&&['open','active'].includes(c.status));
-  if(!await _askPop({title:'Is this call resolved?',text:'The notes close for everyone.'+(out?'\n\nThe meeting place call is still open. Tell dispatch to complete it too.':''),yes:'Yes, resolved',no:'Cancel'})) return;
-  try{ await firebase.firestore().collection('mpNotes').doc(id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now()}); showToast('✅ Resolved. Notes closed for everyone'); }
-  catch(e){ showToast('⚠️ Could not close. Try again'); }
+  if(!await _askPop({title:'Is this call resolved?',text:'The notes close for everyone, and the dispatcher on duty is notified.'+(out?'\n\nThe meeting place call is still open. Tell dispatch to complete it too.':''),yes:'Yes, resolved',no:'Cancel'})) return;
+  try{ await firebase.firestore().collection('mpNotes').doc(id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now()}); }
+  catch(e){ showToast('⚠️ Could not close. Try again'); return; }
+  showToast('✅ Resolved. Notes closed for everyone');
+  // Tell the dispatcher on duty (owner, Dec 30 2026); nobody on the schedule = the one who sent the notes. Nothing private in it.
+  const me=String(_normU(SESSION.unit)), duty=_onDutyDispatchUnits(), units=_dedupeUnits(duty.length?duty:(n?[n.by]:[])).map(u=>String(_normU(u))).filter(u=>u!==me);
+  if(units.length) sendPush({target:'units',units,title:'Missing Person Notes resolved',body:'Resolved by BC-'+me+(out?'. Complete the meeting place call too':'. No need to continue'),url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'false'});
 }
 // ── Missing Person banner on every screen (Nov 2026) ─────────────────────────
 // Approvers (admin / search supervisor): "waiting for your approval". Dispatch/admin: "approved —
@@ -10865,7 +10870,8 @@ function _callCardHTMLInner(call, mini=false) {
   // Status color
   const statusColors={open:'var(--amber)',active:'var(--green)',done:'var(--text3)',draft:'var(--purple)'};
   const sc = _sceneStatusLabel(call)==='FINISHED'?'#4ade80':(statusColors[_shownStatus(call)]||'var(--text3)');
-  const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:none;"><span id="card-eta-${call.id}" style="display:none;"></span></span>`;
+  const _ek = mini ? _etaKept(call) : null;   // a redrawn card starts with the pill it already had, so it doesn't blink (owner, Dec 30 2026)
+  const etaChip = `<span class="card-eta-wrap" id="card-etawrap-${call.id}" style="display:${_ek?'flex':'none'};"><span id="card-eta-${call.id}" style="${_ek?_ek.css:'display:none;'}">${_ek?_ncEsc(_ek.txt):''}</span></span>`;
   const cornerMeta = `<div class="call-card-corner" style="flex-direction:row;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">${call.status!=='done'?etaChip:'<span></span>'}<span style="display:inline-flex;align-items:center;gap:6px;white-space:nowrap;margin-left:auto;"><span style="font-family:'DM Mono',monospace;font-weight:700;">#${callNumStr}</span>${(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)))?'<span title="Waiver signed" style="width:1.4em;height:1em;line-height:1;overflow:visible;text-align:center;display:inline-block;">✍️</span>':'<span style="opacity:.55;">·</span>'}<span style="white-space:nowrap;">${timeStr}</span></span></div>`;
   // Call # · date on the responder row (Dispatch card, owner Dec 10 2026); wraps under the chips by itself when they need the room.
   const _hand=(_waiverSigned(call) && (['admin','dispatch'].includes(SESSION.role)||_iAmOnCall(call)));   // signed: the hand replaces the dot and the row is a touch smaller, so it never wraps and moves the buttons (Dec 25 2026)
@@ -10945,7 +10951,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${pendingBadge}</div>`:''}
       </div>
       ${_isWhoCard(call)}
-      <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
+      <div class="cc-brow${_ek&&_respNumBadges(call)?' cc-has-eta':''}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
       ${(typeof cmRosterBadgesHTML==='function')?cmRosterBadgesHTML(call):''}
       ${_isLinkedMissing?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${(typeof cmJoinBtnHTML==='function')?cmJoinBtnHTML(call):''}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button></div>`
       :(miniRespond||miniScene||miniComplete||_isDoneThere(call))?`<div class="call-card-footer cc-foot-fill" style="align-items:stretch;">${miniRespond}${miniScene}${miniComplete}<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:var(--border2);color:var(--text2);" onclick="event.stopPropagation();openCallDetail('${call.id}')">Details</button>${(call.phone && iAmApproved && call.status==='active')?`<button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#f0fdf4;color:var(--green);" onclick="event.stopPropagation();dialWithName('${call.phone}','${(call.caller||'').replace(/'/g,'')}')">📞 Call Caller</button>`:''}${((iAmApproved||isDispatch) && (call.status==='active'||call.status==='open'))?_waiverCardBtn(call):''}${(iAmApproved||isDispatch)?_ezProtoCardBtn(call):''}</div>`:''}
@@ -10992,7 +10998,7 @@ function _callCardHTMLInner(call, mini=false) {
       </div>
       ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending&&!isDispatch?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
-    <div class="cc-brow" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
+    <div class="cc-brow${_ek&&_respNumBadges(call)?' cc-has-eta':''}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 13px 0 0;margin:2px 0 6px;">${_respNumBadges(call)?`<div class="cc-badges" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;">${_respNumBadges(call)}</div>`:`<span></span>`}<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex:1 1 auto;min-width:0;padding-left:13px;">${call.status!=='done'?etaChip:''}<span class="call-card-corner" style="padding:0;margin-left:auto;">${cornerNumHTML}</span></div></div>
     <div class="call-card-footer" style="flex-direction:column;gap:5px;align-items:stretch;">
       <div style="display:flex;gap:5px;">
         ${(isDispatch && isDraft)?`<button class="call-action metal-gold" style="flex:1;padding:9px 6px;font-size:12px;font-weight:800;background:#e8c24e!important;box-shadow:none!important;text-shadow:none!important;color:#3a2c05;" onclick="event.stopPropagation();publishCall('${call.id}')">📢 Make Real Call</button>`:''}
@@ -11578,6 +11584,21 @@ function _callEtaFetch(call, pt){
   _liveEta(call, pt).then(i=>{ got=!!i; if(!i) delete _cardAsked[call.id]; }).catch(()=>{}).finally(()=>{ if(got) delete _callEtaBusy[call.id]; else setTimeout(()=>{ delete _callEtaBusy[call.id]; }, 30000); _callEtaDone[call.id]=true; try{ fillCardETAs(); }catch(e){} });
 }
 const _callEtaDone = {};
+// What each card's pill shows now. A redrawn card starts with it, and it stays up while a newer time is on its way.
+const _etaPaint = {};   // callId -> { addr, css, txt, ts, numTs }
+function _etaKept(call){
+  const k=_etaPaint[call.id]; if(!k || k.addr!==call.address || Date.now()-k.ts>600000 || !_locUse('drive')) return null;
+  return (call.responders||[]).some(r=>r&&_normU(r.unit)===_normU(SESSION.unit)) ? null : k;
+}
+function _etaDraw(call, span, txt, color, bg, isNum){
+  const line = call.status==='active' ? 'var(--green,#16a34a)' : call.status==='open' ? 'var(--amber,#d97706)' : '#cbd5e1', now=Date.now(), old=_etaPaint[call.id];
+  const css=`display:inline-flex;align-items:center;justify-content:center;gap:0;background:${bg};color:${color};text-shadow:none;padding:2px 5px;border-radius:7px;font-size:11.5px;font-weight:700;white-space:nowrap;min-width:80px;box-sizing:border-box;border:1.5px solid ${line};cursor:pointer;margin-right:-4px;`;
+  // still on the way, and we aren't lost: keep the last time up instead of "…" (45 seconds at most)
+  if(!isNum && !_locStale && old && old.addr===call.address && old.numTs && now-old.numTs<45000 && span.textContent===old.txt){ old.ts=now; return; }
+  if(span._etaCss!==css){ span.style.cssText=css; span._etaCss=css; } else if(span.style.display==='none') span.style.display='inline-flex';
+  if(span.textContent!==txt) span.textContent=txt;
+  _etaPaint[call.id]={ addr:call.address, css, txt, ts:now, numTs:isNum?now:0 };
+}
 async function fillCardETAs() {
   if (!_locUse('drive')) { _hideMyEtas(); return; }
   if (_autoEtaWait) { if (_etaCallsNow() && _locPref().s==='yes') startAutoETA(); return; }
@@ -11613,9 +11634,6 @@ async function fillCardETAs() {
       // Show "Calculating…" and only ever paint a number once the real traffic-aware
       // Google route comes back, so dispatch/units never see a bogus low ETA.
       if(wrap) wrap.style.display='flex';
-      span.style.display = 'inline-flex';
-      const _stColor = call.status==='active' ? 'var(--green,#16a34a)' : call.status==='open' ? 'var(--amber,#d97706)' : '#cbd5e1';
-      span.style.cssText += `display:inline-flex;align-items:center;justify-content:center;gap:0;background:rgba(255,255,255,.14);-webkit-backdrop-filter:blur(10px) saturate(1.4);backdrop-filter:blur(10px) saturate(1.4);color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);padding:2px 5px;border-radius:7px;font-size:11.5px;font-weight:800;white-space:nowrap;min-width:80px;box-sizing:border-box;border:1.5px solid ${_stColor};cursor:pointer;margin-right:-4px;`;
       // Cards use a free distance-based estimate. The exact traffic-aware Google ETA
       // is shown when the call is opened / on Respond (once per action, not per card per
       // GPS update on every member's phone — that would cost hundreds of $ a month).
@@ -11638,14 +11656,13 @@ async function fillCardETAs() {
           const em = _est ? _est.mins : null;
           const ec = em==null?'#374151':em<=5?'#15803d':em<=12?'#92400e':'#374151';
           const ebg= em==null?'#f3f4f6':em<=5?'#dcfce7':em<=12?'#fef3c7':'#f3f4f6';
-          span.style.cssText += `background:${ebg};color:${ec};text-shadow:none;font-weight:700;`;   // crisp text on the light pill (owner, Dec 10 2026)
-          span.textContent = em==null ? (_locStale && _locFailAt && !_guess ? 'No location' : 'Your ETA: …') : _ownFactor(call.id) && !_guess ? `Your ETA: ${em}m` : `Your ETA: ~${em}m`;
+          const _txt = em==null ? (_locStale && _locFailAt && !_guess ? 'No location' : 'Your ETA: …') : _ownFactor(call.id) && !_guess ? `Your ETA: ${em}m` : `Your ETA: ~${em}m`;
+          _etaDraw(call, span, _txt, ec, ebg, em!=null);
         } else {
           const gm = _ce.mins;
           const gc = gm<=5?'#15803d':gm<=12?'#92400e':'#374151';
           const gbg= gm<=5?'#dcfce7':gm<=12?'#fef3c7':'#f3f4f6';
-          span.style.cssText += `background:${gbg};color:${gc};text-shadow:none;font-weight:700;`;   // crisp text on the light pill (owner, Dec 10 2026)
-          span.textContent = _ce.traffic ? `Your ETA: ${gm}m` : `ETA ~${gm}m (no traffic)`;
+          _etaDraw(call, span, _ce.traffic ? `Your ETA: ${gm}m` : `ETA ~${gm}m (no traffic)`, gc, gbg, true);
         }
       }
       // Tap to open Google Maps directions
@@ -11662,6 +11679,7 @@ async function fillCardETAs() {
   }
 }
 
+const _detEta = {};   // callId -> last time shown in the details, so a refresh doesn't blink back to "…"
 // Fill the "Your Estimated ETA" chip inside the call detail modal (mirrors fillCardETAs)
 async function fillDetailETA(call) {
   if (call && call.id) _etaWanted[call.id] = true;
@@ -11677,12 +11695,15 @@ async function fillDetailETA(call) {
       if (!document.getElementById('detail-eta-'+call.id)) return;
       const color = m<=5?'var(--green)':m<=12?'var(--amber)':'#6b7280';
       const bg    = m<=5?'#dcfce7':m<=12?'#fef3c7':'#f3f4f6';
+      _detEta[call.id]={ m, approx, addr:call.address, ts:Date.now() };
       box.style.display = 'block';
       box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:${bg};color:#0f172a;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;cursor:pointer;">📍 Your Est. ETA: ${approx?'~':''}${m} min</span>`;
       box.firstChild.onclick = (e) => { e.stopPropagation(); openMyRouteMap(call); };
     };
-    box.style.display = 'block';
-    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:#f3f4f6;color:#6b7280;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;">📍 Your Est. ETA: …</span>`;
+    const _dk=_detEta[call.id];
+    if(_dk && _dk.addr===call.address && !_locStale && Date.now()-_dk.ts<300000){ const t=_dk.ts; paint(_dk.m,_dk.approx); _detEta[call.id].ts=t; }
+    else { box.style.display = 'block';
+    box.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;background:#f3f4f6;color:#6b7280;padding:4px 10px;border-radius:9px;font-size:12px;font-weight:700;">📍 Your Est. ETA: …</span>`; }
     // Straight-line distance is misleading for river crossings / limited-access parkways —
     // wait for the real traffic-aware Google route rather than showing a bogus number first.
     _liveEta(call, pt).then(i => { const b=document.getElementById('detail-eta-'+call.id); if(i) paint(i.mins, !i.traffic||i.old); else if(b) b.style.display='none'; }).catch(()=>{
@@ -15398,6 +15419,7 @@ function saveCallEdit() {
   }
   window._pendingEditEzFitment = null;
   call=_applyCallEdit(_live,_orig,call);
+  { const was=String(_before.callNum||''); if(was && was!==String(call.callNum||'')) call.prevNums=[...(call.prevNums||[]),{n:was,at:Date.now()}].slice(-5); }   // WhatsApp messages still find the first post, sent under the old number (Dec 30 2026)
   call.updatedAt = Date.now(); // bump so other devices' merge detects the change and re-renders
   save(); hideModal('callEditModal');
   renderCalls(); renderHome(); showToast('Call updated'); firestoreUpsertCall(call);
