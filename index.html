@@ -536,7 +536,17 @@ textarea.input{min-height:80px;resize:vertical;}
 .modal-overlay{will-change:transform;}
 .mp-meet{display:block;font-size:13px;font-weight:800;letter-spacing:.3px;color:#fecaca;line-height:1.3;}
 #mpModal{z-index:1100;}
+.mp-step{font-size:14.5px;color:var(--text);margin:18px 0 8px;}
+#mpPick .mp-step:first-child{margin-top:4px;}
 .mpn{border:2px solid #dc2626;border-radius:18px;background:linear-gradient(160deg,#5a1010,#2a0808);padding:14px;margin-bottom:12px;color:#fff;}
+.mpc{margin-top:10px;border:1px solid rgba(255,255,255,.22);border-radius:14px;padding:12px;background:rgba(0,0,0,.28);}
+.mpc-t{font-size:15px;font-weight:800;margin-bottom:8px;}.mpc-t span{display:block;font-size:12.5px;font-weight:600;color:#fecaca;margin-top:1px;}
+.mpc-l{max-height:200px;overflow-y:auto;overscroll-behavior:contain;}.mpc-m{font-size:15px;line-height:1.35;margin-bottom:9px;overflow-wrap:anywhere;white-space:pre-line;}.mpc-m b{display:block;font-size:12.5px;color:#fca5a5;}
+.mpc-s{display:flex;gap:8px;margin-top:6px;}.mpc-s input{flex:1;min-width:0;border:none;border-radius:10px;padding:11px 12px;font-family:inherit;font-size:16px;background:#fff;color:#0f172a;}.mpc-s button{border:none;border-radius:10px;padding:0 16px;background:#2563eb;color:#fff;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;}.mpc-s button:disabled{opacity:.6;}
+.mptop{width:calc(100% - 24px);margin:12px;display:flex;align-items:center;gap:14px;text-align:left;border:2px solid #fca5a5;border-radius:18px;padding:20px 18px;background:linear-gradient(135deg,#dc2626,#8f1414);color:#fff;font-family:inherit;cursor:pointer;animation:urgentpulse 1.8s infinite;}
+@media (max-width:350px){.mptop{padding:14px 12px;gap:10px;margin:8px 12px;}.mptop span span:first-child{font-size:19px!important;}.mptop span span:last-child{font-size:14.5px!important;}}
+#mpTopBar{flex-shrink:0;background:#141210;}
+@media (prefers-reduced-motion:reduce){.mptop{animation:none;}}
 .mpn-r{padding:8px 0;border-top:1px solid rgba(255,255,255,.12);}
 .mpn-r span{display:block;font-size:12.5px;color:#e5b8b8;}.mpn-r b{font-size:16px;overflow-wrap:anywhere;white-space:pre-line;}
 .mp-go{width:100%;border:none;border-radius:13px;padding:15px 12px;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;background:#dc2626;color:#fff;}
@@ -1498,6 +1508,7 @@ textarea.input{min-height:80px;resize:vertical;}
     </div>
   </div>
 
+  <div id="mpTopBar"></div>
   <div class="pages">
 
     <!-- ══ HOME ══ -->
@@ -1514,6 +1525,7 @@ textarea.input{min-height:80px;resize:vertical;}
         <button class="btn-sm metal-gold home-newcall" id="homeNewCallBtn" onclick="showTab('dispatch');showModal('newCallModal')" style="display:none;">+ New Call</button>
       </div>
       <div id="locOffBanner" style="display:none;"></div>
+      <div id="mpNotesHome"></div>
       <!-- On-Duty banner + stats on one row -->
       <div class="home-top-row">
         <!-- Stats strip -->
@@ -2967,14 +2979,18 @@ textarea.input{min-height:80px;resize:vertical;}
 <!-- MISSING PERSON: hidden notes, or members to a meeting place (owner, Dec 29 2026) -->
 <div class="modal-overlay hidden" id="mpModal" onclick="if(event.target===this)hideModal('mpModal')"><div class="modal">
   <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
-    <button type="button" id="mpBack" onclick="_mpStep('pick')" style="background:var(--border2);border:none;border-radius:8px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;">‹ Back</button>
+    <button type="button" id="mpBack" onclick="_mpEdit?_mpEditBack():_mpStep('pick')" style="background:var(--border2);border:none;border-radius:8px;padding:8px 12px;font-family:inherit;font-size:13px;font-weight:700;color:var(--text2);cursor:pointer;">‹ Back</button>
     <div id="mpTitle" style="flex:1;font-size:19px;font-weight:800;color:var(--text);"></div>
     <button type="button" aria-label="Close" onclick="hideModal('mpModal')" style="background:var(--border2);border:none;border-radius:50%;width:32px;height:32px;font-size:16px;cursor:pointer;color:var(--text2);">x</button>
   </div>
   <div id="mpPick">
-    <button type="button" class="mp-go" onclick="_mpStep('notes')" style="text-align:left;padding:18px 16px;font-size:18px;">Missing Person Notes<br><span style="font-size:13.5px;font-weight:600;line-height:1.45;display:block;margin-top:5px;">🔒 Start here when someone calls. Only search supervisors and admins get it. They call the caller, then tell you what to send out.</span></button>
-    <div style="font-size:13px;font-weight:700;color:var(--text2);margin:26px 0 8px;">After a search supervisor tells you to:</div>
-    <button type="button" onclick="_mpStep('meet')" style="width:100%;text-align:left;border:1.5px solid var(--border);border-radius:13px;padding:13px 16px;background:transparent;font-family:inherit;font-size:15px;font-weight:800;color:var(--text);cursor:pointer;">📢 Send Members to Meeting Place<br><span style="font-size:13px;font-weight:600;color:var(--text2);">Goes to everyone. Only a name and the address.</span></button>
+    <div class="mp-step"><b>Step 1.</b> Someone calls about a missing person</div>
+    <button type="button" class="mp-go" onclick="_mpStep('notes')" style="text-align:left;padding:16px;font-size:18px;">Missing Person Notes<br><span style="font-size:14px;font-weight:600;line-height:1.45;display:block;margin-top:4px;">🔒 Only search supervisors and admins see this. Members don't.</span></button>
+    <div class="mp-step"><b>Step 2.</b> Wait for a search supervisor</div>
+    <div style="font-size:14px;line-height:1.5;color:var(--text);border-left:4px solid #dc2626;padding:2px 0 2px 12px;">They call the caller, then they call you.<br><b>Don't send members until they tell you to.</b></div>
+    <div class="mp-step"><b>Step 3.</b> Only when a supervisor tells you to</div>
+    <button type="button" onclick="_mpStep('meet')" style="width:100%;text-align:left;border:2px solid #2563eb;border-radius:13px;padding:16px;background:#eff6ff;font-family:inherit;font-size:18px;font-weight:800;color:#1d4ed8;cursor:pointer;">📢 Send Members to Meeting Place<br><span style="font-size:14px;font-weight:600;line-height:1.45;color:#334155;">Goes to ALL members. Only a name and the meeting place.</span></button>
+    <div style="font-size:13.5px;line-height:1.5;color:var(--text2);margin-top:16px;">Something to change after you send the notes? Tell a search supervisor, they can edit them. All other updates go in the WhatsApp group.</div>
   </div>
   <div id="mpNotesForm" hidden>
     <div style="background:#fee2e2;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px;">🔒 Only search supervisors and admins will see this</div>
@@ -2984,7 +3000,7 @@ textarea.input{min-height:80px;resize:vertical;}
     <div class="input-group"><label class="input-label" for="mpMed">Any medical condition</label><textarea class="input" id="mpMed" rows="2" maxlength="1000"></textarea></div>
     <div class="input-group"><label class="input-label" for="mpLong">How long missing</label><input class="input" type="text" id="mpLong" maxlength="200" autocomplete="off"/></div>
     <div class="input-group"><label class="input-label" for="mpOther">Anything else</label><textarea class="input" id="mpOther" rows="2" maxlength="2000"></textarea></div>
-    <button type="button" class="mp-go" id="mpNotesBtn" onclick="_mpSendNotes()">Send to search supervisors</button>
+    <button type="button" class="mp-go" id="mpNotesBtn" onclick="_mpEdit?_mpSaveEdit():_mpSendNotes()">Send to search supervisors</button>
   </div>
   <div id="mpMeetForm" hidden>
     <div style="background:#fef3c7;color:#92400e;border-radius:10px;padding:10px 12px;font-size:13.5px;font-weight:700;margin-bottom:12px;">📢 This goes to ALL members. Nothing private here.</div>
@@ -3958,11 +3974,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612300101';
-const APP_BUILD = 'Build 2026-12-30 01:01';
+const APP_BUILD_ID = '202612300138';
+const APP_BUILD = 'Build 2026-12-30 01:38';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2026-12-29', notes:['Missing Person Notes: search supervisors and admins can tap Copy All to paste the notes in WhatsApp.', 'Missing Person Notes: if you are an admin or search supervisor and you send the notes yourself, you get the notification too.'] },
+  { date:'2026-12-29', notes:['Missing Person Notes: search supervisors and admins can tap Copy All to paste the notes in WhatsApp.', 'Missing Person Notes: search supervisors and admins can tap Edit to fix or add to the notes. No notification goes out.', 'Missing Person: the first screen now shows the 3 steps to follow.', 'Missing Person Notes stay up for search supervisors and admins until the meeting place call is completed, or one of them taps Call Is Resolved.', 'Missing Person Notes: Hide For Me takes the card off your own screen only. Tap Show to bring it back.', 'Missing Person Notes show in a big red bar at the top of the screen for search supervisors and admins.', 'Missing Person Notes are now an urgent alert, with the siren in the iPhone and Android apps, for search supervisors and admins only.', 'Missing Person Notes now have a Supervisor Chat, so search supervisors and admins can write to each other and see who wrote what.', 'Missing Person Notes: if you are an admin or search supervisor and you send the notes yourself, you get the notification too.'] },
   { date:'2026-12-29', notes:['Missing Person works a new way. New Call, then Missing Person, gives two choices. Missing Person Notes go only to search supervisors and admins; they call the caller. When a supervisor tells you to, Send Members to Meeting Place alerts everyone with just a name and the address.','Picking a suggested address on New Call now saves the town and the exact spot.'] },
   { date:'2026-12-29', notes:['Your ETA no longer gets stuck on "…". If your phone is slow to give your location, you see a time with ~ (a guess) from your last spot, or "No location", and it keeps trying by itself.'] },
   { date:'2026-12-29', notes:['Admins: a new switch for an automatic text to the caller when a member is on the way. It is off for now.','Missing Person: after approval the call just goes out. To use the search map, open the call and tap Start the search.'] },
@@ -9595,7 +9611,7 @@ function openPendingModal() {
 // Notes live in their own locked collection (mpNotes): admins, search supervisors and the ONE dispatcher who
 // sent them. They are never a call, so nothing can publish them. The members' call has only a meeting place.
 const _MP_F=['mpAddr','mpPhone','mpAge','mpMed','mpLong','mpOther'];
-let _mpNotes=[], _mpUnsub=null, _mpWho='', _mpT=0, _mpBusy=false, _mpTry=null;
+let _mpNotes=[], _mpUnsub=null, _mpWho='', _mpT=0, _mpBusy=false, _mpTry=null, _mpEdit=null;
 const _mpV=id=>String((document.getElementById(id)||{}).value||'').trim();
 function _mpClear(){ [..._MP_F,'mpMeet'].forEach(i=>{ const e=document.getElementById(i); if(e) e.value=''; }); _mpTry=null; }
 function _mpStep(s){
@@ -9605,6 +9621,7 @@ function _mpStep(s){
 }
 function openMpSheet(){
   if(!['admin','dispatch'].includes(SESSION.role)){ showToast('Only dispatch can create calls'); return; }
+  _mpEndEdit();
   const ph=_mpV('callPhone'), dg=s=>String(s).replace(/\D/g,'');
   if(ph && _mpV('mpPhone') && dg(ph)!==dg(_mpV('mpPhone'))) _mpClear();   // a different caller: start clean
   if(ph && !_mpV('mpPhone')) document.getElementById('mpPhone').value=ph;
@@ -9628,7 +9645,7 @@ async function _mpSendNotes(){
     await Promise.race([ db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) t.set(ref,{...d,by:String(SESSION.unit),byUid:uid,at:Date.now(),status:'open'}); }),
       new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),12000)) ]);
     const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u)));   // the sender too, when they are an admin or search supervisor (owner, Dec 30)
-    if(units.length) sendPush({target:'units',units,title:'🔍 Missing Person notes · please read',body:'From BC-'+me+' · tap to open, then call the caller',url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'true'});
+    if(units.length) sendPush({target:'units',units,title:'🚨 URGENT: Missing Person Notes',body:'From BC-'+me+' · tap to open, then call the caller',url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'true'});
     hideModal('mpModal'); hideModal('newCallModal'); clearNewCallForm(); window._ncFresh=true;
     showToast('✅ Sent to search supervisors');
   }catch(e){ console.warn('mp notes send',e&&e.message); showToast('⚠️ Not sent. Check your connection and tap Send again'); }
@@ -9666,29 +9683,36 @@ function _mpNotesWatch(){
 function _mpCard(n,past){
   const sup=_canApproveMissing(), mine=_normU(n.by)===_normU(SESSION.unit), when=new Date(n.at).toLocaleString([],past?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{hour:'numeric',minute:'2-digit'});
   const row=(l,v)=>`<div class="mpn-r"><span>${l}</span><b>${escapeHTML(v||'Not given')}</b></div>`;
-  return `<div class="mpn"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>
+  return `<div class="mpn"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>${sup&&!past?`<button type="button" onclick="_mpStartEdit('${escapeHTML(n.id)}')" style="flex-shrink:0;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:0 13px;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">✏️ Edit</button>`:''}</div>
     <div style="font-size:13px;color:#fecaca;margin:3px 0 10px;">🔒 Hidden from members · ${when} · from BC-${escapeHTML(String(_normU(n.by)))}</div>
+    ${n.editedAt?`<div style="font-size:13px;color:#fecaca;margin:-6px 0 10px;">✏️ Edited by BC-${escapeHTML(String(_normU(n.editedBy)))} · ${_mpTime(n.editedAt)}</div>`:''}
     ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors</div>':''}
+    ${past&&n.closedAt?`<div style="font-size:14px;font-weight:700;color:#86efac;margin-bottom:10px;">✅ ${n.closedCall?'Closed when the meeting place call was completed':'Resolved by BC-'+escapeHTML(String(_normU(n.closedBy)))} · ${_mpTime(n.closedAt)}</div>`:''}
     ${row('Location',n.address)}${row('Phone number',n.phone)}${row('Age',n.age)}${row('Medical condition',n.medical)}${row('How long missing',n.howLong)}${n.other?row('Anything else',n.other):''}
-    ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpCopy('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#fff;color:#0f172a;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📋 Copy All</button></div><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px 8px;background:transparent;color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;">Close</button>`:''}</div>`;
+    ${sup?`<div class="mpc" data-id="${escapeHTML(n.id)}"${past?' hidden':''}><div class="mpc-t">Supervisor Chat <span>Only search supervisors and admins</span></div><div class="mpc-l"></div>${past?'':`<div class="mpc-s"><input type="text" maxlength="1000" autocomplete="off" placeholder="Write a message" aria-label="Write a message" oninput="_mpDraft['${escapeHTML(n.id)}']=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();_mpChatSend('${escapeHTML(n.id)}')}"/><button type="button" onclick="_mpChatSend('${escapeHTML(n.id)}')">Send</button></div>`}</div>`:''}
+    ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpCopy('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#fff;color:#0f172a;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📋 Copy All</button></div><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:none;border-radius:12px;padding:13px 8px;background:#16a34a;color:#fff;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;">✅ Call Is Resolved</button><button type="button" onclick="_mpHide('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px 8px;background:transparent;color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;">Hide For Me</button>`:''}</div>`;
 }
 function _mpNotesPaint(){
-  const el=document.getElementById('mpNotesDispatch'); if(el) el.innerHTML=_mpNotes.map(n=>_mpCard(n)).join('');
-  const rd=document.getElementById('mpRead'); if(rd&&!rd.hidden&&!rd.dataset.past){ if(_mpNotes.length) rd.innerHTML=_mpNotes.map(n=>_mpCard(n)).join(''); else hideModal('mpModal'); }
+  const el=document.getElementById('mpNotesDispatch'); _mpPut(el,_mpHidLine()+_mpSeen().map(n=>_mpCard(n)).join(''));
+  const hm=document.getElementById('mpNotesHome'); if(hm) hm.innerHTML=_mpHidLine();
+  const rd=document.getElementById('mpRead'); if(rd&&!rd.hidden&&!rd.dataset.past){ if(_mpSeen().length) _mpPut(rd,_mpSeen().map(n=>_mpCard(n)).join('')); else hideModal('mpModal'); }
+  _mpChatWatch(); _mpChatPaint();
   try{ _renderMpBanner(); }catch(e){}
 }
-function _mpOpenNotes(){ const rd=document.getElementById('mpRead'); rd.dataset.past=''; rd.innerHTML=_mpNotes.map(n=>_mpCard(n)).join(''); _mpStep('read'); showModal('mpModal'); }
+function _mpOpenNotes(){ _mpEndEdit(); const rd=document.getElementById('mpRead'); rd.dataset.past=''; _mpPut(rd,_mpSeen().map(n=>_mpCard(n)).join('')); _mpStep('read'); showModal('mpModal'); _mpChatPaint(); }
 async function _mpPastNotes(){
   if(!_canApproveMissing()) return;
+  _mpEndEdit();
   const rd=document.getElementById('mpRead'); rd.dataset.past='1'; rd.innerHTML='<div style="padding:20px;text-align:center;color:var(--text2);">Loading…</div>'; _mpStep('read'); showModal('mpModal');
   try{ const s=await firebase.firestore().collection('mpNotes').orderBy('at','desc').limit(20).get(); const L=s.docs.map(x=>({...x.data(),id:x.id})).filter(n=>n.status==='closed');
-    rd.innerHTML=L.length?L.map(n=>_mpCard(n,true)).join(''):'<div style="padding:20px;text-align:center;color:var(--text2);">No closed notes yet.</div>'; }
+    rd.innerHTML=L.length?L.map(n=>_mpCard(n,true)).join(''):'<div style="padding:20px;text-align:center;color:var(--text2);">No closed notes yet.</div>';
+    L.forEach(async n=>{ try{ const m=await firebase.firestore().collection('mpNotes').doc(n.id).collection('chat').orderBy('at').limitToLast(100).get(); _mpChat[n.id]=m.docs.map(x=>x.data()); if(_mpChat[n.id].length) _mpChatPaint(); }catch(e){} }); }
   catch(e){ rd.innerHTML='<div style="padding:20px;text-align:center;color:var(--text2);">Could not load. Check your connection.</div>'; }
 }
 // Copy everything, to paste in the supervisors' own WhatsApp group (BC-112, Dec 29 2026)
 function _mpText(n){
   return ['*Missing Person Notes*','',...[['Location',n.address],['Phone number',n.phone],['Age',n.age],['Medical condition',n.medical],['How long missing',n.howLong],['Anything else',n.other]]
-    .filter(([l,v])=>v||l!=='Anything else').map(([l,v])=>'*'+l+':* '+(v||'Not given')),'','From BC-'+_normU(n.by)+' · '+new Date(n.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})].join('\n');
+    .filter(([l,v])=>v||l!=='Anything else').map(([l,v])=>'*'+l+':* '+(v||'Not given')),'','From BC-'+_normU(n.by)+' · '+new Date(n.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),...(n.editedAt?['Edited by BC-'+_normU(n.editedBy)+' · '+_mpTime(n.editedAt)]:[])].join('\n');
 }
 async function _mpCopy(id){
   const n=_mpNotes.find(x=>x.id===id); if(!n||!_canApproveMissing()) return;
@@ -9697,9 +9721,117 @@ async function _mpCopy(id){
     const a=document.createElement('textarea'); a.value=t; a.readOnly=true; a.style.cssText='position:fixed;top:0;left:0;opacity:0;'; document.body.appendChild(a); a.select(); a.setSelectionRange(0,t.length); try{ ok=document.execCommand('copy'); }catch(_){} a.remove(); }
   showToast(ok?'✅ Copied. Paste it in WhatsApp':'⚠️ Could not copy. Try again');
 }
+// Search supervisors + admins can fix the notes after they're sent (owner, Dec 30 2026). Only what changed is
+// saved, so two people fixing different lines never wipe each other out. No alert goes out.
+const _MP_K=['address','phone','age','medical','howLong','other'];
+const _mpTime=t=>new Date(t).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+function _mpEditUI(on){ document.getElementById('mpNotesBtn').textContent=on?'Save changes':'Send to search supervisors'; if(on) document.getElementById('mpTitle').textContent='Edit Notes'; }
+function _mpEndEdit(){ if(!_mpEdit) return; _MP_F.forEach((i,k)=>document.getElementById(i).value=_mpEdit.draft[k]); _mpEdit=null; _mpEditUI(false); }
+function _mpEditBack(){ if(_mpBusy) return; const rd=_mpEdit&&_mpEdit.rd; _mpEndEdit(); if(rd&&_mpSeen().length) _mpOpenNotes(); else hideModal('mpModal'); }
+function _mpStartEdit(id){
+  const n=_mpNotes.find(x=>x.id===id); if(!n||!_canApproveMissing()||_mpBusy) return;
+  _mpEndEdit();
+  const m=document.getElementById('mpModal'), rd=!m.classList.contains('hidden')&&!document.getElementById('mpRead').hidden;
+  _mpEdit={id,rd,orig:Object.fromEntries(_MP_K.map(k=>[k,String(n[k]||'')])),draft:_MP_F.map(i=>document.getElementById(i).value)};   // draft = notes not sent yet, put back after
+  _MP_F.forEach((i,k)=>document.getElementById(i).value=_mpEdit.orig[_MP_K[k]]);
+  _mpStep('notes'); _mpEditUI(true); showModal('mpModal');
+}
+async function _mpSaveEdit(){
+  if(_mpBusy||!_mpEdit) return;
+  const E=_mpEdit, ch={}; _MP_K.forEach((k,i)=>{ let v=_mpV(_MP_F[i]); if(k==='address'&&v!==E.orig[k]) v=_noCountry(v); if(v!==E.orig[k].trim()) ch[k]=v; });
+  if(ch.address===''){ showToast('⚠️ Enter the location'); return; }
+  if(ch.phone===''){ showToast('⚠️ Enter the phone number, so the supervisor can call'); return; }
+  if(!Object.keys(ch).length){ _mpEditBack(); return; }
+  const b=document.getElementById('mpNotesBtn'); _mpBusy=true; b.disabled=true; b.textContent='Saving…';
+  let done=false;
+  try{
+    if(!navigator.onLine) throw new Error('offline');
+    const db=firebase.firestore(), ref=db.collection('mpNotes').doc(E.id);
+    await Promise.race([ db.runTransaction(async t=>{ const s=await t.get(ref), d=s.exists?s.data():null;
+        if(!d||d.status!=='open') throw new Error('closed');
+        if(Object.keys(ch).some(k=>String(d[k]||'')!==E.orig[k]&&String(d[k]||'')!==ch[k])) throw new Error('clash');
+        t.update(ref,{...ch,editedBy:String(SESSION.unit),editedAt:Date.now()}); }),
+      new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),12000)) ]);
+    done=true; const n=_mpNotes.find(x=>x.id===E.id); if(n) Object.assign(n,ch,{editedBy:String(SESSION.unit),editedAt:Date.now()});
+    showToast('✅ Changes saved');
+  }catch(e){ const m=e&&e.message; console.warn('mp edit',m);
+    showToast(m==='closed'?'⚠️ These notes were already closed':m==='clash'?'⚠️ Someone else just changed the same line. Tap Back, then Edit again':'⚠️ Not saved. Check your connection and tap Save again'); }
+  finally{ _mpBusy=false; b.disabled=false; if(_mpEdit===E) _mpEditUI(true); }
+  if(done&&_mpEdit===E){ _mpEditBack(); _mpNotesPaint(); }
+}
+// The card stays until a supervisor / admin closes it, or the meeting place call (Step 3) is completed (owner, Dec 30 2026).
+// A cancelled call doesn't count. With two searches at once we can't tell whose call it was, so nothing closes by itself.
+let _mpAutoB=false; const _mpSkip=new Set();
+async function _mpAutoClose(){
+  if(_mpAutoB||!_mpNotes.length||!SESSION||!SESSION.unit||!_canApproveMissing()||!navigator.onLine) return;
+  _mpAutoB=true;
+  try{
+    for(const n of [..._mpNotes]){
+      if(_mpEdit&&_mpEdit.id===n.id) continue;
+      const cs=(STATE.calls||[]).filter(c=>c&&c.mpMeet&&c.createdAt>n.at&&c.status!=='cancelled');
+      if(!cs.length||!cs.every(c=>c.status==='done')) continue;
+      const key=n.id+cs.map(c=>c.id).join(); if(_mpSkip.has(key)) continue;
+      const db=firebase.firestore(), t=cs.map(c=>c.createdAt), a=Math.min(...t), z=Math.max(...t);
+      const s=await db.collection('mpNotes').orderBy('at','desc').limit(20).get();
+      if(s.docs.some(d=>{ const m=d.data(); return d.id!==n.id&&m.at<z&&(m.status==='open'||m.closedAt>a); })){ _mpSkip.add(key); continue; }
+      await db.collection('mpNotes').doc(n.id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now(),closedCall:String(cs[cs.length-1].id)});
+      showToast('Meeting place call completed. Missing Person Notes closed');
+    }
+  }catch(e){ console.warn('mp auto close',e&&e.code); }   // another supervisor's phone may have closed it first
+  finally{ _mpAutoB=false; }
+}
+setInterval(_mpAutoClose,10000);
+// Supervisor Chat, inside the private card (owner, Dec 30 2026). Its own locked list: the dispatcher who sent the
+// notes can't read it either. Nobody edits or deletes a message. The notification never says what was written.
+let _mpChat={}, _mpDraft={}, _mpChatUn={}, _mpChatBusy=false, _mpChatTry=null;
+function _mpPut(el,h){ if(!el||(el._h===h&&el.innerHTML)) return; el.innerHTML=h; el._h=h; }
+function _mpChatWatch(){
+  const want=_canApproveMissing()?_mpNotes.map(n=>n.id):[];
+  Object.keys(_mpChatUn).forEach(id=>{ if(!want.includes(id)){ try{ _mpChatUn[id](); }catch(e){} delete _mpChatUn[id]; delete _mpChat[id]; delete _mpDraft[id]; } });
+  want.forEach(id=>{ if(_mpChatUn[id]) return;
+    try{ _mpChatUn[id]=firebase.firestore().collection('mpNotes').doc(id).collection('chat').orderBy('at').limitToLast(100).onSnapshot(s=>{ _mpChat[id]=s.docs.map(x=>x.data()); _mpChatPaint(); },
+      e=>{ console.warn('mp chat',e&&e.code); delete _mpChatUn[id]; setTimeout(_mpNotesPaint,30000); }); }catch(e){ delete _mpChatUn[id]; } });
+}
+function _mpChatPaint(){
+  document.querySelectorAll('.mpc').forEach(b=>{
+    const id=b.dataset.id, L=_mpChat[id]||[], l=b.querySelector('.mpc-l'), i=b.querySelector('input');
+    const h=L.map(m=>`<div class="mpc-m"><b>BC-${escapeHTML(String(_normU(m.by)))} · ${_mpTime(m.at)}</b>${escapeHTML(m.text)}</div>`).join('');
+    if(l._h!==h){ l.innerHTML=h; l._h=h; l.scrollTop=l.scrollHeight; }
+    if(!i) b.hidden=!L.length; else if(i!==document.activeElement&&i.value!==(_mpDraft[id]||'')) i.value=_mpDraft[id]||'';
+  });
+}
+async function _mpChatSend(id){
+  const text=String(_mpDraft[id]||'').trim(); if(!text||_mpChatBusy||!_canApproveMissing()) return;
+  const btn=[...document.querySelectorAll('.mpc-s button')]; _mpChatBusy=true; btn.forEach(b=>b.disabled=true);
+  try{
+    if(!navigator.onLine) throw new Error('offline');
+    const key=id+'|'+text; if(!_mpChatTry||_mpChatTry.key!==key) _mpChatTry={key,id:'c'+Date.now()+Math.random().toString(36).slice(2,8)};   // tapped again after a slow send = same message, never a double
+    const db=firebase.firestore(), ref=db.collection('mpNotes').doc(id).collection('chat').doc(_mpChatTry.id);
+    await Promise.race([ db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) t.set(ref,{by:String(SESSION.unit),text,at:Date.now()}); }), new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),12000)) ]);
+    _mpChatTry=null; if(String(_mpDraft[id]||'').trim()===text){ _mpDraft[id]=''; document.querySelectorAll('.mpc').forEach(b=>{ const i=b.querySelector('input'); if(i&&b.dataset.id===id) i.value=''; }); }
+    const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u))).filter(u=>u!==String(me));
+    if(units.length) sendPush({target:'units',units,title:'Missing Person: BC-'+me+' wrote a message',body:'Tap to read',url:'/cobc-dispatch/?page=dispatch'});
+  }catch(e){ console.warn('mp chat send',e&&(e.code||e.message)); showToast(_mpNotes.some(n=>n.id===id)?'⚠️ Not sent. Check your connection and tap Send again':'⚠️ These notes were already closed'); }
+  finally{ _mpChatBusy=false; btn.forEach(b=>b.disabled=false); document.querySelectorAll('.mpc-s button').forEach(b=>b.disabled=false); }
+}
+// Hide For Me = off MY screen only, and I can bring it back. Call Is Resolved = over, for everyone (owner, Dec 30 2026).
+const _mpHidKey=()=>'cobc_mphid_'+_normU((SESSION&&SESSION.unit)||'');
+function _mpHid(){ try{ return JSON.parse(localStorage.getItem(_mpHidKey())||'[]'); }catch(e){ return []; } }
+function _mpSeen(){ if(!_canApproveMissing()) return _mpNotes; const h=_mpHid(); return _mpNotes.filter(n=>!h.includes(n.id)); }
+function _mpHidLine(){
+  if(!_mpNotes.length||!_canApproveMissing()) return ''; const k=_mpNotes.length-_mpSeen().length; if(!k) return '';
+  return `<button type="button" onclick="_mpShowAgain()" style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid #dc2626;border-radius:12px;background:rgba(127,29,29,.35);color:#fff;padding:11px 14px;margin-bottom:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;"><span style="flex:1;">Missing Person Notes${k>1?' ('+k+')':''} · still open</span><span style="color:#fecaca;">Show</span></button>`;
+}
+function _mpShowAgain(){ try{ localStorage.removeItem(_mpHidKey()); }catch(e){} _mpNotesPaint(); if(_mpSeen().length) _mpOpenNotes(); }
+async function _mpHide(id){
+  if(!await _askPop({title:'Hide on your screen?',text:'Only you stop seeing it. Tap Show to bring it back, until the call is over.',yes:'Hide',no:'Cancel'})) return;
+  try{ localStorage.setItem(_mpHidKey(),JSON.stringify([..._mpHid().filter(x=>_mpNotes.some(n=>n.id===x)&&x!==id),id])); }catch(e){}
+  _mpNotesPaint();
+}
 async function _mpClose(id){
-  if(!await _askPop({title:'Close these notes?',text:'They go away for everyone. Supervisors and admins can still find them in Settings.',yes:'Close',danger:true})) return;
-  try{ await firebase.firestore().collection('mpNotes').doc(id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now()}); showToast('Notes closed'); }
+  const n=_mpNotes.find(x=>x.id===id), out=n&&(STATE.calls||[]).some(c=>c&&c.mpMeet&&c.createdAt>n.at&&['open','active'].includes(c.status));
+  if(!await _askPop({title:'Is this call resolved?',text:'The notes close for everyone.'+(out?'\n\nThe meeting place call is still open. Tell dispatch to complete it too.':''),yes:'Yes, resolved',no:'Cancel'})) return;
+  try{ await firebase.firestore().collection('mpNotes').doc(id).update({status:'closed',closedBy:String(SESSION.unit),closedAt:Date.now()}); showToast('✅ Resolved. Notes closed for everyone'); }
   catch(e){ showToast('⚠️ Could not close. Try again'); }
 }
 // ── Missing Person banner on every screen (Nov 2026) ─────────────────────────
@@ -9712,16 +9844,15 @@ function _renderMpBanner(){
     const pend=(typeof _canApproveMissing==='function' && _canApproveMissing()) ? calls.filter(c=>c.needsApproval) : [];
     const ready=['admin','dispatch'].includes(SESSION.role) ? calls.filter(c=>!c.needsApproval && c.mpApprovedAt) : [];
     const c=pend[0]||ready[0];
-    const _dp=document.getElementById('page-dispatch'), _onDisp=!!(_dp&&_dp.offsetParent!==null&&_isRealDispatchRole());
-    const nts=(_canApproveMissing()&&!_onDisp)?_mpNotes.filter(n=>_normU(n.by)!==_normU(SESSION.unit)):[];
-    if(!c&&!nts.length){ if(el) el.style.display='none'; return; }
+    const _dp=document.getElementById('page-dispatch'), _onDisp=!!(_dp&&!_dp.classList.contains('hidden')&&_isRealDispatchRole());
+    const nts=(_canApproveMissing()&&!_onDisp)?_mpSeen().filter(n=>_normU(n.by)!==_normU(SESSION.unit)):[];
+    // The notes: big, at the top of every screen (owner, Dec 30 2026)
+    const top=document.getElementById('mpTopBar'), h=nts.length?`<button type="button" class="mptop" onclick="_mpOpenNotes()"><span style="font-size:36px;line-height:1;">🔍</span><span style="flex:1;min-width:0;"><span style="display:block;font-size:22px;font-weight:900;line-height:1.2;">Missing Person Notes${nts.length>1?' ('+nts.length+')':''}</span><span style="display:block;font-size:16px;font-weight:600;line-height:1.35;margin-top:4px;">From BC-${escapeHTML(String(_normU(nts[0].by)))}. Tap to read, then call the caller</span></span><span style="font-size:30px;line-height:1;">›</span></button>`:'';
+    if(top&&top._h!==h){ top.innerHTML=h; top._h=h; }
+    if(!c){ if(el) el.style.display='none'; return; }
     if(!el){ el=document.createElement('div'); el.id='mpGlobalBanner'; document.body.appendChild(el); }
     const goldOn=(()=>{ const g=document.getElementById('globalPendingBanner'); return g && g.style.display!=='none'; })();
     el.style.cssText='position:fixed;left:0;right:0;z-index:905;padding:0 12px;bottom:calc('+(goldOn?136:70)+'px + env(safe-area-inset-bottom));';
-    if(nts.length){
-      el.innerHTML=`<div role="button" onclick="_mpOpenNotes()" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:linear-gradient(135deg,#b91c1c,#7f1d1d);color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);"><div style="font-size:20px;">🔍</div><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:900;">Missing Person Notes${nts.length>1?' ('+nts.length+')':''}</div><div style="font-size:12px;opacity:.9;">From BC-${escapeHTML(String(_normU(nts[0].by)))} · Tap to read</div></div><div style="font-size:18px;">›</div></div>`;
-      el.style.display='block'; return;
-    }
     const isPend=!!pend[0], n=isPend?pend.length:ready.length;
     const where=[c.address,c.town].filter(Boolean).join(', ');
     el.innerHTML=`<div onclick="${n>1?`_mpPickList(${isPend?'true':'false'})`:`openCallDetail('${c.id}')`}" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:${isPend?'linear-gradient(135deg,#b91c1c,#7f1d1d)':'linear-gradient(135deg,#15803d,#14532d)'};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);">
