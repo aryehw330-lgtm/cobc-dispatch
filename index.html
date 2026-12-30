@@ -4027,10 +4027,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612301115';
-const APP_BUILD = 'Build 2026-12-30 11:15';
+const APP_BUILD_ID = '202612301139';
+const APP_BUILD = 'Build 2026-12-30 11:39';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-30', notes:['Missing Person Notes: Copy All now shows a clear pop-up that says Copied.','Missing Person Notes: after sending, the dispatcher can tap Minimize to make the card small, and Open to make it big again.','WhatsApp: Missing Person messages now have an alarm sign and say URGENT.','Missing Person calls: members do not mark CC or CNC. Call or radio a search supervisor or dispatch.'] },
   { date:'2026-12-30', notes:['Forms like New Call can now be dark. Auto follows your phone. To choose, go to Settings, then Text size & look.'] },
   { date:'2026-12-30', notes:['Easier to read: lighter gray text on the black screens, and a shorter Notifications page.','Red buttons are now kept for urgent things. Sending or saving Missing Person Notes is gold.','Wearing an Apple Watch? It can keep your iPhone quiet, even for the urgent siren. See Settings, Notifications, iPhone: make sure you hear notifications.'] },
   { date:'2026-12-30', notes:['Fewer reminders at night. From 11 PM to 7 AM, a normal call nobody has taken is sent again after 10 and 30 minutes, then every 30 minutes. Urgent calls do not change. To get none at night, go to Settings, then Notifications, and turn off Reminders at night.'] },
@@ -9740,7 +9741,7 @@ function _mpNotesWatch(){
 function _mpCard(n,past){
   const sup=_canApproveMissing(), mine=_normU(n.by)===_normU(SESSION.unit), when=new Date(n.at).toLocaleString([],past?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{hour:'numeric',minute:'2-digit'});
   const row=(l,v)=>`<div class="mpn-r"><span>${l}</span><b>${escapeHTML(v||'Not given')}</b></div>`;
-  return `<div class="mpn"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>${sup&&!past?`<button type="button" onclick="_mpStartEdit('${escapeHTML(n.id)}')" style="flex-shrink:0;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:0 13px;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">✏️ Edit</button>`:''}</div>
+  return `<div class="mpn"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;"><div style="font-size:18px;font-weight:800;color:#ff9a9a;">Missing Person Notes</div>${sup&&!past?`<button type="button" onclick="_mpStartEdit('${escapeHTML(n.id)}')" style="flex-shrink:0;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:0 13px;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">✏️ Edit</button>`:!sup&&!past?`<button type="button" class="mpn-min" onclick="_mpMin('${escapeHTML(n.id)}',true)" style="flex-shrink:0;min-height:40px;border:1px solid rgba(255,255,255,.35);border-radius:10px;padding:0 13px;background:transparent;color:#fff;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">Minimize ▴</button>`:''}</div>
     <div style="font-size:13px;color:#fecaca;margin:3px 0 10px;">🔒 Hidden from members · ${when} · from BC-${escapeHTML(String(_normU(n.by)))}</div>
     ${n.editedAt?`<div style="font-size:13px;color:#fecaca;margin:-6px 0 10px;">✏️ Edited by BC-${escapeHTML(String(_normU(n.editedBy)))} · ${_mpTime(n.editedAt)}</div>`:''}
     ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors<br><span style="color:#fff;">Now call or radio them</span></div>':''}
@@ -9749,8 +9750,18 @@ function _mpCard(n,past){
     ${sup?`<div class="mpc" data-id="${escapeHTML(n.id)}"${past?' hidden':''}><div class="mpc-t">Supervisor Chat <span>Only search supervisors and admins</span></div><div class="mpc-l"></div>${past?'':`<div class="mpc-s"><input type="text" maxlength="1000" autocomplete="off" placeholder="Write a message" aria-label="Write a message" oninput="_mpDraft['${escapeHTML(n.id)}']=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();_mpChatSend('${escapeHTML(n.id)}')}"/><button type="button" onclick="_mpChatSend('${escapeHTML(n.id)}')">Send</button></div>`}</div>`:''}
     ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpCopy('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#fff;color:#0f172a;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📋 Copy All</button></div><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:none;border-radius:12px;padding:13px 8px;background:#16a34a;color:#fff;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;">✅ Call Is Resolved</button><button type="button" onclick="_mpHide('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px 8px;background:transparent;color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;">Hide For Me</button>`:''}</div>`;
 }
+// The dispatcher who sent the notes can make the card small and big again (owner, Dec 30 2026). Remembered on this phone.
+// Search supervisors and admins have Hide For Me instead.
+const _mpMinKey=()=>'cobc_mpmin_'+_normU((SESSION&&SESSION.unit)||'');
+function _mpMins(){ try{ return JSON.parse(localStorage.getItem(_mpMinKey())||'[]'); }catch(e){ return []; } }
+function _mpIsMin(id){ return !_canApproveMissing()&&_mpMins().includes(id); }
+function _mpMin(id,on){ try{ const k=_mpMins().filter(x=>x!==id&&_mpNotes.some(n=>n.id===x)); if(on) k.push(id); localStorage.setItem(_mpMinKey(),JSON.stringify(k)); }catch(e){} _mpNotesPaint(); }
+function _mpSmall(n){
+  const t=x=>new Date(x).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return `<button type="button" class="mpn-small" onclick="_mpMin('${escapeHTML(n.id)}',false)" style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;border:1.5px solid #dc2626;border-radius:12px;background:rgba(127,29,29,.35);color:#fff;padding:11px 14px;margin-bottom:12px;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;"><span style="flex:1;min-width:0;">Missing Person Notes · ${n.editedAt?'edited '+t(n.editedAt):'sent '+t(n.at)}</span><span style="color:#fecaca;flex-shrink:0;">Open ▾</span></button>`;
+}
 function _mpNotesPaint(){
-  const el=document.getElementById('mpNotesDispatch'); _mpPut(el,_mpHidLine()+_mpSeen().map(n=>_mpCard(n)).join(''));
+  const el=document.getElementById('mpNotesDispatch'); _mpPut(el,_mpHidLine()+_mpSeen().map(n=>_mpIsMin(n.id)?_mpSmall(n):_mpCard(n)).join(''));
   const hm=document.getElementById('mpNotesHome'); if(hm) hm.innerHTML=_mpHidLine();
   const rd=document.getElementById('mpRead'); if(rd&&!rd.hidden&&!rd.dataset.past){ if(_mpSeen().length) _mpPut(rd,_mpSeen().map(n=>_mpCard(n)).join('')); else hideModal('mpModal'); }
   _mpChatWatch(); _mpChatPaint();
@@ -9768,7 +9779,7 @@ async function _mpPastNotes(){
 }
 // Copy everything, to paste in the supervisors' own WhatsApp group (BC-112, Dec 29 2026)
 function _mpText(n){
-  return ['*Missing Person Notes*','',...[['Location',n.address],['Phone number',n.phone],['Age',n.age],['Medical condition',n.medical],['How long missing',n.howLong],['Anything else',n.other]]
+  return ['🚨 *URGENT: Missing Person Notes*','',...[['Location',n.address],['Phone number',n.phone],['Age',n.age],['Medical condition',n.medical],['How long missing',n.howLong],['Anything else',n.other]]
     .filter(([l,v])=>v||l!=='Anything else').map(([l,v])=>'*'+l+':* '+(v||'Not given')),'','From BC-'+_normU(n.by)+' · '+new Date(n.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),...(n.editedAt?['Edited by BC-'+_normU(n.editedBy)+' · '+_mpTime(n.editedAt)]:[])].join('\n');
 }
 async function _mpCopy(id){
@@ -9776,7 +9787,21 @@ async function _mpCopy(id){
   const t=_mpText(n); let ok=false;
   try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){
     const a=document.createElement('textarea'); a.value=t; a.readOnly=true; a.style.cssText='position:fixed;top:0;left:0;opacity:0;'; document.body.appendChild(a); a.select(); a.setSelectionRange(0,t.length); try{ ok=document.execCommand('copy'); }catch(_){} a.remove(); }
-  showToast(ok?'✅ Copied. Paste it in WhatsApp':'⚠️ Could not copy. Try again');
+  _mpCopied(ok);
+}
+// Clear pop-up after Copy All (owner, Dec 30 2026: the small message at the bottom was easy to miss).
+function _mpCopied(ok){
+  document.getElementById('mpCopied')?.remove(); const ov=document.createElement('div'); ov.id='mpCopied';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:10002;display:flex;align-items:center;justify-content:center;';
+  ov.onclick=e=>{ if(e.target===ov) ov.remove(); };
+  ov.innerHTML=`<div role="alertdialog" aria-labelledby="mpCopiedT" style="background:#1c1c1e;border:2px solid ${ok?'#22c55e':'#fbbf24'};border-radius:18px;padding:24px 20px;max-width:310px;width:90%;text-align:center;">
+    <div style="font-size:44px;line-height:1;margin-bottom:12px;">${ok?'✅':'⚠️'}</div>
+    <div id="mpCopiedT" style="font-size:22px;font-weight:800;color:#fff;margin-bottom:8px;">${ok?'Copied':'Not copied'}</div>
+    <div style="font-size:15px;color:#d5dbe4;line-height:1.45;margin-bottom:18px;">${ok?'All the notes are copied. Now paste them where you need them.':'Tap OK, then tap Copy All again.'}</div>
+    <button type="button" style="width:100%;padding:13px;background:linear-gradient(135deg,#e6c463,#b8860b);color:#1a1300;border:none;border-radius:12px;font-family:inherit;font-size:16px;font-weight:800;cursor:pointer;">OK</button>
+  </div>`;
+  ov.querySelector('button').onclick=()=>ov.remove();
+  document.body.appendChild(ov);
 }
 // Search supervisors + admins can fix the notes after they're sent (owner, Dec 30 2026). Only what changed is
 // saved, so two people fixing different lines never wipe each other out. No alert goes out.
@@ -10972,6 +10997,7 @@ function _callCardHTMLInner(call, mini=false) {
     const miniComplete = (_isLinkedMissing) ? '' : (iAmApproved && call.status!=='done' && !isDraft)
       ? (_cr
           ? `<div style="flex:1 1 calc(50% - 3px);display:flex;align-items:center;justify-content:center;text-align:center;box-sizing:border-box;padding:7px 6px;font-size:12px;font-weight:700;color:#ede9fe;background:rgba(124,58,237,.45);border:1px solid rgba(196,181,253,.6);border-radius:8px;"><span>${_cr._unsynced?'🔄 Confirming…':'⏳ '+_cr.outcome+' sent<span class="ezp-w"> — awaiting dispatch</span>'}</span></div>`
+          : _mpNoClose(call) ? `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#2563eb;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();callDispatchOnDuty()">Call/Radio Dispatch</button>`
           : `<button class="call-action" style="padding:9px 6px;font-size:12px;background:#7c3aed;color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openMemberCompleteModal('${call.id}')">✓ <span class="ezp-w">Mark </span>CC or CNC</button>`)
       : '';
     // On Scene button on the member's own card (Dec 2026)
@@ -12945,7 +12971,7 @@ const WA_APP_LINK = '';
 function _waNewCallText(call, typeLabel, urgent){
   const tp = call.isTest ? '🧪 TEST — ' : '';
   if(call.mpMeet){   // Missing Person: the meeting place and nothing else (owner, Dec 29 2026)
-    let q=`${tp}*COBC Call #${call.callNum||''}*\n\n*${typeLabel||'Missing Person'}*\n\n📍 *Meeting place:* ${fmtLoc(call)}`;
+    let q=`${tp}*COBC Call #${call.callNum||''}*\n\n🚨 *URGENT: ${typeLabel||'Missing Person'}*\n\n📍 *Meeting place:* ${fmtLoc(call)}`;
     try{ const ml=_shortMapUrl(call); if(ml) q+='\n'+ml; }catch(e){}
     return q;
   }
@@ -15651,9 +15677,13 @@ function _confirmCompleteCallApply() {
     setTimeout(()=>{ try { sendWA({ target:'all', message: _waMsgComplete(call) }); } catch(e){} },800);
 }
 // ── MEMBER COMPLETION REQUEST (needs dispatch approval) ──
+// Missing Person calls: members never mark CC / CNC, they call it in to a search supervisor or dispatch (owner, Dec 30 2026).
+function _mpNoClose(call){ return !!call&&(!!call.mpMeet||call.type==='missing_person')&&!_isRealDispatchRole()&&!_canApproveMissing(); }
+function _mpCallItIn(){ _askPop({title:'Call or radio it in',text:'Only a search supervisor or dispatch can close a Missing Person call.',yes:'Call Dispatch',no:'Cancel'}).then(y=>{ if(y) callDispatchOnDuty(); }); }
 function openMemberCompleteModal(id){
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
+  if(_mpNoClose(call)){ _mpCallItIn(); return; }
   document.getElementById('memberCompleteCallId').value=id;
   document.getElementById('memberCompleteOutcome').value='CC';
   document.getElementById('memberCompleteNoteGroup').style.display='none';
@@ -15664,6 +15694,7 @@ function submitMemberCompletion(){
   const id=document.getElementById('memberCompleteCallId').value;
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
+  if(_mpNoClose(call)){ hideModal('memberCompleteModal'); _mpCallItIn(); return; }
   const outcome=document.getElementById('memberCompleteOutcome').value;
   const note=outcome==='CNC'?document.getElementById('memberCompleteNote').value.trim():'';
   const _crReq={ by: SESSION.unit, name: SESSION.name||SESSION.firstName||'', outcome: outcome, note: note, at: Date.now(), _unsynced:true };
