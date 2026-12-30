@@ -1334,6 +1334,8 @@ textarea.input{min-height:80px;resize:vertical;}
 </style>
 <style id="formsDark">
 /* Dark forms (owner, Dec 30 2026): same choice as call details. html.fd is set by _paintForms(). */
+/* Darker gray labels on the white screens, same size (owner, Dec 30 2026) */
+.modal-overlay:where(:not(#ezSpareModal,#schedEditModal,#liveMapModal))>.modal{--text3:#5b6879;}
 html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal{--card:#1b1812;--text:#fff;--text2:#d5dbe4;--text3:#b9c1cd;--text4:#98a1ae;--border:rgba(255,255,255,.18);--border2:rgba(255,255,255,.09);--navy:#e6c463;--blue:#93b8ff;--red:#ff8a8a;--green:#6ee7a0;--amber:#fbbf24;--orange:#fdba74;--gold-deep:#e6c463;background:linear-gradient(180deg,#1d1a11,#0e0d09)!important;color:#fff;border-top:1px solid rgba(230,196,99,.4);color-scheme:dark;}
 html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal .input,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal select,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal textarea,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal .qtype-btn,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal .chip,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal .yr-btn,html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal input:not([type=checkbox]):not([type=radio]){background-color:#26221a!important;color:#fff!important;border-color:rgba(255,255,255,.2)!important;}
 html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModal):not(#schedEditModal)>.modal select option{color:#fff!important;background:#26221a;}
@@ -3442,7 +3444,8 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
       </div>
     </div>
     <div class="filter-chips" style="margin-bottom:10px;">
-      <div class="chip active" id="histChipDay" onclick="setHistoryRange('day',this)">Today</div>
+      <div class="chip active" id="histChipMonth" onclick="setHistoryRange('month',this)">This Month</div>
+      <div class="chip" id="histChipDay" onclick="setHistoryRange('day',this)">Today</div>
       <div class="chip" onclick="setHistoryRange('7',this)">Last 7 Days</div>
       <div class="chip" onclick="setHistoryRange('30',this)">Last 30 Days</div>
       <div class="chip" onclick="setHistoryRange('all',this)">All Time</div>
@@ -4027,10 +4030,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612301139';
-const APP_BUILD = 'Build 2026-12-30 11:39';
+const APP_BUILD_ID = '202612301211';
+const APP_BUILD = 'Build 2026-12-30 12:11';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-30', notes:['Request to Respond is now the name of the button everywhere, urgent calls too. Wait for approval before you go.','Dispatchers: rejecting a request now asks you first.','Dispatcher needed: tap I can\'t to take it off your screen.','Call History opens on This Month, and the gray words on the white screens are easier to read.'] },
   { date:'2026-12-30', notes:['Missing Person Notes: Copy All now shows a clear pop-up that says Copied.','Missing Person Notes: after sending, the dispatcher can tap Minimize to make the card small, and Open to make it big again.','WhatsApp: Missing Person messages now have an alarm sign and say URGENT.','Missing Person calls: members do not mark CC or CNC. Call or radio a search supervisor or dispatch.'] },
   { date:'2026-12-30', notes:['Forms like New Call can now be dark. Auto follows your phone. To choose, go to Settings, then Text size & look.'] },
   { date:'2026-12-30', notes:['Easier to read: lighter gray text on the black screens, and a shorter Notifications page.','Red buttons are now kept for urgent things. Sending or saving Missing Person Notes is gold.','Wearing an Apple Watch? It can keep your iPhone quiet, even for the urgent siren. See Settings, Notifications, iPhone: make sure you hear notifications.'] },
@@ -9632,7 +9636,7 @@ function openPendingModal() {
           ${cr.note?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${cr.note}</div>`:''}
           <div style="display:flex;gap:6px;margin-top:10px;">
             <button onclick="approveCallCompletion('${call.id}');setTimeout(openPendingModal,200)" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✓ Approve &amp; Close</button>
-            <button onclick="denyCallCompletion('${call.id}');setTimeout(openPendingModal,200)" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
+            <button onclick="_askReject('C','${call.id}').then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
           </div>
         </div>`;
       }
@@ -9644,7 +9648,7 @@ function openPendingModal() {
           ${(b.equipment||b.notes)?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${b.equipment?'Equipment: '+b.equipment:''}${b.equipment&&b.notes?' · ':''}${b.notes||''}</div>`:''}
           <div style="display:flex;gap:6px;margin-top:10px;">
             <button onclick="approveBackup('${call.id}',${b.time});setTimeout(openPendingModal,200)" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✓ Approve &amp; Alert</button>
-            <button onclick="rejectBackup('${call.id}',${b.time});setTimeout(openPendingModal,200)" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
+            <button onclick="_askReject('B','${call.id}',${b.time}).then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
           </div>
         </div>`;
       }
@@ -9657,7 +9661,7 @@ function openPendingModal() {
         <div style="font-size:11px;color:var(--text3);margin-top:2px;">${fmtLoc(call)} · ${responder.joinSearch?'Join the search':`ETA ${responder.eta||'?'}m`}${responder.notes?' · '+responder.notes:''}</div>
         <div style="display:flex;gap:6px;margin-top:10px;">
           <button onclick="approveResponder('${call.id}','${responder.unit}');setTimeout(openPendingModal,200)" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✓ Approve</button>
-          <button onclick="rejectResponder('${call.id}','${responder.unit}');setTimeout(openPendingModal,200)" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Reject</button>
+          <button onclick="_askReject('R','${call.id}','${responder.unit}').then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Reject</button>
         </div>
       </div>`;
     }).join('');
@@ -10032,7 +10036,7 @@ function renderPendingRespondersBanner(targetEl) {
               <div style="font-size:11px;color:rgba(255,255,255,.7);">(#${call.callNum||''}) at ${fmtLoc(call)}${cr.note?' · '+cr.note:''}</div>
             </div>
             <button onclick="approveCallCompletion('${call.id}')" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✓ Approve</button>
-            <button onclick="denyCallCompletion('${call.id}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+            <button onclick="_askReject('C','${call.id}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;min-width:44px;min-height:40px;padding:7px 11px;font-size:15px;font-weight:700;cursor:pointer;flex-shrink:0;" aria-label="Reject">✕</button>
           </div>`;
         }
         if(item.withdraw){
@@ -10054,7 +10058,7 @@ function renderPendingRespondersBanner(targetEl) {
               <div style="font-size:11px;color:rgba(255,255,255,.7);">(#${call.callNum||''}) at ${fmtLoc(call)}</div>
             </div>
             <button onclick="approveBackup('${call.id}',${b.time})" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✓ Alert</button>
-            <button onclick="rejectBackup('${call.id}',${b.time})" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+            <button onclick="_askReject('B','${call.id}',${b.time})" style="background:var(--red);color:#fff;border:none;border-radius:8px;min-width:44px;min-height:40px;padding:7px 11px;font-size:15px;font-weight:700;cursor:pointer;flex-shrink:0;" aria-label="Reject">✕</button>
           </div>`;
         }
         const responder = item.responder;
@@ -10066,7 +10070,7 @@ function renderPendingRespondersBanner(targetEl) {
             <div style="font-size:11px;color:rgba(255,255,255,.7);">${responder.observerOnly?'will observe':'wants to respond to'} <b style="color:rgba(255,255,255,.9);">${typeLabel}</b> (#${call.callNum||''}) at ${fmtLoc(call)} · ${responder.joinSearch?'Join the search':`ETA ${responder.eta||'?'}m`}</div>
           </div>
           <button onclick="approveResponder('${call.id}','${responder.unit}')" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✓ Approve</button>
-          <button onclick="rejectResponder('${call.id}','${responder.unit}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✕</button>
+          <button onclick="_askReject('R','${call.id}','${responder.unit}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;min-width:44px;min-height:40px;padding:7px 11px;font-size:15px;font-weight:700;cursor:pointer;flex-shrink:0;" aria-label="Reject">✕</button>
         </div>`;
       }).join('')}
     </div>`;
@@ -10272,6 +10276,9 @@ function setHistoryRange(r, el) {
   const todayIso=_localIso(new Date());
   if(r==='day'){
     if(fromEl) fromEl.value=todayIso; if(toEl) toEl.value=todayIso;
+  } else if(r==='month'){
+    const from=new Date(); from.setDate(1);
+    if(fromEl) fromEl.value=_localIso(from); if(toEl) toEl.value=todayIso;
   } else if(r==='7'){
     const from=new Date(); from.setDate(from.getDate()-6);
     if(fromEl) fromEl.value=_localIso(from); if(toEl) toEl.value=todayIso;
@@ -10297,7 +10304,7 @@ function openHistoryModal() {
   if(fromEl) fromEl.value=monthStartIso;
   if(toEl) toEl.value=todayIso;
   document.querySelectorAll('#historyModal .filter-chips .chip').forEach(c=>c.classList.remove('active'));
-  const dayChip = document.getElementById('histChipDay'); if(dayChip) dayChip.classList.add('active');
+  document.getElementById('histChipMonth')?.classList.add('active');   // the lit button matches the dates shown (Dec 30 2026)
   showModal('historyModal');
   _isHistTab(false);
 }
@@ -10989,7 +10996,7 @@ function _callCardHTMLInner(call, mini=false) {
           ? ``
           : iAmPending
             ? `<div class="pending-badge" style="padding:7px 12px;font-size:12px;flex:1 1 calc(50% - 3px);text-align:center;">⏳ Pending approval…</div><button class="call-action" style="padding:9px 6px;font-size:12px;font-weight:700;background:#fee2e2;color:#b91c1c;" onclick="event.stopPropagation();cancelMyRequest('${call.id}')">✕ Cancel my request</button>`
-            : _isDoneThere(call) ? '' : `<button class="call-action" style="background:${isUrgent?'var(--red)':'var(--green)'};color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openRespondModal('${call.id}')">${isUrgent?'Respond Now':'Request to Respond'}</button>`)
+            : _isDoneThere(call) ? '' : `<button class="call-action" style="background:${isUrgent?'var(--red)':'var(--green)'};color:#fff;flex:1 1 calc(50% - 3px);font-weight:700;" onclick="event.stopPropagation();openRespondModal('${call.id}')">Request to Respond</button>`)
       : '';
     // Completion-request state (member reports CC/CNC, dispatch must approve)
     const _cr = call.completionRequest;
@@ -11011,7 +11018,7 @@ function _callCardHTMLInner(call, mini=false) {
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
          + `<div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(_cr.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${_cr.outcome}</span> complete${_cr.note?` — ${_cr.note}`:''}</div>`
          + `<button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button>`
-         + `<button onclick="event.stopPropagation();denyCallCompletion('${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button>`
+         + `<button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button>`
          + `</div>`
       : '';
     return `
@@ -11052,7 +11059,7 @@ function _callCardHTMLInner(call, mini=false) {
     } else {
       const isUrgent = call.priority==='urgent' && call.status!=='done';
       const btnBg = isUrgent ? 'var(--red)' : 'var(--green)';
-      const btnLabel = isUrgent ? '⚠️ Respond Now' : '✋ Respond';
+      const btnLabel = 'Request to Respond';   // one name everywhere; urgent calls wait for approval too (owner, Dec 30 2026)
       respondBtn = `<button class="call-action" style="flex:1;min-width:0;padding:8px 4px;font-size:12px;font-weight:700;text-align:center;background:${btnBg};color:#fff;" onclick="event.stopPropagation();openRespondModal('${call.id}')">${btnLabel}</button>`;
     }
   }
@@ -11060,7 +11067,7 @@ function _callCardHTMLInner(call, mini=false) {
   return `
   <div class="call-card ${(isUrgent||(call.mpMeet&&_shownStatus(call)==='open'))?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
     ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:14px;font-weight:800;padding:8px 16px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
-    ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button><button onclick="event.stopPropagation();denyCallCompletion('${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button></div>`:''}
+    ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button><button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button></div>`:''}
     ${isUrgent?'<div style="background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:5px 14px;letter-spacing:.5px;">URGENT</div>':''}
     <div class="call-card-header">
       <div style="flex:1;min-width:0;">
@@ -11076,7 +11083,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${eqAvailBoxHTML(call)}
         ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
-        ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();rejectBackup('${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
+        ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();_askReject('B','${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
       </div>
       ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending&&!isDispatch?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
@@ -13772,6 +13779,19 @@ function _doApproveResponderApply(callId, unit, call, req, savedOnServer) {
 }
 
 // ── Dispatcher rejects a pending responder ──
+// Turning someone down asks first: the button sits right next to Approve (owner, Dec 30 2026).
+async function _askReject(kind,callId,arg){
+  const c=STATE.calls.find(x=>x.id===callId); if(!c) return false;
+  const bc=u=>'BC-'+_normU(u), b=kind==='B'&&(c.pendingBackups||[]).find(x=>Number(x.time)===Number(arg)), cr=kind==='C'&&c.completionRequest;
+  if((kind==='B'&&!b)||(kind==='C'&&!cr)) return false;
+  const who=kind==='R'?bc(arg):kind==='B'?bc(b.unit):bc(cr.by), n=c.callNum?'Call #'+c.callNum:'this call';
+  const o=kind==='R'?{title:'Reject '+who+'?',text:'They will be told not to go on '+n+'.',yes:'Reject'}
+    :kind==='B'?{title:'Deny backup?',text:who+' asked for backup on '+n+'.',yes:'Deny'}
+    :{title:'Deny '+cr.outcome+'?',text:who+' marked '+n+' '+cr.outcome+'. The call will stay open.',yes:'Deny'};
+  if(!await _askPop({...o,no:'Go back',danger:true})) return false;
+  if(kind==='R') rejectResponder(callId,arg); else if(kind==='B') rejectBackup(callId,arg); else denyCallCompletion(callId);
+  return true;
+}
 function rejectResponder(callId,unit) {
   const call=STATE.calls.find(c=>c.id===callId);
   if(!call) return;
@@ -14519,7 +14539,7 @@ function _openCallDetailInner(id) {
         </div>
         ${isDispatch?`<div style="display:flex;gap:8px;">
           <button style="flex:1;padding:11px;background:var(--green);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="approveResponder('${id}','${r.unit}')">✅ Approve</button>
-          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="rejectResponder('${id}','${r.unit}')">❌ Reject</button>
+          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="_askReject('R','${id}','${r.unit}')">❌ Reject</button>
         </div>`:`<div style="font-size:12px;color:var(--amber);font-weight:600;">⏳ Awaiting dispatch approval</div>`}
       </div>`;
     });
@@ -14541,7 +14561,7 @@ function _openCallDetailInner(id) {
         </div>
         ${isDispatch?`<div style="display:flex;gap:8px;">
           <button style="flex:1;padding:11px;background:var(--green);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="approveBackup('${id}',${b.time})">✅ Approve &amp; Alert</button>
-          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="rejectBackup('${id}',${b.time})">❌ Deny</button>
+          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="_askReject('B','${id}',${b.time})">❌ Deny</button>
         </div>`:`<div style="font-size:12px;color:var(--red);font-weight:600;">⏳ Awaiting dispatch approval</div>`}
       </div>`;
     });
@@ -14633,7 +14653,7 @@ function _openCallDetailInner(id) {
       html+=`<button class="btn-sm" style="background:rgba(217,119,6,.15);color:var(--amber);font-weight:700;" disabled>⏳ Waiting for approval</button>`;
       if(!(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))) html+=`<button class="btn-sm btn-danger" onclick="cancelMyRequest('${id}')">✕ Cancel my request</button>`;
     } else if(!_isDoneThere(call)) {
-      html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Respond'}</button>`;
+      html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Request to Respond'}</button>`;
     }
   }
   // Missing Person not yet dispatched: keep the screen to the details + the approval box (Nov 2026)
@@ -21133,7 +21153,7 @@ function _needSheet(ds,si){
   const lo=Math.max(m,mine[0].a), hi=mine[mine.length-1].b;
   _partSheet('needSheet','<div style="font-size:17px;font-weight:800;color:#e6c463;margin-bottom:4px;">🙋 I can\'t make it · '+_needDay(ds,si)+'</div><div style="font-size:13px;color:rgba(255,255,255,.7);margin-bottom:12px;">Which hours do you need covered? You keep the rest.</div>'
     +_fromTo(si,lo,hi,lo,hi)
-    +'<input id="needNote" maxlength="100" placeholder="Note to dispatchers (optional)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#221e12;color:#fff;border:1px solid rgba(255,255,255,.2);font-family:inherit;font-size:16px;margin-bottom:12px;">'
+    +'<input id="needNote" maxlength="100" placeholder="Note to dispatchers (optional)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:#221e12;color:#fff;border:1px solid rgba(255,255,255,.2);font-family:inherit;font-size:16px;margin-bottom:8px;"><div style="font-size:13px;line-height:1.4;color:#fde68a;margin-bottom:12px;">Someone already said yes? They still need to tap I\'ll cover, or the shift stays open.</div>'
     +_ptBtn('Open these hours + alert dispatchers','The hours show as OPEN until someone takes them.','_needGo(\''+ds+'\','+si+')',true)+_ptCancel('needSheet'));
 }
 async function _needGo(ds,si){
@@ -21222,7 +21242,7 @@ function _partBtns(ds,si,x,big){
   if(_askedMe(_askOf(x)) && _isMe(x.s)) return '<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">'+_askBtns(x.np.ask,st)+'</div>';
   return x.p==='OPEN'||x.np||x.ns?'<button type="button" onclick="_takeSheet(\''+ds+'\','+si+','+x.a+','+x.b+')" style="'+st+'background:#16a34a;color:#fff;">I\'ll cover</button>':big||(_isMe(x.p)&&x.s!=='OPEN')?'':'<button type="button" onclick="_takeSheet(\''+ds+'\','+si+','+x.a+','+x.b+')" style="'+st+'background:rgba(34,197,94,.22);color:#bbf7d0;">Take</button>';
 }
-const _needWhy=x=>{ const n=x.np||x.ns; return n?_rcEsc(n.name)+' can\'t make it'+(n.note?': “'+_rcEsc(n.note)+'”':'')+_askLine(_askOf(x)):''; };
+const _needWhy=x=>{ const n=x.np||x.ns; return n?_rcEsc(n.name)+' can\'t make it'+_askLine(_askOf(x))+(n.note?'<br>Note from '+_rcEsc('BC-'+_normUnit(n.by))+': “'+_rcEsc(n.note)+'”':''):''; };
 function _dayParts(ds,si){
   return _partsOf(ds,si).map(x=>'<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.12);'+(_partOver(ds,si,x)?'opacity:.5;':'')+'"><div style="flex:1;min-width:0;"><div style="font-size:12px;font-weight:800;color:#e6c463;">'+_rangeTxt(si,x.a,x.b)+'</div><div style="font-size:16px;font-weight:800;color:'+(x.p==='OPEN'?'#fbbf24':'#fff')+';">'+_rcEsc(x.p==='CHIEFS'?'Chiefs':x.p)+'</div>'
     +(x.p==='CHIEFS'?'':'<div style="font-size:12.5px;font-weight:'+(x.s==='OPEN'?'700;color:#fbbf24':'500;color:rgba(255,255,255,.7)')+';">Secondary: '+_rcEsc(x.s)+'</div>')+(_needWhy(x)?'<div style="font-size:12px;color:#fde68a;margin-top:2px;">'+_needWhy(x)+'</div>':'')+'</div>'+_partBtns(ds,si,x)+'</div>').join('');
@@ -21234,12 +21254,23 @@ function _openNeeds(){
     Object.keys(o).map(Number).filter(si=>DISPATCH_SCHEDULE[si]).sort((a,b)=>a-b).forEach(si=>_partsOf(ds,si).forEach(x=>{ if((x.np||x.ns)&&!_partOver(ds,si,x)) out.push({ds,si,x}); })); }
   return out;
 }
-const _needRow=(n,noDay)=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+(noDay?'':_needDay(n.ds,n.si)+' · ')+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+_partBtns(n.ds,n.si,n.x,true)+'</div>';
+// 'I can't' on the Dispatch card: asks, then takes that one request off MY phone. It stays on the Schedule for everyone (owner, Dec 30 2026).
+const _needId=n=>[n.x.np,n.x.ns].filter(Boolean).map(q=>q.ask||(q.by+'@'+q.at)).join('+')+'#'+n.x.a;
+const _needOffKey=()=>'cobc_needoff_'+_myUnitNum();
+function _needOff(){ try{ return JSON.parse(localStorage.getItem(_needOffKey())||'[]'); }catch(e){ return []; } }
+async function _needCant(id){
+  const n=_openNeeds().find(x=>_needId(x)===id); if(!n) return;
+  if(!await _askPop({title:'You can\'t take this shift?',text:_needDay(n.ds,n.si)+' · '+_rangeTxt(n.si,n.x.a,n.x.b)+'\n\nIt goes away on your phone. It stays open on the Schedule until someone takes it.',yes:'I can\'t take it',no:'Go back'})) return;
+  try{ localStorage.setItem(_needOffKey(),JSON.stringify([..._needOff().filter(x=>x!==id),id].slice(-40))); }catch(e){}
+  _renderNeeds();
+}
+const _needCantBtn=n=>[n.x.np,n.x.ns].some(q=>q&&_normUnit(q.by)===_normUnit(SESSION.unit))||(_askedMe(_askOf(n.x))&&_isMe(n.x.s))?'':'<button type="button" class="need-cant" onclick="_needCant(\''+_ncEsc(_needId(n))+'\')" style="border:none;border-radius:8px;padding:9px 13px;font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;background:rgba(255,255,255,.14);color:#fff;white-space:nowrap;">I can\'t</button>';
+const _needRow=(n,noDay,cant)=>'<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid rgba(245,158,11,.3);"><div style="flex:1;min-width:0;"><div style="font-size:14.5px;font-weight:800;color:#fff;">'+(noDay?'':_needDay(n.ds,n.si)+' · ')+_rangeTxt(n.si,n.x.a,n.x.b)+'</div><div style="font-size:12px;color:#fde68a;">'+(n.x.np&&n.x.ns?'Primary + Secondary':n.x.np?'Primary':'Secondary')+' · '+_needWhy(n.x)+'</div></div>'+(cant?'<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;">'+_partBtns(n.ds,n.si,n.x,true)+_needCantBtn(n)+'</div>':_partBtns(n.ds,n.si,n.x,true))+'</div>';
 function _renderNeeds(){
   const staff=['admin','dispatch'].includes((SESSION&&SESSION.role)||''), list=SPLIT_SHIFTS&&staff?_openNeeds():[];
   // The card: only today's shifts that still need cover, the next 2 (owner, Dec 22 2026). Later days are on the Open tab.
-  const today=list.filter(n=>n.ds===_dateStrOf(_schedDayNow())), more=today.length-2;
-  const box=list=>list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">Dispatcher needed today'+(list.length>1?' ('+list.length+')':'')+'</div>'+list.slice(0,2).map(n=>_needRow(n)).join('')+(more>0?'<button type="button" onclick="if(currentTab!==\'more\') goToDispatchSchedule();_schedGoto(_schedDayNow());setSchedView(\'day\')" style="width:100%;background:none;border:none;border-top:1px solid rgba(245,158,11,.3);color:#fde68a;font-family:inherit;font-size:13px;font-weight:800;padding:9px 0;cursor:pointer;">+ '+more+' more today</button>':'')+'</div>':'';
+  const off=_needOff(), today=list.filter(n=>n.ds===_dateStrOf(_schedDayNow())&&!off.includes(_needId(n))), more=today.length-2;
+  const box=list=>list.length?'<div style="background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.5);border-radius:12px;padding:10px 12px 4px;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;color:#fde68a;margin-bottom:6px;">Dispatcher needed today'+(list.length>1?' ('+list.length+')':'')+'</div>'+list.slice(0,2).map(n=>_needRow(n,false,true)).join('')+(more>0?'<button type="button" onclick="if(currentTab!==\'more\') goToDispatchSchedule();_schedGoto(_schedDayNow());setSchedView(\'day\')" style="width:100%;background:none;border:none;border-top:1px solid rgba(245,158,11,.3);color:#fde68a;font-family:inherit;font-size:13px;font-weight:800;padding:9px 0;cursor:pointer;">+ '+more+' more today</button>':'')+'</div>':'';
   const html=box(today);
   ['schedNeeds','dispNeedsBar'].forEach(id=>{ const e=document.getElementById(id); if(e && e.dataset.h!==html){ e.innerHTML=html; e.dataset.h=html; } });
 }
