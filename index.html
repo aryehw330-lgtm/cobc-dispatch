@@ -3958,10 +3958,11 @@ textarea.input{min-height:80px;resize:vertical;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612292023';
-const APP_BUILD = 'Build 2026-12-29 20:23';
+const APP_BUILD_ID = '202612300101';
+const APP_BUILD = 'Build 2026-12-30 01:01';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-29', notes:['Missing Person Notes: search supervisors and admins can tap Copy All to paste the notes in WhatsApp.', 'Missing Person Notes: if you are an admin or search supervisor and you send the notes yourself, you get the notification too.'] },
   { date:'2026-12-29', notes:['Missing Person works a new way. New Call, then Missing Person, gives two choices. Missing Person Notes go only to search supervisors and admins; they call the caller. When a supervisor tells you to, Send Members to Meeting Place alerts everyone with just a name and the address.','Picking a suggested address on New Call now saves the town and the exact spot.'] },
   { date:'2026-12-29', notes:['Your ETA no longer gets stuck on "…". If your phone is slow to give your location, you see a time with ~ (a guess) from your last spot, or "No location", and it keeps trying by itself.'] },
   { date:'2026-12-29', notes:['Admins: a new switch for an automatic text to the caller when a member is on the way. It is off for now.','Missing Person: after approval the call just goes out. To use the search map, open the call and tap Start the search.'] },
@@ -9626,7 +9627,7 @@ async function _mpSendNotes(){
     // A transaction only succeeds once the server has it; it never waits quietly on the phone.
     await Promise.race([ db.runTransaction(async t=>{ const s=await t.get(ref); if(!s.exists) t.set(ref,{...d,by:String(SESSION.unit),byUid:uid,at:Date.now(),status:'open'}); }),
       new Promise((_,n)=>setTimeout(()=>n(new Error('slow')),12000)) ]);
-    const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u))).filter(u=>u!==String(me));
+    const me=_normU(SESSION.unit), units=_dedupeUnits([..._adminUnits(),..._searchSupUnits()]).map(u=>String(_normU(u)));   // the sender too, when they are an admin or search supervisor (owner, Dec 30)
     if(units.length) sendPush({target:'units',units,title:'🔍 Missing Person notes · please read',body:'From BC-'+me+' · tap to open, then call the caller',url:'/cobc-dispatch/?page=dispatch',urgent:'true',callUrgent:'true'});
     hideModal('mpModal'); hideModal('newCallModal'); clearNewCallForm(); window._ncFresh=true;
     showToast('✅ Sent to search supervisors');
@@ -9669,7 +9670,7 @@ function _mpCard(n,past){
     <div style="font-size:13px;color:#fecaca;margin:3px 0 10px;">🔒 Hidden from members · ${when} · from BC-${escapeHTML(String(_normU(n.by)))}</div>
     ${mine&&!past?'<div style="font-size:15px;font-weight:800;color:#86efac;margin-bottom:10px;">✅ Sent to search supervisors</div>':''}
     ${row('Location',n.address)}${row('Phone number',n.phone)}${row('Age',n.age)}${row('Medical condition',n.medical)}${row('How long missing',n.howLong)}${n.other?row('Anything else',n.other):''}
-    ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#f1f5f9;color:#334155;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">Close</button></div>`:''}</div>`;
+    ${sup&&!past?`<div style="display:flex;gap:10px;margin-top:10px;"><button type="button" onclick="callCaller('${String(n.phone||'').replace(/[^\d+]/g,'')}','')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#dcfce7;color:#15803d;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📞 Call Caller</button><button type="button" onclick="_mpCopy('${escapeHTML(n.id)}')" style="flex:1;border:none;border-radius:12px;padding:13px 8px;background:#fff;color:#0f172a;font-family:inherit;font-size:15px;font-weight:800;cursor:pointer;">📋 Copy All</button></div><button type="button" onclick="_mpClose('${escapeHTML(n.id)}')" style="width:100%;margin-top:10px;border:1px solid rgba(255,255,255,.35);border-radius:12px;padding:11px 8px;background:transparent;color:#fff;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;">Close</button>`:''}</div>`;
 }
 function _mpNotesPaint(){
   const el=document.getElementById('mpNotesDispatch'); if(el) el.innerHTML=_mpNotes.map(n=>_mpCard(n)).join('');
@@ -9683,6 +9684,18 @@ async function _mpPastNotes(){
   try{ const s=await firebase.firestore().collection('mpNotes').orderBy('at','desc').limit(20).get(); const L=s.docs.map(x=>({...x.data(),id:x.id})).filter(n=>n.status==='closed');
     rd.innerHTML=L.length?L.map(n=>_mpCard(n,true)).join(''):'<div style="padding:20px;text-align:center;color:var(--text2);">No closed notes yet.</div>'; }
   catch(e){ rd.innerHTML='<div style="padding:20px;text-align:center;color:var(--text2);">Could not load. Check your connection.</div>'; }
+}
+// Copy everything, to paste in the supervisors' own WhatsApp group (BC-112, Dec 29 2026)
+function _mpText(n){
+  return ['*Missing Person Notes*','',...[['Location',n.address],['Phone number',n.phone],['Age',n.age],['Medical condition',n.medical],['How long missing',n.howLong],['Anything else',n.other]]
+    .filter(([l,v])=>v||l!=='Anything else').map(([l,v])=>'*'+l+':* '+(v||'Not given')),'','From BC-'+_normU(n.by)+' · '+new Date(n.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})].join('\n');
+}
+async function _mpCopy(id){
+  const n=_mpNotes.find(x=>x.id===id); if(!n||!_canApproveMissing()) return;
+  const t=_mpText(n); let ok=false;
+  try{ await navigator.clipboard.writeText(t); ok=true; }catch(e){
+    const a=document.createElement('textarea'); a.value=t; a.readOnly=true; a.style.cssText='position:fixed;top:0;left:0;opacity:0;'; document.body.appendChild(a); a.select(); a.setSelectionRange(0,t.length); try{ ok=document.execCommand('copy'); }catch(_){} a.remove(); }
+  showToast(ok?'✅ Copied. Paste it in WhatsApp':'⚠️ Could not copy. Try again');
 }
 async function _mpClose(id){
   if(!await _askPop({title:'Close these notes?',text:'They go away for everyone. Supervisors and admins can still find them in Settings.',yes:'Close',danger:true})) return;
