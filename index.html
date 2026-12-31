@@ -332,6 +332,9 @@ html,body{background:#000;}</style><script>/* App height (Nov 30 2026): the keyb
 #homeDate{color:rgba(255,255,255,.55);}
 .page.hidden{opacity:0;pointer-events:none;transform:translateY(8px);}
 /* App-wide text-size control (A / A+ / A++) */
+/* Equipment, easier to tap and nothing covered (owner, Dec 31 2026) */
+#page-equipment .eq-scan-btn{min-height:40px;padding-left:16px;padding-right:16px;}
+@media(max-width:400px){#app.eq-ts-xl #eqFindRow{flex-wrap:wrap;}#app.eq-ts-xl #eqFindRow>*{flex:1 1 100%!important;}}
 #page-equipment.eq-ts-lg,#app.eq-ts-lg .pages{zoom:1.14;}
 #page-equipment.eq-ts-xl,#app.eq-ts-xl .pages{zoom:1.30;}
 html.short-vp .tabbar{padding-bottom:8px!important;}
@@ -799,7 +802,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .stat-red .mini-stat-num{color:#f87171;text-shadow:0 0 12px rgba(239,68,68,.5),0 2px 6px rgba(0,0,0,.5);}
 .stat-amber .mini-stat-num{color:#fbbf24;text-shadow:0 0 12px rgba(251,191,36,.55),0 2px 6px rgba(0,0,0,.5);}
 .stat-blue .mini-stat-num{color:#60a5fa;text-shadow:0 0 12px rgba(59,130,246,.5),0 2px 6px rgba(0,0,0,.5);}
-#toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;padding:10px 20px;border-radius:24px;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;z-index:3000;white-space:nowrap;pointer-events:none;max-width:calc(100vw - 40px);text-align:center;}
+#toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(20px);background:#1e293b;color:#fff;padding:10px 20px;border-radius:24px;font-size:13px;font-weight:600;opacity:0;transition:opacity .25s,transform .25s;z-index:3000;white-space:normal;width:max-content;pointer-events:none;max-width:calc(100vw - 40px);text-align:center;line-height:1.35;}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
 
 /* ── LOGIN ── */
@@ -1333,7 +1336,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .login-btn:active{opacity:.9;}
 
 </style>
-<style id="formsDark">
+<style id="formsDark">html.fd #scanModal .alert-blue{background:#14233d;border-color:#2b4a7d;}
 /* Dark forms (owner, Dec 30 2026): same choice as call details. html.fd is set by _paintForms(). */
 /* Darker gray labels on the white screens, same size (owner, Dec 30 2026) */
 .modal-overlay:where(:not(#ezSpareModal,#schedEditModal,#liveMapModal))>.modal{--text3:#5b6879;}
@@ -1700,7 +1703,7 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div><div class="section-title">Equipment</div><div style="font-size:12px;color:var(--text3);" id="eqSyncStatus">Bergen County Chaverim</div></div>
         <div style="display:flex;gap:6px;">
-          <button class="btn-sm btn-ghost" onclick="showModal('scanModal')">Scan QR</button>
+          <button class="btn-sm btn-ghost eq-scan-btn" onclick="document.getElementById('scanInput').value='';_scanType();showModal('scanModal')">Scan QR</button>
         </div>
       </div>
       <div class="sub-tabs" id="eqSubTabs">
@@ -3896,27 +3899,17 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 
     <!-- Manual fallback input -->
     <div id="scanManualRow" style="margin-bottom:10px;">
+      <div id="scanHits" style="display:none;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card,#fff);"></div>
       <div class="input-group" style="margin-bottom:0;">
-        <input class="input" type="text" id="scanInput" placeholder="Type item name (e.g. AED 1)" style="text-transform:uppercase;"
+        <input class="input" type="text" id="scanInput" placeholder="No sticker? Type the item, like Fan 2" autocomplete="off" autocorrect="off" oninput="_scanType()"
           onkeydown="if(event.key==='Enter')lookupScan()"/>
       </div>
     </div>
     <button class="btn-full btn-primary" style="margin-bottom:8px;" onclick="lookupScan()">Look Up Item</button>
     <button class="btn-full btn-ghost" onclick="closeScanModal()">Cancel</button>
 
+</div></div><!-- ends scanModal: these two were missing since June 2026, so everything below was invisible unless Scan was open -->
 <div id="toast"></div>
-
-<!-- Global Pending Responder Banner (visible on every tab for admin/dispatch) -->
-<div id="globalPendingBanner" style="display:none;position:fixed;left:0;right:0;bottom:calc(70px + env(safe-area-inset-bottom));z-index:900;padding:0 12px;pointer-events:none;">
-  <div onclick="showTab('dispatch')" id="globalPendingInner" style="pointer-events:auto;cursor:pointer;background:linear-gradient(135deg,rgba(212,169,58,.32),rgba(20,16,8,.62));-webkit-backdrop-filter:blur(22px) saturate(1.5);backdrop-filter:blur(22px) saturate(1.5);color:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.18);display:flex;align-items:center;gap:10px;border:1px solid rgba(230,196,99,.55);animation:pendingPulse 1.8s ease-in-out infinite;">
-    <div style="font-size:18px;">⏳</div>
-    <div style="flex:1;min-width:0;">
-      <div id="globalPendingTitle" style="font-size:13px;font-weight:800;letter-spacing:.3px;color:var(--gold-light,#e6c463);text-shadow:0 1px 3px rgba(0,0,0,.4);">— pending approvals</div>
-      <div id="globalPendingSub" style="font-size:11px;color:rgba(255,255,255,.82);">Tap to review</div>
-    </div>
-    <div style="font-size:18px;color:var(--gold-light,#e6c463);">›</div>
-  </div>
-</div>
 
 <!-- Global Shift-Approval Banner (car shift requests; admin only, every tab) -->
 <div id="globalShiftBanner" style="display:none;position:fixed;left:0;right:0;bottom:calc(70px + env(safe-area-inset-bottom));z-index:899;padding:0 12px;pointer-events:none;">
@@ -4033,10 +4026,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612311218';
-const APP_BUILD = 'Build 2026-12-31 12:18';
+const APP_BUILD_ID = '202612311341';
+const APP_BUILD = 'Build 2026-12-31 13:41';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
   { date:'2026-12-31', notes:['Auto light and dark now works by itself: call details and forms go dark at sunset and light at sunrise.','Reminder notifications: once a call waits 20 minutes, they say how long it has been waiting.','Settings: the Back button and other light buttons are easy to read again.','Dispatchers: a finished call now says Approve & Close or Reject everywhere.'] },
   { date:'2026-12-31', notes:['WhatsApp: on a new call, the note now has its own line with 📝, so it is easier to see.','Android app: in Settings, then Notifications, choose what urgent calls do when your phone\'s sound is off. They always give a long vibration.'] },
@@ -9414,7 +9408,7 @@ function showToast(msg) {
   t.textContent=msg; t.classList.add('show');
   t.onclick=null; t.style.pointerEvents=''; t.style.cursor='';
   clearTimeout(toastTimer);
-  toastTimer=setTimeout(()=>t.classList.remove('show'),2500);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),Math.min(6000,Math.max(2500,String(msg||'').length*60)));   // longer messages stay long enough to read
 }
 
 // ── Sync error banner ──────────────────────────────────────────────
@@ -10009,8 +10003,7 @@ function _renderMpBanner(){
     if(top&&top._h!==h){ top.innerHTML=h; top._h=h; }
     if(!c){ if(el) el.style.display='none'; return; }
     if(!el){ el=document.createElement('div'); el.id='mpGlobalBanner'; document.body.appendChild(el); }
-    const goldOn=(()=>{ const g=document.getElementById('globalPendingBanner'); return g && g.style.display!=='none'; })();
-    el.style.cssText='position:fixed;left:0;right:0;z-index:905;padding:0 12px;bottom:calc('+(goldOn?136:70)+'px + env(safe-area-inset-bottom));';
+    el.style.cssText='position:fixed;left:0;right:0;z-index:905;padding:0 12px;bottom:calc(70px + env(safe-area-inset-bottom));';
     const isPend=!!pend[0], n=isPend?pend.length:ready.length;
     const where=[c.address,c.town].filter(Boolean).join(', ');
     el.innerHTML=`<div onclick="${n>1?`_mpPickList(${isPend?'true':'false'})`:`openCallDetail('${c.id}')`}" style="cursor:pointer;display:flex;align-items:center;gap:10px;padding:11px 14px;border-radius:14px;background:${isPend?'linear-gradient(135deg,#b91c1c,#7f1d1d)':'linear-gradient(135deg,#15803d,#14532d)'};color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.2);">
@@ -10057,25 +10050,6 @@ function renderPendingRespondersBanner(targetEl) {
       if(_tireAsk(call)) pendingItems.push({call, tire:_tireAsk(call)});
       if(call.completionRequest) pendingItems.push({call, completion:call.completionRequest});
     });
-  }
-  // Global floating banner (visible on every tab for admin/dispatch)
-  const globalEl = document.getElementById('globalPendingBanner');
-  if(globalEl) {
-    if(isDisp && pendingItems.length) {
-      const onDispatch = (typeof currentTab !== 'undefined' && currentTab === 'dispatch');
-      globalEl.style.display = onDispatch ? 'none' : 'block';
-      const titleEl = document.getElementById('globalPendingTitle');
-      const subEl = document.getElementById('globalPendingSub');
-      if(titleEl) titleEl.textContent = `${pendingItems.length} pending approval${pendingItems.length>1?'s':''}`;
-      if(subEl) {
-        const first = pendingItems[0];
-        const _fw = first.responder||first.backup||first.tire||first.completion||{};
-        const _fwUnit = _fw.unit||_fw.by||'';
-        subEl.textContent = `${first.backup?'🆘 ':''}${first.tire?'🛞 ':''}${first.completion?'📋 ':''}BC-${String(_fwUnit).replace(/^BC-?/i,'')} ${_fw.name||''}${pendingItems.length>1?' + '+(pendingItems.length-1)+' more':''} · Tap to review`;
-      }
-    } else {
-      globalEl.style.display = 'none';
-    }
   }
   // In-page banner (Home + Dispatch)
   if(!targetEl) return;
@@ -17199,7 +17173,7 @@ function _fireShiftRem(key, title, body){
   // (this device's localStorage vs. the server's Firestore log) — that's what
   // caused duplicate/mistimed "30 min" + "1 min" notifications arriving together.
   // Local-only feedback now; the real push is the server's job.
-  try{ showToast(title+' — '+body); }catch(e){}
+  // No bubble in the app either: the real notification already says it (Dec 31 2026).
 }
 // Compute this device's current Telzio shift status, reusing the same schedule
 // logic as the reminders above — purely a status label, doesn't touch Telzio itself.
@@ -17329,8 +17303,6 @@ function checkReRequests() {
       call.rrCount=(count+1);
       call.rrLastSent=now;
       save();
-      // In-app alert
-      showToast(`📢 Re-request #${call.rrCount} — ${CALL_TYPE_LABELS[call.type]||call.type} at ${call.town}`);
       renderCalls();
     }
   });
@@ -24395,7 +24367,7 @@ function renderCOModalList() {
   el.innerHTML=coModalItems.map((it,i)=>`
     <div style="display:flex;align-items:center;justify-content:space-between;padding:7px 8px;background:#f8fafc;border-radius:8px;margin-bottom:5px;">
       <div><div style="font-size:13px;font-weight:600;">${it.name}</div><div style="font-size:11px;color:var(--text2);margin-top:2px;">🏠 Home: <b style="font-weight:700;">${it.location}</b></div></div>
-      <button onclick="coModalItems.splice(${i},1);renderCOModalList()" style="background:none;border:none;color:var(--red);font-size:18px;cursor:pointer;padding:0 4px;">×</button>
+      <button onclick="coModalItems.splice(${i},1);renderCOModalList()" aria-label="Remove this item" style="background:none;border:none;color:var(--red);font-size:22px;line-height:1;cursor:pointer;width:42px;height:42px;margin:-6px -8px -6px 0;flex-shrink:0;">×</button>
     </div>`).join('');
   updateCoModalButtons();
 }
@@ -24868,7 +24840,7 @@ function renderChkItems() {
     const noteHtml=(st&&st!=='OK')?`<div style="margin-top:6px;">${sheetNote&&!noteVal?`<div style="font-size:11px;color:var(--red);font-weight:600;margin-bottom:4px;">Last note: ${sheetNote}</div>`:''}<input type="text" placeholder="Describe issue..." value="${noteVal||sheetNote}" oninput="chkNotes[${key}]=this.value;saveChkNote(${key})" style="font-size:13px;padding:8px 10px;border:1.5px solid var(--border);border-radius:8px;width:100%;font-family:inherit;"/></div>`:'';
     const btns=['OK','Missing','Damaged','Need More','Not Active'].map(s=>{
       const active=st===s; const col=STATUS_COLORS[s];
-      return `<button onclick="setChkStatus(${key},'${s}')" style="flex:1;min-width:0;padding:6px 2px;font-size:10px;font-weight:700;border:2px solid ${active?col:'var(--border)'};border-radius:7px;background:${active?col:'#fff'};color:${active?'#fff':'var(--text2)'};cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;">${s}</button>`;
+      return `<button onclick="setChkStatus(${key},'${s}')" style="flex:1;min-width:0;min-height:40px;padding:6px 2px;font-size:10px;font-weight:700;border:2px solid ${active?col:'var(--border)'};border-radius:7px;background:${active?col:'#fff'};color:${active?'#fff':'var(--text2)'};cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:inherit;">${s}</button>`;
     }).join('');
     return `<div style="background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;box-shadow:var(--shadow);">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
@@ -25706,6 +25678,15 @@ function _stopScanner() {
   if (video) { video.srcObject = null; }
 }
 
+// Matching items while you type (owner, Dec 31 2026). The camera picture folds away so the list stays above the keyboard.
+function _scanHits(q){ q=String(q||'').toLowerCase().trim(); if(!q) return []; const k=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''), n=k(q);
+  return _eqPool().filter(e=>String(e.name||'').toLowerCase().includes(q)||(n&&k(e.name).includes(n))).sort((a,b)=>(k(b.name)===n)-(k(a.name)===n)||String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'})); }
+function _scanType(){ const q=(document.getElementById('scanInput').value||'').trim(), box=document.getElementById('scanHits'), v=document.getElementById('scanViewfinder'); if(!box) return;
+  if(v) v.style.display=q?'none':''; box.style.display=q?'block':'none'; if(!q){ box.innerHTML=''; return; }
+  const all=_scanHits(q), L=all.slice(0,5), row='width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:none;border:none;border-bottom:1px solid var(--border);font-family:inherit;text-align:left;cursor:pointer;color:var(--text);';
+  box.innerHTML=L.length?L.map(e=>`<button type="button" style="${row}" onclick="_scanPick(${e.row||0})"><span style="min-width:0;"><b style="font-size:15px;">${escapeHTML(String(e.name))}</b><span style="display:block;font-size:12px;color:var(--text2);">${escapeHTML(String(e.location||''))}</span></span><span style="flex-shrink:0;font-size:13px;font-weight:800;color:var(--text2);">${e.status==='out'?'Out':'In'} ›</span></button>`).join('')+(all.length>5?`<div style="padding:9px 14px;font-size:12.5px;color:var(--text2);">${all.length-5} more. Keep typing.</div>`:''):'<div style="padding:13px 14px;font-size:14px;color:var(--text2);">No item with that name</div>'; }
+function _scanPick(row){ const e=(STATE.equipment||[]).find(x=>x.row===row); if(!e) return; hideModal('scanModal'); document.getElementById('scanInput').value=''; _scanType();
+  showTab('equipment'); setTimeout(()=>openCheckout(row,e.status==='out'?'IN':'OUT'),200); }
 function lookupScan() {
   let raw=(document.getElementById('scanInput')?.value||'').trim();
   // Handle full chaverim-equipment form URLs (from physical QR stickers)
@@ -25717,9 +25698,10 @@ function lookupScan() {
   const valUC=raw.toUpperCase();
   let eq=STATE.equipment.find(e=>e.name.toUpperCase()===valUC);
   if(!eq) eq=STATE.equipment.find(e=>e.id===raw||e.id===raw.toUpperCase());
-  if(!eq){showToast('Item not found — try syncing first');return;}
+  if(!eq){ const h=_scanHits(raw); if(h.length===1) eq=h[0]; else if(h.length){ _scanType(); showToast('Tap the item in the list'); return; } }   // "fan2" finds Fan 2
+  if(!eq){showToast('Item not found. Check the name.');return;}
   hideModal('scanModal');
-  document.getElementById('scanInput').value='';
+  document.getElementById('scanInput').value=''; _scanType();
   showTab('equipment'); setEqTab('inventory',document.getElementById('eqInvTab'));
   setTimeout(()=>{
     renderInventory();
