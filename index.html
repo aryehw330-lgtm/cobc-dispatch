@@ -4030,10 +4030,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612302200';
-const APP_BUILD = 'Build 2026-12-30 22:00';
+const APP_BUILD_ID = '202612311112';
+const APP_BUILD = 'Build 2026-12-31 11:12';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-31', notes:['WhatsApp: on a new call, the note now has its own line with 📝, so it is easier to see.','Android app: in Settings, then Notifications, choose what urgent calls do when your phone\'s sound is off. They always give a long vibration.'] },
   { date:'2026-12-30', notes:['Request to Respond is now the name of the button everywhere, urgent calls too. Wait for approval before you go.','Dispatchers: rejecting a request now asks you first.','Dispatcher needed: tap I can\'t to take it off your screen.','Dispatchers and admins: you can turn off Dispatcher needed notifications in Settings → Notifications.','Call History opens on This Month, and the gray words on the white screens are easier to read.'] },
   { date:'2026-12-30', notes:['Missing Person Notes: Copy All now shows a clear pop-up that says Copied.','Missing Person Notes: after sending, the dispatcher can tap Minimize to make the card small, and Open to make it big again.','WhatsApp: Missing Person messages now have an alarm sign and say URGENT.','Missing Person calls: members do not mark CC or CNC. Call or radio a search supervisor or dispatch.'] },
   { date:'2026-12-30', notes:['Forms like New Call can now be dark. Auto follows your phone. To choose, go to Settings, then Text size & look.'] },
@@ -12992,13 +12993,13 @@ function _waNewCallText(call, typeLabel, urgent){
   if (call.caller||call.phone) m += `👤 ${[call.caller,call.phone].filter(Boolean).join(' · ')}\n\n`;
   // Details
   let det=`*Nature:* ${typeLabel}\n`;
-  if (call.notes) det += `Note: ${call.notes}\n`;
   if (call.noSpareAction==='plug') det += `🔧 Possible Plug\n`;
   if (call.carMake) { const _cs=[call.carYear,call.carColor,call.carMake.replace('_',' '),call.carModel,call.carTrim].filter(Boolean).join(' '); if(_cs) det += `${_cs}\n`; }
   if (call.safeLocation==='no') det += `⚠️ Vehicle NOT in a safe location\n`;
   try{ const _ezF=call.ezSpareFitment; const _ezS=(_ezF&&_ezF.size_1)||call.ezSpareSize||''; if(_ezS){ const _ezY=(_ezF&&_ezF.year)||call.carYear||''; det += `🛞 EZ-Spare ${_ezS}${_ezY?` (${_ezY})`:''}\n`; } }catch(e){}
   if (call.floodNeeds&&call.floodNeeds.length) det += `${call.floodNeeds.join(', ')}\n`;
   if (det) m += det + `\n`;
+  if (call.notes) m += `📝 ${call.notes}\n\n`;   // on its own, with space around it (owner, Dec 31 2026)
   // Waiver + app
   m += `Waiver: ${_waiverUrl(call)}\n\n`;
   m += `*SAFETY FIRST!* Please remember to wear your Chaverim vest.\nPlease remember to have the caller sign the waiver.`;
