@@ -1566,6 +1566,7 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
   </div>
 
   <div id="mpTopBar"></div>
+  <div id="netBar" role="alert" style="display:none"></div>
   <div class="pages">
 
     <!-- ══ HOME ══ -->
@@ -3080,6 +3081,7 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
       </div>
     </div>
 
+    <div id="ncNet" role="alert" style="display:none"></div>
     <!-- URGENT toggle (replaces priority dropdown) -->
     <div id="urgentToggleRow" onclick="toggleUrgent()" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 14px;margin-bottom:14px;border-radius:12px;background:var(--border2);border:1.5px solid transparent;cursor:pointer;transition:background .15s,border-color .15s;">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;">
@@ -4031,10 +4033,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612311132';
-const APP_BUILD = 'Build 2026-12-31 11:32';
+const APP_BUILD_ID = '202612311218';
+const APP_BUILD = 'Build 2026-12-31 12:18';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
   { date:'2026-12-31', notes:['Auto light and dark now works by itself: call details and forms go dark at sunset and light at sunrise.','Reminder notifications: once a call waits 20 minutes, they say how long it has been waiting.','Settings: the Back button and other light buttons are easy to read again.','Dispatchers: a finished call now says Approve & Close or Reject everywhere.'] },
   { date:'2026-12-31', notes:['WhatsApp: on a new call, the note now has its own line with 📝, so it is easier to see.','Android app: in Settings, then Notifications, choose what urgent calls do when your phone\'s sound is off. They always give a long vibration.'] },
   { date:'2026-12-30', notes:['Request to Respond is now the name of the button everywhere, urgent calls too. Wait for approval before you go.','Dispatchers: rejecting a request now asks you first.','Dispatcher needed: tap I can\'t to take it off your screen.','Dispatchers and admins: you can turn off Dispatcher needed notifications in Settings → Notifications.','Call History opens on This Month, and the gray words on the white screens are easier to read.'] },
@@ -5114,7 +5117,61 @@ function _mineAlertText(title, body, myUnit) {
   const t = '✅ Approved to respond · Call #' + m[1];
   return { t: t, b: place + (others.length ? ' · With ' + others.join(', ') : '') };
 }
+// ── Tell people when nothing goes out (Dec 31 2026) ──
+// One bar under the header: no internet, or an alert for a call that never went out after every try (with Send again).
+// Owner (Dec 31 2026): it goes out by itself when the signal is back, but only within 1 minute of sending, while the call is still open with
+// nobody on it, and no other dispatcher entered the same phone or address. Anything else: the bar asks first. The number always comes first.
+const UNSENT_AUTO_MS=60000, UNSENT_KEEP_MS=30*60000;
+let _unsent=(()=>{ try{ return JSON.parse(localStorage.getItem('cobc_unsent')||'[]').filter(x=>x&&x.p&&Date.now()-x.at<UNSENT_KEEP_MS); }catch(e){ return []; } })(), _unsentBusy=false, _netOk='', _netOkT=0, _netHide='', _netSending='';
+function _saveUnsent(){ try{ localStorage.setItem('cobc_unsent',JSON.stringify(_unsent)); }catch(e){} }
+function _unsentCall(x){ return (STATE.calls||[]).find(c=>c.id===x.p.callId); }
+function _unsentName(x){ const c=_unsentCall(x), n=c&&c.callNum; return x.isNew?(n?'Call #'+n:'The new call'):'An alert'+(n?' for Call #'+n:''); }
+// ✕ hides this message only: a new problem (another call held, signal lost again, a question to answer) shows again.
+function _netKey(){ if(_netSending) return 'sending'; const a=_unsent.find(y=>y.ask); return a?'ask'+a.p.pushId:navigator.onLine===false?'off'+_unsent.length:_unsent.length?'try'+_unsent.length:'ok'+_netOkT; }
+function _netX(){ _netHide=_netKey(); _paintNetBar(); }
+// Same news inside New Call, which covers the bar. It sits in the form (nothing is covered) and what is on screen doesn't jump when scrolled down.
+function _paintNcNet(){ const e=document.getElementById('ncNet'); if(!e) return; const off=navigator.onLine===false; if(off===(e.style.display!=='none')) return;
+  const m=e.closest('.modal'), y=m?m.scrollTop:0, h=e.offsetHeight+(off?0:14);
+  e.style.cssText=off?'background:#b91c1c;color:#fff;border-radius:10px;padding:9px 12px;margin-bottom:14px;font-size:13.5px;font-weight:700;line-height:1.3;':'display:none'; e.textContent=off?'⚠️ No internet. You can keep typing.':'';
+  if(m&&y>60) m.scrollTop=y+(off?e.offsetHeight+14:-h); }
+function _paintNetBar(){ _paintNcNet(); const el=document.getElementById('netBar'); if(!el) return;
+  const off=navigator.onLine===false, keep=_unsent.length; _unsent=_unsent.filter(x=>Date.now()-x.at<UNSENT_KEEP_MS); if(_unsent.length!==keep) _saveUnsent();
+  const ok=Date.now()<_netOkT, x=_unsent.find(y=>y.ask)||_unsent[0];
+  if(typeof SESSION==='undefined'||!SESSION||!SESSION.unit||(!off&&!x&&!ok&&!_netSending)||(_netHide&&_netHide===_netKey())){ if(!off&&!x) _netHide=''; el.style.display='none'; el.innerHTML=''; return; }
+  if(_netSending&&!off){ el.style.cssText='display:block;background:#b45309;color:#fff;padding:12px 14px;font-size:14px;font-weight:700;'; el.textContent='Sending '+_netSending.replace(/^The/,'the')+'…'; return; }
+  const green=!off&&!x, btn='border-radius:9px;padding:9px 13px;font-size:13px;font-weight:800;font-family:inherit;white-space:nowrap;';
+  el.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;background:'+(green?'#15803d':'#b91c1c')+';color:#fff;padding:10px 14px;font-size:14px;font-weight:700;line-height:1.3;';
+  el.innerHTML='<div style="flex:1 1 '+(!off&&x&&x.ask?'100%':'200px')+'">'+(green?'✅ '+_netOk:off?'⚠️ No internet. '+(x?_unsentName(x)+' did not go out yet. Keep the app open.':'Nothing is going out.')
+      :x.ask?'⚠️ '+x.ask+' Send it?':'⚠️ '+_unsentName(x)+' did not go out yet. Trying again…')+'</div>'
+    +(!off&&x&&x.ask?'<button onclick="_unsentYes()" style="flex:1;background:#fff;color:#b91c1c;border:1px solid #fff;'+btn+'">Send</button><button onclick="_unsentNo()" style="flex:1;background:none;color:#fff;border:1px solid rgba(255,255,255,.6);'+btn+'">Don\'t send</button>':'<button onclick="_netX()" aria-label="Close" style="background:none;border:none;color:#fff;font-size:19px;font-weight:700;padding:5px 9px;margin:-5px -6px -5px 0;">✕</button>'); }
+function _noteUnsent(p,at){ if(!p||!p.callId||!p.title) return; const {_again,_t0,...q}=p; if(!q.pushId) q.pushId=Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+  if(!_unsent.some(x=>x.p.callId===q.callId&&x.p.title===q.title)) _unsent.push({p:q,at:at||Date.now(),isNew:/New Call|URGENT:/.test(q.title)});
+  _saveUnsent(); _paintNetBar(); }
+function _unsentNo(){ const x=_unsent.find(y=>y.ask); _unsent=_unsent.filter(y=>y!==x); _saveUnsent(); _paintNetBar(); if(x&&x.isNew) showToast('Not sent. The call is still on the board: cancel it if it is a double.'); }
+async function _unsentYes(){ const x=_unsent.find(y=>y.ask); if(!x||_netSending) return; _netSending=_unsentName(x); _paintNetBar();   // shows Sending… at once; more taps do nothing
+  try{ for(let i=0;i<40&&_unsentBusy;i++) await new Promise(r=>setTimeout(r,250)); _unsentBusy=true; if(_unsent.includes(x)) await _unsentGo(x); }finally{ _unsentBusy=false; _netSending=''; _paintNetBar(); } }
+async function _unsentGo(x){ const c=_unsentCall(x), p={...x.p}, name=_unsentName(x);
+  if(x.isNew&&c&&p.waText) p.waText=_waNewCallText(c,cleanLabel(c.type?.startsWith('other:')?c.type.replace('other:',''):CALL_TYPE_LABELS[c.type]||c.type),c.priority==='high'||c.priority==='urgent');   // now with its number
+  _unsent=_unsent.filter(y=>y!==x); _saveUnsent();
+  await sendPush({...p,_again:true,_t0:x.at});
+  if(!_unsent.some(y=>y.p.pushId===p.pushId)){ _netOk=name+' went out'; _netOkT=Date.now()+8000; setTimeout(_paintNetBar,8200); } }
+async function _unsentTick(){ if(_unsentBusy||!_unsent.length||navigator.onLine===false||typeof SESSION==='undefined'||!SESSION||!SESSION.unit||!_firebaseReady) return; _unsentBusy=true;
+  try{ for(const x of _unsent.slice()){ if(x.ask) continue;
+    if(x.isNew&&_unsentCall(x)&&!_unsentCall(x).callNum){ await _drainCallNumQueue(); if(!_unsentCall(x).callNum&&Date.now()-x.at<15000) continue; }   // number first, from the server's counter; but no number never holds an alert more than 15 s
+    // What the server has right now, not what this phone remembers. No answer = try again on the next round.
+    let list; try{ list=await Promise.race([firebase.firestore().collection('calls').where('status','in',['open','active']).get({source:'server'}),new Promise((_,j)=>setTimeout(()=>j(new Error('slow')),8000))]); }catch(e){ if(Date.now()-x.at<15000) continue; }
+    const all=!list?[]:list.docs.map(d=>({id:d.id,...d.data()})), local=_unsentCall(x), c=all.find(y=>y.id===x.p.callId)||local, name=_unsentName(x), min=Math.max(1,Math.round((Date.now()-x.at)/60000));
+    if(!c||(['done','cancelled'].includes((local||c).status)&&x.isNew)){ if(c){ _unsent=_unsent.filter(y=>y!==x); _saveUnsent(); } continue; }
+    if(x.isNew){ const ph=s=>String(s||'').replace(/\D/g,'').slice(-10), ad=s=>String(s||'').split(',')[0].toLowerCase().replace(/[^a-z0-9]/g,'');
+      const dup=all.find(y=>y.id!==c.id&&((ph(y.phone).length===10&&ph(y.phone)===ph(c.phone))||(ad(y.address).length>4&&ad(y.address)===ad(c.address)&&String(y.town||'')===String(c.town||'')))), on=(c.responders||[])[0];
+      if(dup) x.ask=name+' may already be entered'+(dup.callNum?' as #'+dup.callNum:'')+'.'; else if(on) x.ask='BC-'+_normU(on.unit)+' is already on '+name+'.'; }
+    if(!x.ask&&Date.now()-x.at>UNSENT_AUTO_MS) x.ask=name+' never went out ('+min+' min).';
+    if(x.ask){ _saveUnsent(); continue; }
+    await _unsentGo(x); } }finally{ _unsentBusy=false; _paintNetBar(); } }
+window.addEventListener('online',()=>setTimeout(_unsentTick,1500)); setInterval(()=>{ _unsentTick(); },7000);
+['online','offline'].forEach(e=>window.addEventListener(e,()=>_paintNetBar())); setInterval(()=>_paintNetBar(),15000);
 async function sendPush(payload) {
+  const _t0=payload._t0||Date.now(), _again=payload._again; { const {_again:_x,_t0:_y,...p}=payload; payload=p; }
   if (IS_TEST_APP && payload && (payload.waText || payload.waChat)) { const { waText, waChat, ...noWa } = payload; payload = noWa; }   // test app: no WhatsApp
   // URGENT calls (owner, Nov 30): every alert goes to every member — notification choices don't apply.
   try{ if(payload && payload.category && payload.callId){ const _uc=(STATE.calls||[]).find(c=>c.id===payload.callId); if(_uc && _nUrgent(_uc)) payload={...payload, category:null}; } }catch(e){}
@@ -5136,7 +5193,10 @@ async function sendPush(payload) {
     // Shared WhatsApp dedupe: if this same WA text was just sent (by either the
     // sendPush-waText path OR sendWA()), drop the WA piece so the group doesn't get
     // the identical message twice. The push notification itself still goes out.
-    if (payload.waText && _waDedupeHit(payload.waText)) {
+    const _whole=payload;
+    const _pc=payload.callId&&(STATE.calls||[]).find(c=>c.id===payload.callId), _noNum=!_again&&_pc&&!_pc.isTest&&/New Call|URGENT:/.test(payload.title||'')&&((!_pc.callNum&&_pc.callNumPending)||/Call #\*/.test(payload.waText||''));   // also when the number arrived after the WhatsApp text was written
+    if((navigator.onLine===false||_noNum) && payload.callId && !/(Request|Waiting \d+ min)$/.test(payload.title||'')){ _noteUnsent(payload,_t0); if(_noNum) setTimeout(_unsentTick,600); return; }   // no signal or no number yet: hold it, _unsentTick finishes it
+    if (!_again && payload.waText && _waDedupeHit(payload.waText)) {
       const { waText, waChat, ...noWa } = payload;
       payload = noWa;
     }
@@ -5162,7 +5222,7 @@ async function sendPush(payload) {
       } catch (e) { console.warn('Push send failed (try '+(i+1)+'):', e); }
     }
     // Push server never confirmed after all tries → backup path (Dec 2026). Not for WhatsApp-only sends.
-    await _backupPush(payload);
+    if(!await _backupPush(payload)) _noteUnsent(_whole,_t0);
   } catch (e) { console.warn('Push send failed:', e); }
 }
 
@@ -9656,7 +9716,7 @@ function openPendingModal() {
           ${(b.equipment||b.notes)?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${b.equipment?'Equipment: '+b.equipment:''}${b.equipment&&b.notes?' · ':''}${b.notes||''}</div>`:''}
           <div style="display:flex;gap:6px;margin-top:10px;">
             <button onclick="approveBackup('${call.id}',${b.time});setTimeout(openPendingModal,200)" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✓ Approve &amp; Alert</button>
-            <button onclick="_askReject('B','${call.id}',${b.time}).then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
+            <button onclick="_askReject('B','${call.id}',${b.time}).then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Reject</button>
           </div>
         </div>`;
       }
@@ -10501,7 +10561,7 @@ function renderEqActivityHistory(){
 }
 // Jump from an equipment row's call # to that call's detail (to phone the caller)
 function _eqOpenCall(callNum){
-  const c=(_allCalls()||[]).find(x=>String(x.callNum)===String(callNum));
+  const c=(_allCalls()||[]).filter(x=>String(x.callNum)===String(callNum)).sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0))[0];   // newest: numbers start again every January
   if(c) openCallDetail(c.id); else showToast('Call #'+callNum+' not found');
 }
 function renderCobc4History(){
@@ -10945,6 +11005,7 @@ function _callCardHTMLInner(call, mini=false) {
     ? (call.needsApproval ? '— · 🔍 needs approval' : (call.mpApprovedAt ? '— · ✅ approved, ready to dispatch' : '—'))
     : (call.callNum
         ? String(call.callNum)
+        : call.callNumPending ? '…'   // no made-up number while the real one is on its way
         : (function(){
             const ordered = (STATE.calls||[]).filter(c=>c.status!=='draft').slice().sort((a,b)=>a.createdAt-b.createdAt);
             const idx = ordered.findIndex(c => c.id === call.id);
@@ -11091,7 +11152,7 @@ function _callCardHTMLInner(call, mini=false) {
         ${eqAvailBoxHTML(call)}
         ${_cardBackupHTML(call)}${call.notes?`<div class="cc-note"><span class="cc-ic">📝</span><span class="cc-note-t">${call.notes}</span></div>`:''}
         ${isDispatch&&(call.pendingResponders||[]).length>0?`<div style="margin-top:5px;"><span style="background:var(--amber);color:#fff;padding:3px 9px;border-radius:8px;font-size:12px;font-weight:700;animation:pendingPulse 1.8s ease-in-out infinite;">⏳ ${(call.pendingResponders||[]).length} pending</span></div>`:''}
-        ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();_askReject('B','${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Deny</button></div></div>`).join(''):''}
+        ${isDispatch&&(call.pendingBackups||[]).length>0?(call.pendingBackups||[]).map(b=>`<div style="margin-top:6px;background:#fef2f2;border:1px solid rgba(220,80,80,.4);border-radius:10px;padding:8px 10px;" onclick="event.stopPropagation();"><div style="font-size:12px;font-weight:700;color:var(--red);">🆘 BC-${String(b.unit||'').replace(/^BC-?/i,'')} ${b.name||''} requests backup${b.equipment?' · '+b.equipment:''}${b.notes?' · '+b.notes:''}</div><div style="display:flex;gap:6px;margin-top:7px;"><button onclick="event.stopPropagation();approveBackup('${call.id}',${b.time})" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✓ Approve Backup</button><button onclick="event.stopPropagation();_askReject('B','${call.id}',${b.time})" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit;">✕ Reject</button></div></div>`).join(''):''}
       </div>
       ${call.status!=='done'?`<div class="cc-stcol" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex-shrink:0;"><span style="font-size:14px;font-weight:800;letter-spacing:.5px;color:${sc};text-shadow:0 1px 2px rgba(0,0,0,.35);white-space:nowrap;">● ${_sceneStatusLabel(call)}</span>${openTimerHTML(call)}${activeTimerHTML(call)}${iAmPending&&!isDispatch?`<div style="font-size:11px;font-weight:700;color:var(--amber);background:rgba(217,119,6,.1);border:1px solid rgba(217,119,6,.3);border-radius:7px;padding:4px 8px;white-space:nowrap;text-align:center;">⏳ Pending</div>`:''}</div>`:''}
     </div>
@@ -12953,7 +13014,7 @@ async function _createCallInner() {
   } else if (_silent) {
     showToast('Silent call'+(call.callNum?' #'+call.callNum:'')+' logged — no alerts sent');
   } else {
-    showToast('✅ Call created & dispatched');
+    showToast(navigator.onLine===false?'⚠️ No internet. Nobody was alerted yet.':'✅ Call created & dispatched');
     // PUSH HOOK #1 — new call → all members (WA dispatch piggybacked server-side)
     const _typeLabel = cleanLabel(call.type?.startsWith('other:')?call.type.replace('other:',''):CALL_TYPE_LABELS[call.type]||call.type);
     const _waDispatch = (()=>{
@@ -13266,6 +13327,7 @@ function confirmRespond() {
   const notes=document.getElementById('respondNotes').value.trim();
   const call=STATE.calls.find(c=>c.id===id);
   if(!call) return;
+  if(navigator.onLine===false){ showToast('⚠️ No internet. Not sent. Call dispatch, or try again with signal.'); return; }   // keeps what was picked
   const isObserver=SESSION.role==='observer';
 
   // 🚨 URGENT calls: skip approval queue — auto-approve member responders
@@ -13794,7 +13856,7 @@ async function _askReject(kind,callId,arg){
   if((kind==='B'&&!b)||(kind==='C'&&!cr)) return false;
   const who=kind==='R'?bc(arg):kind==='B'?bc(b.unit):bc(cr.by), n=c.callNum?'Call #'+c.callNum:'this call';
   const o=kind==='R'?{title:'Reject '+who+'?',text:'They will be told not to go on '+n+'.',yes:'Reject'}
-    :kind==='B'?{title:'Deny backup?',text:who+' asked for backup on '+n+'.',yes:'Deny'}
+    :kind==='B'?{title:'Reject backup?',text:who+' asked for backup on '+n+'.',yes:'Reject'}
     :{title:'Reject '+cr.outcome+'?',text:who+' marked '+n+' '+cr.outcome+'. The call will stay open.',yes:'Reject'};
   if(!await _askPop({...o,no:'Go back',danger:true})) return false;
   if(kind==='R') rejectResponder(callId,arg); else if(kind==='B') rejectBackup(callId,arg); else denyCallCompletion(callId);
@@ -14569,7 +14631,7 @@ function _openCallDetailInner(id) {
         </div>
         ${isDispatch?`<div style="display:flex;gap:8px;">
           <button style="flex:1;padding:11px;background:var(--green);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="approveBackup('${id}',${b.time})">✅ Approve &amp; Alert</button>
-          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="_askReject('B','${id}',${b.time})">❌ Deny</button>
+          <button style="flex:1;padding:11px;background:var(--red);color:#fff;border:none;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;" onclick="_askReject('B','${id}',${b.time})">❌ Reject</button>
         </div>`:`<div style="font-size:12px;color:var(--red);font-weight:600;">⏳ Awaiting dispatch approval</div>`}
       </div>`;
     });
@@ -15135,7 +15197,7 @@ async function publishCall(id) {
   logCallEvent(call, 'published', {dispatcher:SESSION.unit});
   // A 🧪 test Missing Person call goes through approval quietly — no push, no WhatsApp.
   if(call.isTest && (call.type==='missing_person'||call.mpMeet)){ showToast('🧪 Test call approved — no alerts sent'); return; }
-  showToast('📢 Call published');
+  showToast(navigator.onLine===false?'⚠️ No internet. Nobody was alerted yet.':'📢 Call published');
 
   // Push + WA piggybacked in one server-side request (most reliable path)
   setTimeout(()=>sendPush({
