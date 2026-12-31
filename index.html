@@ -1323,6 +1323,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .empty-text{font-size:15px;font-weight:500;}
 /* Lighter gray on the black screens (owner, Dec 30 2026) */
 #more-settings{--text2:#d5dbe4;--text3:#c3cbd7;}
+#more-settings .btn-ghost:not([style*="--red"]){background:rgba(255,255,255,.13);color:#fff;border:1px solid rgba(255,255,255,.28);}   /* Back, Light, Dark, Change: were near white on white (Dec 31 2026) */
 .pages .empty-text{color:#d5dbe4;}
 /* Login screen */
 .login-input{width:100%;background:rgba(255,255,255,.1);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1.5px solid rgba(230,196,99,.4);border-radius:12px;padding:14px 16px;font-size:16px;color:#fff;font-family:inherit;outline:none;margin-bottom:10px;transition:border-color .15s;backdrop-filter:blur(10px);background:rgba(255,255,255,.1);}
@@ -2188,7 +2189,7 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
         <!-- Call details look (owner, Dec 10 2026) -->
         <div class="card" style="margin-bottom:10px;">
           <div class="card-title">🌓 Call Details and Forms</div>
-          <div class="card-desc">Light or dark for call details and for forms like New Call. Auto follows your phone's light/dark mode (usually dark at night).</div>
+          <div class="card-desc">Light or dark for call details and for forms like New Call. Auto is light by day and dark from sunset to sunrise.</div>
           <div id="cdThemeSeg" style="display:flex;gap:6px;margin-top:10px;">
             <button class="btn-sm btn-ghost" data-v="auto" onclick="_setCdTheme('auto')" style="flex:1;">Auto</button>
             <button class="btn-sm btn-ghost" data-v="light" onclick="_setCdTheme('light')" style="flex:1;">☀️ Light</button>
@@ -3612,8 +3613,8 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
     <input type="hidden" id="completeCallId"/>
     <div class="input-group"><label class="input-label">Outcome</label>
       <select class="input" id="completeOutcome" onchange="document.getElementById('completeNoteGroup').style.display=this.value==='CNC'?'block':'none'">
-        <option value="CC">CC — Call Completed Successfully</option>
-        <option value="CNC">CNC — Could Not Complete</option>
+        <option value="CC">CC — Condition Corrected</option>
+        <option value="CNC">CNC — Condition Not Corrected</option>
         <option value="INT">INT — Sent to Chaverim Interstate</option>
       </select>
     </div>
@@ -4030,10 +4031,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612311112';
-const APP_BUILD = 'Build 2026-12-31 11:12';
+const APP_BUILD_ID = '202612311132';
+const APP_BUILD = 'Build 2026-12-31 11:32';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-31', notes:['Auto light and dark now works by itself: call details and forms go dark at sunset and light at sunrise.','Reminder notifications: once a call waits 20 minutes, they say how long it has been waiting.','Settings: the Back button and other light buttons are easy to read again.','Dispatchers: a finished call now says Approve & Close or Reject everywhere.'] },
   { date:'2026-12-31', notes:['WhatsApp: on a new call, the note now has its own line with 📝, so it is easier to see.','Android app: in Settings, then Notifications, choose what urgent calls do when your phone\'s sound is off. They always give a long vibration.'] },
   { date:'2026-12-30', notes:['Request to Respond is now the name of the button everywhere, urgent calls too. Wait for approval before you go.','Dispatchers: rejecting a request now asks you first.','Dispatcher needed: tap I can\'t to take it off your screen.','Dispatchers and admins: you can turn off Dispatcher needed notifications in Settings → Notifications.','Call History opens on This Month, and the gray words on the white screens are easier to read.'] },
   { date:'2026-12-30', notes:['Missing Person Notes: Copy All now shows a clear pop-up that says Copied.','Missing Person Notes: after sending, the dispatcher can tap Minimize to make the card small, and Open to make it big again.','WhatsApp: Missing Person messages now have an alarm sign and say URGENT.','Missing Person calls: members do not mark CC or CNC. Call or radio a search supervisor or dispatch.'] },
@@ -4340,7 +4342,8 @@ document.addEventListener('touchstart', function(e) {
     function calc(sr){var t=sr?dayOfYear+((6-lngHour)/24):dayOfYear+((18-lngHour)/24);var M=(0.9856*t)-3.289;var L=M+(1.916*Math.sin(M*rad))+(0.020*Math.sin(2*M*rad))+282.634;L=((L%360)+360)%360;var RA=Math.atan(0.91764*Math.tan(L*rad))/rad;RA=((RA%360)+360)%360;var Lq=Math.floor(L/90)*90,RAq=Math.floor(RA/90)*90;RA=(RA+(Lq-RAq))/15;var sinDec=0.39782*Math.sin(L*rad);var cosDec=Math.cos(Math.asin(sinDec));var cosH=(Math.cos(90.833*rad)-sinDec*Math.sin(lat*rad))/(cosDec*Math.cos(lat*rad));if(cosH>1||cosH<-1)return null;var H=sr?(360-Math.acos(cosH)/rad):Math.acos(cosH)/rad;H=H/15;var T=H+RA-(0.06571*t)-6.622;var UT=((T-lngHour)%24+24)%24;var local=((UT+tz)%24+24)%24;var r=new Date(date.getFullYear(),date.getMonth(),date.getDate());r.setHours(Math.floor(local),Math.round((local%1)*60),0,0);return r;}
     return{rise:calc(true),set:calc(false)};
   }
-  function applyAutoTheme(){var now=new Date(),sun=getSunTimes(now);var isNight=!sun||(now<sun.rise||now>sun.set);document.body.classList.toggle('dark-mode',isNight);}
+  window._isNight=function(d){var now=d||new Date(),sun=getSunTimes(now);return !sun||now<sun.rise||now>sun.set;};   // also decides Auto for call details and forms
+  function applyAutoTheme(){var isNight=_isNight();document.body.classList.toggle('dark-mode',isNight);}
   applyAutoTheme();
   setInterval(applyAutoTheme,5*60*1000);
 })();
@@ -5388,6 +5391,10 @@ function _nUrgent(call){ return call.priority==='high'||call.priority==='urgent'
 const _N_SHORT={flat_tire_no_spare:'Flat W/O Spare',flat_tire_spare:'Flat W/ Spare'};
 function _nUnsafe(call){ return (call&&call.safeLocation==='no')?'⚠️ Not in a safe location':''; }
 function _nNewBody(call){ if(call&&call.mpMeet) return 'Meeting place: '+fmtLoc(call); return [fmtLoc(call), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'); }   // owner, Dec 23 2026
+// From 20 minutes on: how long the call is waiting, not "Eighth Request" (owner, Dec 31 2026). Same words as WaitingEscalation.gs.
+// Urgent keeps 🚨 + URGENT in the title: that is what turns the siren on.
+function _reqTitle(call,urg,n){ const at=Number(call.publishedAt)||Number(call.createdAt)||0, m=at?Math.floor((Date.now()-at)/60000):0, r='#'+(call.callNum||'');
+  return m>=20 ? `${urg?'🚨 URGENT ':'Call '}${r} | Waiting ${m} min` : `${urg}Call ${r} | ${_reqWord(n)} Request`; }
 function _reqWord(n){ const W=['First','Second','Third','Fourth','Fifth','Sixth','Seventh','Eighth','Ninth','Tenth']; n=Number(n)||2; if(n<=10) return W[n-1]; const t=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+t; }
 function _nNewTitle(call){ const urg=_nUrgent(call); const ty=_N_SHORT[call&&call.type]||_nType(call); return (call.isTest?'🧪 TEST — ':'')+(urg?'🚨 URGENT: ':'New Call: ')+ty; }
 // Completed-call push: thank the members by BC # ("Thank you BC-46, BC-38 and BC-47 for responding 🙏")
@@ -9637,7 +9644,7 @@ function openPendingModal() {
           ${cr.note?`<div style="font-size:11px;color:var(--text3);margin-top:2px;">${cr.note}</div>`:''}
           <div style="display:flex;gap:6px;margin-top:10px;">
             <button onclick="approveCallCompletion('${call.id}');setTimeout(openPendingModal,200)" style="flex:1;background:var(--green);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✓ Approve &amp; Close</button>
-            <button onclick="_askReject('C','${call.id}').then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Deny</button>
+            <button onclick="_askReject('C','${call.id}').then(y=>{ if(y) setTimeout(openPendingModal,200); })" style="flex:1;background:var(--red);color:#fff;border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;cursor:pointer;">✕ Reject</button>
           </div>
         </div>`;
       }
@@ -10036,7 +10043,7 @@ function renderPendingRespondersBanner(targetEl) {
               <div style="font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4);">📋 BC-${String(cr.by||'').replace(/^BC-?/i,'')} ${cr.name||''} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${cr.outcome}</span></div>
               <div style="font-size:11px;color:rgba(255,255,255,.7);">(#${call.callNum||''}) at ${fmtLoc(call)}${cr.note?' · '+cr.note:''}</div>
             </div>
-            <button onclick="approveCallCompletion('${call.id}')" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✓ Approve</button>
+            <button onclick="approveCallCompletion('${call.id}')" style="background:var(--green);color:#fff;border:none;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:700;cursor:pointer;flex-shrink:0;">✓ Approve &amp; Close</button>
             <button onclick="_askReject('C','${call.id}')" style="background:var(--red);color:#fff;border:none;border-radius:8px;min-width:44px;min-height:40px;padding:7px 11px;font-size:15px;font-weight:700;cursor:pointer;flex-shrink:0;" aria-label="Reject">✕</button>
           </div>`;
         }
@@ -11018,8 +11025,8 @@ function _callCardHTMLInner(call, mini=false) {
     const completionBanner = (_cr && isDispatch && call.status!=='done')
       ? `<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();">`
          + `<div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(_cr.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${_cr.outcome}</span> complete${_cr.note?` — ${_cr.note}`:''}</div>`
-         + `<button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button>`
-         + `<button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button>`
+         + `<button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve &amp; Close</button>`
+         + `<button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Reject</button>`
          + `</div>`
       : '';
     return `
@@ -11068,7 +11075,7 @@ function _callCardHTMLInner(call, mini=false) {
   return `
   <div class="call-card ${(isUrgent||(call.mpMeet&&_shownStatus(call)==='open'))?'urgent':_shownStatus(call)}" onclick="openCallDetail('${call.id}')">
     ${call.status==='done'?'<div style="background:#16a34a;color:#fff;font-size:14px;font-weight:800;padding:8px 16px;letter-spacing:.6px;display:flex;align-items:center;gap:6px;">✅ CALL COMPLETED</div>':''}
-    ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve</button><button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Deny</button></div>`:''}
+    ${(call.completionRequest && isDispatch && call.status!=='done')?`<div style="background:linear-gradient(135deg,#7c3aed,#5b21b6);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;" onclick="event.stopPropagation();"><div style="flex:1;min-width:0;font-size:12px;font-weight:700;">📋 BC-${String(call.completionRequest.by||'').replace(/^BC-?/i,'')} reports <span style="background:rgba(255,255,255,.25);padding:1px 7px;border-radius:6px;">${call.completionRequest.outcome}</span> complete${call.completionRequest.note?` — ${call.completionRequest.note}`:''}</div><button onclick="event.stopPropagation();approveCallCompletion('${call.id}')" style="background:#fff;color:#5b21b6;border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✓ Approve &amp; Close</button><button onclick="event.stopPropagation();_askReject('C','${call.id}')" style="background:rgba(255,255,255,.2);color:#fff;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:7px 12px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;">✕ Reject</button></div>`:''}
     ${isUrgent?'<div style="background:var(--red);color:#fff;font-size:11px;font-weight:700;padding:5px 14px;letter-spacing:.5px;">URGENT</div>':''}
     <div class="call-card-header">
       <div style="flex:1;min-width:0;">
@@ -13788,7 +13795,7 @@ async function _askReject(kind,callId,arg){
   const who=kind==='R'?bc(arg):kind==='B'?bc(b.unit):bc(cr.by), n=c.callNum?'Call #'+c.callNum:'this call';
   const o=kind==='R'?{title:'Reject '+who+'?',text:'They will be told not to go on '+n+'.',yes:'Reject'}
     :kind==='B'?{title:'Deny backup?',text:who+' asked for backup on '+n+'.',yes:'Deny'}
-    :{title:'Deny '+cr.outcome+'?',text:who+' marked '+n+' '+cr.outcome+'. The call will stay open.',yes:'Deny'};
+    :{title:'Reject '+cr.outcome+'?',text:who+' marked '+n+' '+cr.outcome+'. The call will stay open.',yes:'Reject'};
   if(!await _askPop({...o,no:'Go back',danger:true})) return false;
   if(kind==='R') rejectResponder(callId,arg); else if(kind==='B') rejectBackup(callId,arg); else denyCallCompletion(callId);
   return true;
@@ -14654,7 +14661,7 @@ function _openCallDetailInner(id) {
       html+=`<button class="btn-sm" style="background:rgba(217,119,6,.15);color:var(--amber);font-weight:700;" disabled>⏳ Waiting for approval</button>`;
       if(!(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))) html+=`<button class="btn-sm btn-danger" onclick="cancelMyRequest('${id}')">✕ Cancel my request</button>`;
     } else if(!_isDoneThere(call)) {
-      html+=`<button class="btn-sm btn-primary" onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Request to Respond'}</button>`;
+      html+=`<button class="btn-sm btn-primary" ${_nUrgent(call)&&!(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'style="background:var(--red)!important;"':''} onclick="openRespondModal('${id}');hideModal('callDetailModal')">✋ ${(typeof cmIsLinkedMissingCall==='function' && cmIsLinkedMissingCall(id))?'Ask to join':'Request to Respond'}</button>`;
     }
   }
   // Missing Person not yet dispatched: keep the screen to the details + the approval box (Nov 2026)
@@ -14797,12 +14804,14 @@ function _waiverTextLine(c){   // what really happened to that text, or nothing
 function _waiverSigned(c){ return !!(c && c.waiver && c.waiver.signedAt); }
 // Call details light/dark (owner, Dec 10 2026): 'auto' (default) follows the phone's light/dark mode.
 function _cdThemePref(){ try{ const v=localStorage.getItem('cobc_cd_theme'); return (v==='light'||v==='dark')?v:'auto'; }catch(e){ return 'auto'; } }
-function _cdDark(){ const p=_cdThemePref(); if(p!=='auto') return p==='dark'; try{ return !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); }catch(e){ return false; } }
+function _cdDark(){ const p=_cdThemePref(); if(p!=='auto') return p==='dark'; try{ return _isNight(); }catch(e){ return false; } }   // Auto = dark from sunset to sunrise, whatever the phone is set to (owner, Dec 31 2026)
 function _paintCdThemeSeg(){ const v=_cdThemePref(); document.querySelectorAll('#cdThemeSeg button').forEach(b=>{ const on=b.dataset.v===v; b.className='btn-sm '+(on?'btn-primary':'btn-ghost'); }); }
-function _setCdTheme(v){ try{ localStorage.setItem('cobc_cd_theme', v); }catch(e){} _paintCdThemeSeg(); _paintForms(); }
+function _setCdTheme(v){ try{ localStorage.setItem('cobc_cd_theme', v); }catch(e){} _paintCdThemeSeg(); _paintForms(); _cdWas=_cdDark(); }
 function _paintForms(){ document.documentElement.classList.toggle('fd',_cdDark()); }   // forms follow the same light / dark choice
 _paintForms();
-try{ if(window.matchMedia){ const _mq=matchMedia('(prefers-color-scheme: dark)'); const _f=()=>{ try{ _paintForms(); const m=document.getElementById('callDetailModal'); if(_cdThemePref()==='auto' && m && !m.classList.contains('hidden') && window._cdOpenId) openCallDetail(window._cdOpenId); }catch(e){} }; _mq.addEventListener?_mq.addEventListener('change',_f):_mq.addListener(_f); } }catch(e){}
+let _cdWas=_cdDark();
+function _cdAutoTick(){ try{ const d=_cdDark(); if(d===_cdWas) return; _cdWas=d; _paintForms(); const m=document.getElementById('callDetailModal'); if(m && !m.classList.contains('hidden') && window._cdOpenId) openCallDetail(window._cdOpenId); }catch(e){} }
+setInterval(_cdAutoTick,60000); document.addEventListener('visibilitychange',()=>{ if(!document.hidden) _cdAutoTick(); });
 function _waiverBoxHTML(call){
   const ph=String(call.phone||'').replace(/\D+/g,'');
   // Dispatch tab (owner, Dec 9 2026): one short bar instead of the big box.
@@ -16854,7 +16863,7 @@ function resendCallAlert(id, btn) {
   const _urgT=_nUrgent(call)?'🚨 ':'';
   const _send=n=>sendPush({
     target:'all',
-    title:`${_urgT}Call #${call.callNum||''} | ${_reqWord(n)} Request`,
+    title:_reqTitle(call,_urgT,n),
     body:[_N_SHORT[call.type]||_nType(call), (()=>{ const a=_stripCoordSuffix(String(call.address||'')).replace(/,\s*USA\b/gi,'').trim(), t=String(call.town||'').trim(); return !a?t:(!t||a.toLowerCase().includes(t.toLowerCase())?a:a+', '+t); })(), _nail(call), _nUnsafe(call)].filter(Boolean).join('\n'),
     url:'/cobc-dispatch/', callId:call.id,
     waChat: WA_GROUP_ID,
