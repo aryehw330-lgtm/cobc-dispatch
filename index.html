@@ -1336,7 +1336,7 @@ textarea.input{min-height:80px;resize:vertical;}
 .login-btn:active{opacity:.9;}
 
 </style>
-<style id="formsDark">html.fd #scanModal .alert-blue{background:#14233d;border-color:#2b4a7d;}
+<style id="formsDark">html.fd #coModalSearchResults{background:#1d1a14!important;border-color:#4a463c!important;}#scanModal.listing #scanCameraError{display:none!important;}html.fd #scanModal .alert-blue{background:#14233d;border-color:#2b4a7d;}
 /* Dark forms (owner, Dec 30 2026): same choice as call details. html.fd is set by _paintForms(). */
 /* Darker gray labels on the white screens, same size (owner, Dec 30 2026) */
 .modal-overlay:where(:not(#ezSpareModal,#schedEditModal,#liveMapModal))>.modal{--text3:#5b6879;}
@@ -1703,7 +1703,7 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
         <div><div class="section-title">Equipment</div><div style="font-size:12px;color:var(--text3);" id="eqSyncStatus">Bergen County Chaverim</div></div>
         <div style="display:flex;gap:6px;">
-          <button class="btn-sm btn-ghost eq-scan-btn" onclick="document.getElementById('scanInput').value='';_scanType();showModal('scanModal')">Scan QR</button>
+          <button class="btn-sm btn-ghost eq-scan-btn" onclick="_scanCam();showModal('scanModal')">Scan QR</button>
         </div>
       </div>
       <div class="sub-tabs" id="eqSubTabs">
@@ -3699,8 +3699,8 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
       <select class="input" id="coModalTruckSel" onchange="coModalTruckSelChange()"><option value="">-- Select vehicle --</option></select>
       <input class="input" id="coModalTruckOther" placeholder="Type vehicle name (ex. BC-38 Car)" style="display:none;margin-top:8px;"/>
     </div>
-    <div class="search-bar" style="margin-bottom:8px;"><span class="search-icon">🔍</span><input type="text" id="coModalSearch" placeholder="Add another item" oninput="renderCOSearch()"/></div>
-    <div id="coModalSearchResults" style="display:none;max-height:140px;overflow-y:auto;background:#fff;border:1.5px solid var(--border);border-radius:8px;margin-bottom:10px;"></div>
+    <div class="search-bar" style="margin-bottom:8px;"><span class="search-icon">🔍</span><input type="text" id="coModalSearch" placeholder="Add another item" autocomplete="off" autocorrect="off" onclick="_coListOpen()" oninput="_coList=true;renderCOSearch()"/></div>
+    <div id="coModalSearchResults" style="display:none;max-height:250px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;overflow-y:auto;background:#fff;border:1.5px solid var(--border);border-radius:8px;margin-bottom:10px;"></div>
     <button type="button" onclick="coOpenScanner()" style="width:100%;margin-bottom:10px;padding:11px;background:#eef2f7;color:var(--navy);border:1.5px dashed var(--navy);border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;">📷 Scan another item</button>
     <div id="coModalLoggedRow" style="display:flex;align-items:center;gap:8px;background:#eef2f7;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:13px;font-weight:700;color:var(--navy);"><span>👤</span><span id="coModalLoggedAs">Logged in as —</span></div>
     <div class="input-group" id="coModalForWrap" style="display:none;margin-bottom:8px;">
@@ -3899,9 +3899,10 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 
     <!-- Manual fallback input -->
     <div id="scanManualRow" style="margin-bottom:10px;">
-      <div id="scanHits" style="display:none;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--card,#fff);"></div>
+      <div id="scanHits" style="display:none;margin-bottom:8px;border:1px solid var(--border);border-radius:12px;max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;background:var(--card,#fff);"></div>
+      <button type="button" id="scanCamBack" onclick="_scanCam()" style="display:none;width:100%;min-height:42px;margin-bottom:8px;background:none;border:none;color:var(--blue);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;">Back to camera</button>
       <div class="input-group" style="margin-bottom:0;">
-        <input class="input" type="text" id="scanInput" placeholder="No sticker? Type the item, like Fan 2" autocomplete="off" autocorrect="off" oninput="_scanType()"
+        <input class="input" type="text" id="scanInput" placeholder="No sticker? Type the item, like Fan 2" autocomplete="off" autocorrect="off" onclick="_scanAll()" oninput="_scanType()"
           onkeydown="if(event.key==='Enter')lookupScan()"/>
       </div>
     </div>
@@ -4026,10 +4027,11 @@ html.fd .modal-overlay:not(#callDetailModal):not(#liveMapModal):not(#ezSpareModa
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202612311341';
-const APP_BUILD = 'Build 2026-12-31 13:41';
+const APP_BUILD_ID = '202612312116';
+const APP_BUILD = 'Build 2026-12-31 21:16';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
+  { date:'2026-12-31', notes:['Equipment: tap the box in Scan QR or "Add another item" to see every item. The list gets smaller as you type.'] },
   { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
   { date:'2026-12-31', notes:['Auto light and dark now works by itself: call details and forms go dark at sunset and light at sunrise.','Reminder notifications: once a call waits 20 minutes, they say how long it has been waiting.','Settings: the Back button and other light buttons are easy to read again.','Dispatchers: a finished call now says Approve & Close or Reject everywhere.'] },
@@ -24270,7 +24272,7 @@ function openCheckout(row, defaultAction) {
   if(_ts){ _ts.innerHTML='<option value="">-- Select vehicle --</option>'+(STATE.vehicles||[]).map(function(v){return '<option value="'+String(v.name).replace(/"/g,'&quot;')+'">'+v.name+'</option>';}).join('')+'<option value="__other__">Other (write in)…</option>'; }
   var _to=document.getElementById('coModalTruckOther'); if(_to){ _to.value=''; _to.style.display='none'; }
   document.getElementById('coModalSearch').value='';
-  document.getElementById('coModalSearchResults').style.display='none';
+  _coList=false; document.getElementById('coModalSearchResults').style.display='none';
   // Logged-in badge
   const _myUnit = (SESSION && SESSION.unit ? String(SESSION.unit) : '').replace(/^BC-?/i,'').trim();
   const _myName = coMemberName(_myUnit);
@@ -24444,14 +24446,19 @@ function updateCoModalButtons(){
     const w=(document.getElementById('coModalForUnit')?.value||'').trim(), al=document.getElementById('coModalAlso'); if(al) al.innerHTML=back&&!forced&&(!w||_normUnit(w)===_normUnit(SESSION.unit))?_alsoOutHTML(_eqOutTo(SESSION.unit).filter(e=>!coModalItems.includes(e)),'_coAddRow'):''; }
   if(row) row.style.gridTemplateColumns = (show==='both') ? '1fr 1fr' : '1fr';
 }
+let _coList=false;   // tap the box: every item shows; typing makes the list smaller
+function _coListOpen(){ if(_coList) return; _coList=true; renderCOSearch(); const b=document.getElementById('coModalSearch'); setTimeout(()=>{ if(_coList&&b) b.closest('.search-bar').scrollIntoView({block:'start',behavior:'smooth'}); },300); }
+function _coListClose(){ _coList=false; const b=document.getElementById('coModalSearch'); if(b){ b.value=''; b.blur(); } renderCOSearch(); }
+function _coPick(row){ const e=(STATE.equipment||[]).find(x=>x.row===row); if(e&&!coModalItems.find(m=>m.row===row)) coModalItems.push(e); renderCOModalList(); _coListClose(); const l=document.getElementById('coModalItemList'); if(l) l.scrollTop=l.scrollHeight; }
+document.addEventListener('DOMContentLoaded',()=>{ const m=document.getElementById('checkoutModal'); if(m) m.addEventListener('click',e=>{ if(_coList&&!e.target.closest('.search-bar')&&!e.target.closest('#coModalSearchResults')) _coListClose(); }); });
 function renderCOSearch() {
-  const q=document.getElementById('coModalSearch').value.toLowerCase().trim();
-  const res=document.getElementById('coModalSearchResults');
-  if(!q){res.style.display='none';return;}
-  const matches=STATE.equipment.filter(e=>e.equipStatus!=='Not Active'&&e.name.toLowerCase().includes(q)&&!coModalItems.find(m=>m.row===e.row)).slice(0,8);
-  if(!matches.length){res.style.display='none';return;}
-  res.style.display='block';
-  res.innerHTML=matches.map(e=>{const _o=e.status==='out';const _b=`<span class="badge ${_o?'badge-red':'badge-green'}" style="font-size:9px;padding:1px 6px;margin-left:6px;">${_o?'OUT':'IN'}</span>`;return `<div onclick="coModalItems.push(STATE.equipment.find(x=>x.row===${e.row}));renderCOModalList();document.getElementById('coModalSearch').value='';document.getElementById('coModalSearchResults').style.display='none';" style="padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;color:var(--navy);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="min-width:0;">${e.name} <span style="color:var(--text3);font-weight:400;">— ${e.location}</span></span>${_b}</div>`;}).join('');
+  const q=document.getElementById('coModalSearch').value.trim(), res=document.getElementById('coModalSearchResults');
+  if(!_coList){ res.style.display='none'; res.innerHTML=''; return; }
+  // Same search as the Scan box: "fan3" finds Fan 3, and it says so when nothing matches
+  const hits=_scanHits(q,q?STATE.equipment.filter(e=>e.equipStatus!=='Not Active'):null), left=hits.filter(e=>!coModalItems.find(m=>m.row===e.row));
+  res.style.display='block'; res.scrollTop=0;
+  if(!left.length){ res.innerHTML=`<div style="padding:11px 12px;font-size:13px;color:var(--text2);">${hits.length?'Already in your list':'No item with that name'}</div>`; return; }
+  res.innerHTML=left.map(e=>{ const _o=e.status==='out'; return `<div class="co-hit" role="button" onclick="_coPick(${e.row})" style="min-height:44px;box-sizing:border-box;padding:9px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:14px;font-weight:600;color:var(--navy);display:flex;align-items:center;justify-content:space-between;gap:8px;"><span style="min-width:0;">${escapeHTML(String(e.name))} <span style="color:var(--text3);font-weight:400;">— ${escapeHTML(String(e.location||''))}</span></span><span class="badge ${_o?'badge-red':'badge-green'}" style="font-size:9px;padding:1px 6px;margin-left:6px;">${_o?'OUT':'IN'}</span></div>`; }).join('');
 }
 
 // ── QR camera scanner for the checkout modal (type OR scan to add) ────────────
@@ -25679,13 +25686,16 @@ function _stopScanner() {
 }
 
 // Matching items while you type (owner, Dec 31 2026). The camera picture folds away so the list stays above the keyboard.
-function _scanHits(q){ q=String(q||'').toLowerCase().trim(); if(!q) return []; const k=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''), n=k(q);
-  return _eqPool().filter(e=>String(e.name||'').toLowerCase().includes(q)||(n&&k(e.name).includes(n))).sort((a,b)=>(k(b.name)===n)-(k(a.name)===n)||String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'})); }
-function _scanType(){ const q=(document.getElementById('scanInput').value||'').trim(), box=document.getElementById('scanHits'), v=document.getElementById('scanViewfinder'); if(!box) return;
-  if(v) v.style.display=q?'none':''; box.style.display=q?'block':'none'; if(!q){ box.innerHTML=''; return; }
-  const all=_scanHits(q), L=all.slice(0,5), row='width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:none;border:none;border-bottom:1px solid var(--border);font-family:inherit;text-align:left;cursor:pointer;color:var(--text);';
-  box.innerHTML=L.length?L.map(e=>`<button type="button" style="${row}" onclick="_scanPick(${e.row||0})"><span style="min-width:0;"><b style="font-size:15px;">${escapeHTML(String(e.name))}</b><span style="display:block;font-size:12px;color:var(--text2);">${escapeHTML(String(e.location||''))}</span></span><span style="flex-shrink:0;font-size:13px;font-weight:800;color:var(--text2);">${e.status==='out'?'Out':'In'} ›</span></button>`).join('')+(all.length>5?`<div style="padding:9px 14px;font-size:12.5px;color:var(--text2);">${all.length-5} more. Keep typing.</div>`:''):'<div style="padding:13px 14px;font-size:14px;color:var(--text2);">No item with that name</div>'; }
-function _scanPick(row){ const e=(STATE.equipment||[]).find(x=>x.row===row); if(!e) return; hideModal('scanModal'); document.getElementById('scanInput').value=''; _scanType();
+function _scanHits(q,pool){ q=String(q||'').toLowerCase().trim(); const k=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,''), n=k(q);
+  return (pool||_eqPool()).filter(e=>String(e.name||'').toLowerCase().includes(q)||(n&&k(e.name).includes(n))).sort((a,b)=>(k(b.name)===n)-(k(a.name)===n)||String(a.name).localeCompare(String(b.name),undefined,{numeric:true,sensitivity:'base'})); }
+let _scanList=false;   // tap the box: every item shows; typing makes the list smaller
+function _scanAll(){ if(_scanList) return; _scanList=true; _scanType(); }
+function _scanCam(){ _scanList=false; const i=document.getElementById('scanInput'); if(i){ i.value=''; i.blur(); } _scanType(); }
+function _scanType(){ const q=(document.getElementById('scanInput').value||'').trim(), box=document.getElementById('scanHits'), v=document.getElementById('scanViewfinder'), c=document.getElementById('scanCamBack'); if(!box) return;
+  const on=!!q||_scanList; if(v) v.style.display=on?'none':''; if(c) c.style.display=on?'block':'none'; document.getElementById('scanModal').classList.toggle('listing',on); box.style.display=on?'block':'none'; box.scrollTop=0; if(!on){ box.innerHTML=''; return; }
+  const L=_scanHits(q), row='width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;background:none;border:none;border-bottom:1px solid var(--border);font-family:inherit;text-align:left;cursor:pointer;color:var(--text);';
+  box.innerHTML=L.length?L.map(e=>`<button type="button" style="${row}" onclick="_scanPick(${e.row||0})"><span style="min-width:0;"><b style="font-size:15px;">${escapeHTML(String(e.name))}</b><span style="display:block;font-size:12px;color:var(--text2);">${escapeHTML(String(e.location||''))}</span></span><span style="flex-shrink:0;font-size:13px;font-weight:800;color:var(--text2);">${e.status==='out'?'Out':'In'} ›</span></button>`).join(''):'<div style="padding:13px 14px;font-size:14px;color:var(--text2);">No item with that name</div>'; }
+function _scanPick(row){ const e=(STATE.equipment||[]).find(x=>x.row===row); if(!e) return; hideModal('scanModal'); _scanCam();
   showTab('equipment'); setTimeout(()=>openCheckout(row,e.status==='out'?'IN':'OUT'),200); }
 function lookupScan() {
   let raw=(document.getElementById('scanInput')?.value||'').trim();
@@ -25698,10 +25708,10 @@ function lookupScan() {
   const valUC=raw.toUpperCase();
   let eq=STATE.equipment.find(e=>e.name.toUpperCase()===valUC);
   if(!eq) eq=STATE.equipment.find(e=>e.id===raw||e.id===raw.toUpperCase());
-  if(!eq){ const h=_scanHits(raw); if(h.length===1) eq=h[0]; else if(h.length){ _scanType(); showToast('Tap the item in the list'); return; } }   // "fan2" finds Fan 2
+  if(!eq){ const h=raw?_scanHits(raw):[]; if(h.length===1) eq=h[0]; else if(h.length){ _scanType(); showToast('Tap the item in the list'); return; } }   // "fan2" finds Fan 2
   if(!eq){showToast('Item not found. Check the name.');return;}
   hideModal('scanModal');
-  document.getElementById('scanInput').value=''; _scanType();
+  _scanCam();
   showTab('equipment'); setEqTab('inventory',document.getElementById('eqInvTab'));
   setTimeout(()=>{
     renderInventory();
@@ -27854,7 +27864,25 @@ function fmtMemberBadgeD(memberStr) {
     try{
       const r=await fetch('version.json?t='+Date.now(),{cache:'no-store'});
       if(!r.ok) return; const v=await r.json();
-      if(v && v.id){ latest=String(v.id); settingsRow(); if(latest>String(APP_BUILD_ID)) bar(v.id); }
+      if(v && v.id){ latest=String(v.id); settingsRow(); if(latest>String(APP_BUILD_ID)) bar(v.id); else playCheck(); }
+    }catch(e){}
+  }
+  // Android app from Google Play (owner, Dec 31 2026): same bar when Play has a newer app (1.5.4 and up can ask).
+  // Only one bar at a time: the web update goes first, and this one waits an hour after it. Google does the installing.
+  let playAt=0;
+  const PLAY_X='cobc_play_later', PLAY_W='cobc_web_updated', num=k=>{ try{ return Number(localStorage.getItem(k))||0; }catch(e){ return 0; } }, put=k=>{ try{ localStorage.setItem(k,String(Date.now())); }catch(e){} };
+  async function playCheck(){
+    try{
+      if(shown || document.visibilityState!=='visible' || Date.now()-playAt<30*60000) return;
+      if(Date.now()-num(PLAY_X)<12*3600000 || Date.now()-num(PLAY_W)<3600000) return;
+      if(!(window.Capacitor && Capacitor.isPluginAvailable && Capacitor.isPluginAvailable('CobcAppUpdate'))) return;
+      const P=Capacitor.Plugins.CobcAppUpdate; playAt=Date.now(); const v=await P.check(); if(!v || !v.ready || shown) return;
+      bar(null); const b=document.getElementById('updateBar'); if(!b) return;
+      b.querySelector('div:nth-child(2)').innerHTML='New version of COBC is ready<div style="font-size:11.5px;font-weight:600;color:#9fb3c8;">Google Play will install it</div>';
+      document.getElementById('updateBarX').onclick=()=>{ put(PLAY_X); b.remove(); shown=false; };
+      document.getElementById('updateBarGo').onclick=async function(){ const t=this; if(t.disabled) return; t.disabled=true; t.textContent='Opening…';
+        try{ await P.start(); }catch(e){ try{ window.open('https://play.google.com/store/apps/details?id=org.cobc.dispatch','_blank'); }catch(_){} }
+        setTimeout(()=>{ t.disabled=false; t.textContent='Update'; },4000); };   // they tapped back on Google's screen: the button works again
     }catch(e){}
   }
   window._checkUpdateBar=()=>check(false);
@@ -27864,7 +27892,7 @@ function fmtMemberBadgeD(memberStr) {
   // Any tap also checks (at most once a minute) — iPhone slows timers in an idle app.
   document.addEventListener('pointerdown',()=>check(false),{passive:true,capture:true});
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(false); });
-  try{ const j=localStorage.getItem('cobc_just_updated'); if(j){ localStorage.removeItem('cobc_just_updated');
+  try{ const j=localStorage.getItem('cobc_just_updated'); if(j){ localStorage.removeItem('cobc_just_updated'); put(PLAY_W);
     if(String(j)<=String(APP_BUILD_ID)) setTimeout(()=>{ try{ showToast('✅ Updated to the latest version'); }catch(e){} },2500); } }catch(e){}
 })();
 </script>
