@@ -4042,11 +4042,11 @@ html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#16653
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202701011300';
-const APP_BUILD = 'Build 2027-01-01 13:00';
+const APP_BUILD_ID = '202701011307';
+const APP_BUILD = 'Build 2027-01-01 13:07';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.','The short messages that popped up after every tap are gone. You only see one if something did not work, you still need to do something, or you sent a Group Message or backup request or copied a link.','Light look: the schedule calendar, New Call and Call History are easier to read.'] },
+  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.','The short messages that popped up after every tap are gone. You only see one if something did not work, you still need to do something, or after a few things like a Group Message, a backup request or a checklist.','Light look: the schedule calendar, New Call and Call History are easier to read.'] },
   { date:'2026-12-31', notes:['Equipment: tap the box in Scan QR or "Add another item" to see every item. The list gets smaller as you type.'] },
   { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
@@ -9411,7 +9411,7 @@ document.querySelectorAll('.modal-overlay').forEach(o=>{
 let toastTimer;
 // "It worked" messages stay hidden (owner, Jan 1 2027). Shown: something failed, something is missing, or the person has to do something.
 const _TOAST_OK=/^(✅|📍|🗺|✓|💬|🔄|👥|📻|🌐|📞|🚩|🗑|🚐|↩️|👋|📋|🔒|🏠|✍️|☁️|⬇️|🛠|🚫|🆘|📢|❌ BC-|🔕 Notifications turned off|Call (updated|completed|form cleared|→)|Request sent|Response request sent|Your request is cancelled|BC-\S+ (removed|stays|added)|Booking (cancelled|deleted)|Note updated|Number deleted|Member deleted|Flag removed|Caller info updated|Car filled|Address filled|Welcome back|Text size|Deleting|Marking OK|Getting your location|Logging into|Logged |Enabling|Retrying|Preparing|Checking for|On-duty override|Override cleared|Marked Not|Found:|EZ.Spare .*(saved|added)|Not added|Asked |Backup request denied|Completion request denied|Silent call|Notes: |Automatic texts|Reconnecting|Disconnected|Dispatcher chat|Meeting place call completed|Location (added|removed)|Member added|App lock off|Face ID sign-in removed|OK — )/;
-const _TOAST_KEEP=/⚠|not (sent|saved|connected|found)|could ?n.t|could not|can.t|error|fail|no internet|already|nobody|nothing|pick |try again|is off|are off on|now call|Sent to WhatsApp and phones|Backup (request|alert) sent|link copied/i;   // the last three: nothing else on the screen shows it went out (owner, Jan 1 2027)
+const _TOAST_KEEP=/⚠|not (sent|saved|connected|found)|could ?n.t|could not|can.t|error|fail|no internet|already|nobody|nothing|pick |try again|is off|are off on|now call|Sent to WhatsApp and phones|Backup (request|alert) sent|link copied|Checklist submitted|Hours opened|new PIN is saved/i;   // from "Sent to WhatsApp" on: success messages the owner wants to keep (Jan 1 2027)
 function _toastHide(m){ m=String(m||''); return _TOAST_OK.test(m)&&!_TOAST_KEEP.test(m); }
 function showToast(msg) {
   if(_toastHide(msg)) return;
@@ -21275,7 +21275,7 @@ async function _needGo(ds,si){
   try{ await ref.set(ask); }catch(e){ console.warn('ask card',e); }   // the hours are already open; the card is extra
   if(to) _askPush(ask,false);
   _needAlertAll(ask);
-  showToast('✅ Hours opened — all dispatchers and admins were alerted');
+  showToast('✅ Hours opened. All dispatchers and admins were alerted');
 }
 function _dayName(ds){ const d=_dayOf(ds); return SCHED_DAYS[d.getDay()]+' '+(d.getMonth()+1)+'/'+d.getDate(); }
 function _askWhen(d){ return _needDay(d.ds,d.si)+' '+_rangeTxt(d.si,d.a,d.b); }
