@@ -4033,13 +4033,13 @@ html.fd #urgentToggleKnob,html.fd #qrCodeWrap{background:#fff!important;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202701011223';
-const APP_BUILD = 'Build 2027-01-01 12:23';
+const APP_BUILD_ID = '202701011228';
+const APP_BUILD = 'Build 2027-01-01 12:28';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The short messages that popped up after every tap are gone. You only see one if something did not work or you still need to do something.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.'] },
+  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom no longer pops up for things you already see on the calls. It still shows for group messages, shift cover requests and Missing Person alerts.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.'] },
   { date:'2026-12-31', notes:['Equipment: tap the box in Scan QR or "Add another item" to see every item. The list gets smaller as you type.'] },
-  { date:'2026-12-31', notes:['Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
+  { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
   { date:'2026-12-31', notes:['Auto light and dark now works by itself: call details and forms go dark at sunset and light at sunrise.','Reminder notifications: once a call waits 20 minutes, they say how long it has been waiting.','Settings: the Back button and other light buttons are easy to read again.','Dispatchers: a finished call now says Approve & Close or Reject everywhere.'] },
   { date:'2026-12-31', notes:['WhatsApp: on a new call, the note now has its own line with 📝, so it is easier to see.','Android app: in Settings, then Notifications, choose what urgent calls do when your phone\'s sound is off. They always give a long vibration.'] },
@@ -4780,7 +4780,7 @@ async function _nativePushSetup(askPermission){
       PN.addListener('pushNotificationReceived', n=>{
         const d=(n&&n.data)||{}; const t=(n&&n.title)||d.title||'COBC'; const b=(n&&n.body)||d.body||'';
         let tt=t, tb=b; try{ const mn=_mineAlertText(t,b,_normUnitPg(SESSION&&SESSION.unit)); if(mn){ tt=mn.t; tb=mn.b; } }catch(e){}
-        showToast('🔔 '+tt+(tb?': '+tb:''));
+        _bellBar(t, tt+(tb?': '+tb:''));
       });
     }
     let p=await PN.checkPermissions();
@@ -4846,11 +4846,11 @@ async function initPushModule() {
       // Show in-app toast (the "BC-x is responding" alert reads as "Approved" on BC-x's own phone)
       let _tt=t, _tb=b;
       try{ const _mn=_mineAlertText(t, b, _normUnitPg(SESSION&&SESSION.unit)); if(_mn){ _tt=_mn.t; _tb=_mn.b; } }catch(e){}
-      if(!_dupToast) showToast('🔔 ' + _tt + (_tb ? ': ' + _tb : ''));
+      const _bar=!_dupToast && _bellBar(t, _tt + (_tb ? ': ' + _tb : ''));
       // Request alert (?page=dispatch) that lands while the app is OPEN (Dec 16 2026): the service worker only
       // saves it for a closed/background app, so a later tap stayed on Open Calls. Save it here too, and make
       // the in-app message itself tappable.
-      try{ _noteFgReqAlert((payload.data&&payload.data.url)||'', t, _dupToast); }catch(e){}
+      try{ _noteFgReqAlert((payload.data&&payload.data.url)||'', t, !_bar); }catch(e){}
       // iPhone backup (Dec 9 2026): app just went to the background but is still running, so the alert
       // lands here. Remember request alerts; when the app comes forward, staff go to the Dispatch tab.
       try{ if(document.visibilityState==='hidden'){ const _pg=new URL((payload.data&&payload.data.url)||'', location.origin).searchParams.get('page')||(payload.data&&payload.data.callId?'call':null); if(_pg){ window._bgReqAlert={page:_pg, at:Date.now()}; } } _tapLog('fg push vis='+document.visibilityState+' url='+((payload.data&&payload.data.url)||'')); }catch(e){}
@@ -9412,12 +9412,15 @@ document.querySelectorAll('.modal-overlay').forEach(o=>{
 //  TOAST
 // ──────────────────────────────────────────────
 let toastTimer;
-// "It worked" messages stay hidden (owner, Jan 1 2027). Shown: something failed, something is missing, or the person has to do something.
-const _TOAST_OK=/^(✅|📍|🗺|✓|💬|🔄|👥|📻|🌐|📞|🚩|🗑|🚐|↩️|👋|📋|🔒|🏠|✍️|☁️|⬇️|🛠|🚫|🆘|📢|❌ BC-|🔕 Notifications turned off|Call (updated|completed|form cleared|→)|Request sent|Response request sent|Your request is cancelled|BC-\S+ (removed|stays|added)|Booking (cancelled|deleted)|Note updated|Number deleted|Member deleted|Flag removed|Caller info updated|Car filled|Address filled|Welcome back|Text size|Deleting|Marking OK|Getting your location|Logging into|Logged |Enabling|Retrying|Preparing|Checking for|On-duty override|Override cleared|Marked Not|Found:|EZ.Spare .*(saved|added)|Not added|Asked |Backup request denied|Completion request denied|Silent call|Notes: |Automatic texts|Reconnecting|Disconnected|Dispatcher chat|Meeting place call completed|Location (added|removed)|Member added|App lock off|Face ID sign-in removed|OK — )/;
-const _TOAST_KEEP=/⚠|not (sent|saved|connected|found)|could ?n.t|could not|can.t|error|fail|no internet|already|nobody|nothing|pick |try again|is off|are off on|now call/i;
-function _toastHide(m){ m=String(m||''); return _TOAST_OK.test(m)&&!_TOAST_KEEP.test(m); }
+// 🔔 bar while the app is open (owner, Jan 1 2027): only for alerts the screen doesn't already show: a Group Message,
+// a shift cover request, or Missing Person. New call, approved, on the way, completed and so on are on the calls. Phone notifications are not touched.
+function _bellBar(title, text){
+  const t=String(title||'').replace(/^🚨\s*/,'').trim(); let show=/Dispatcher needed|Coverage needed|you be Primary|Missing Person/i.test(t);
+  try{ if(!show&&/^Call #\S* \| /.test(t)) show=(STATE.calls||[]).some(c=>_msgHead(c)===t); }catch(e){}
+  if(show) showToast('🔔 '+text);
+  return show;
+}
 function showToast(msg) {
-  if(_toastHide(msg)) return;
   const t=document.getElementById('toast');
   t.textContent=msg; t.classList.add('show');
   t.onclick=null; t.style.pointerEvents=''; t.style.cursor='';
@@ -13010,7 +13013,7 @@ async function _createCallInner() {
       if(_apUnits.length) sendPush({ target:'units', units:_apUnits, title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callUrgent:'true', callId:call.id });   // ONE request for all approvers (Dec 1 2026)
     }catch(e){ console.warn('approval push', e); }
   } else if (dontPublish) {
-    showToast('📝 Saved as draft. Nobody was alerted');
+    showToast('Notes: Call saved as draft');
   } else if (_silent) {
     showToast('Silent call'+(call.callNum?' #'+call.callNum:'')+' logged — no alerts sent');
   } else {
