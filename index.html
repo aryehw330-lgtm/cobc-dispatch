@@ -1402,6 +1402,7 @@ html:not(.fd) #newCallModal .qtype-btn span{opacity:1!important;}
 html:not(.fd) #newCallModal button[onclick^="toggleCommonCalls"]{color:#7a5a10!important;}
 html:not(.fd) #historyModal [style*="color:#d97706;text-transform"]{color:#92400e!important;}
 html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#166534!important;}
+@media(max-width:350px){#ncClearBtn{padding:0 9px!important;font-size:12.5px!important;gap:3px!important}#newCallNumInput{width:54px!important;font-size:17px!important;padding:0!important}#newCallModal .modal>div:nth-child(2)>div:last-child{gap:10px!important}}
 </style>
 </head>
 <body>
@@ -3093,9 +3094,9 @@ html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#16653
         <span>New Call</span>
         <input id="newCallNumInput" type="number" inputmode="numeric" onchange="_onEditExpectedNum(this)" style="width:64px;font-size:18px;font-weight:700;color:var(--text);font-family:inherit;background:transparent;border:none;border-bottom:1.5px dashed var(--border2);padding:0 2px;text-align:center;"/>
       </div>
-      <div style="display:flex;align-items:center;gap:8px;">
-        <button onclick="clearNewCallForm()" title="Clear all fields" style="background:var(--border2);border:none;border-radius:8px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer;color:var(--text2);font-family:inherit;display:flex;align-items:center;gap:5px;">↻ Clear Call</button>
-        <button onclick="hideModal('newCallModal')" style="background:var(--border2);border:none;border-radius:50%;width:30px;height:30px;font-size:16px;cursor:pointer;color:var(--text2);">x</button>
+      <div style="display:flex;align-items:center;gap:14px;flex-shrink:0;">
+        <button id="ncClearBtn" onclick="clearNewCallForm()" title="Clear all fields" style="background:var(--border2);border:none;border-radius:10px;min-height:42px;padding:0 15px;font-size:14px;white-space:nowrap;font-weight:700;cursor:pointer;color:var(--text2);font-family:inherit;display:flex;align-items:center;gap:5px;">↻ Clear Call</button>
+        <button onclick="hideModal('newCallModal')" aria-label="Close" style="background:var(--border2);border:none;border-radius:50%;width:42px;height:42px;padding:0;flex-shrink:0;font-size:19px;font-weight:600;cursor:pointer;color:var(--text2);">x</button>
       </div>
     </div>
 
@@ -3107,7 +3108,7 @@ html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#16653
         <span id="urgentToggleSub" style="font-size:11px;color:var(--text2);">tap switch →</span>
       </div>
       <span id="urgentToggle" role="switch" aria-checked="false" style="flex-shrink:0;width:54px;height:32px;border-radius:999px;background:var(--border);position:relative;display:inline-block;transition:background .15s;border:1.5px solid rgba(0,0,0,.12);">
-        <span id="urgentToggleKnob" style="position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s;"></span>
+        <span id="urgentToggleKnob" style="position:absolute;top:3px;left:3px;width:25px;height:25px;border-radius:50%;background:white;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .15s;"></span>
       </span>
     </div>
     <input type="hidden" id="callPriority" value="normal"/>
@@ -3876,7 +3877,7 @@ html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#16653
     <div class="modal-handle"></div>
     <div class="modal-title" id="qrItemName">Item</div>
     <div id="qrItemMeta" style="font-size:12px;color:var(--text3);margin-bottom:18px;">—</div>
-    <div id="qrCodeWrap" style="display:flex;align-items:center;justify-content:center;min-height:240px;background:#fff;border-radius:12px;border:1px solid var(--border);padding:16px;margin-bottom:16px;"></div>
+    <div id="qrCodeWrap" style="display:flex;align-items:center;justify-content:center;min-height:240px;background:white;border-radius:12px;border:1px solid var(--border);padding:16px;margin-bottom:16px;"></div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
       <button class="btn-full btn-primary" onclick="printQR()">🖨️ Print / Save</button>
       <button class="btn-full btn-ghost" onclick="hideModal('qrDisplayModal')">Close</button>
@@ -4042,11 +4043,11 @@ html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#16653
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202701011339';
-const APP_BUILD = 'Build 2027-01-01 13:39';
+const APP_BUILD_ID = '202701011527';
+const APP_BUILD = 'Build 2027-01-01 15:27';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.','The short messages that popped up after every tap are gone. You only see one if something did not work, you still need to do something, or after a few things like a Group Message, a backup request or a checklist.','Light look: the schedule calendar, New Call and Call History are easier to read.','New Call: shorter title, so the top fits on one line.'] },
+  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.','The short messages that popped up after every tap are gone. You only see one if something did not work, you still need to do something, or after a few things like a Group Message, a backup request or a checklist.','Light look: the schedule calendar, New Call and Call History are easier to read.','New Call: shorter title, and Clear Call and X are bigger and further apart.'] },
   { date:'2026-12-31', notes:['Equipment: tap the box in Scan QR or "Add another item" to see every item. The list gets smaller as you type.'] },
   { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
