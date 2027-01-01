@@ -1393,6 +1393,15 @@ html.fd #urgentToggleKnob,html.fd #qrCodeWrap{background:#fff!important;}
 #radioSearchResults{max-height:230px!important;}
 #radioSearchResults>div{min-height:50px;box-sizing:border-box;font-size:16px!important;font-weight:600;}
 #radioSearchResults>div>span:first-child{font-size:13px!important;padding:4px 9px!important;flex-shrink:0;}
+/* Light look: easier to read (owner picked, Jan 1 2027). The dark look is not touched. */
+html:not(.fd) #schedCalModal .modal{background:#fff;}
+html:not(.fd) #schedCalHelp,html:not(.fd) #schedCalKey{color:#334155!important;}
+html:not(.fd) #schedCalHelp{font-size:12px!important;}
+html:not(.fd) #schedCalHelp b:nth-of-type(1){color:#b91c1c!important;}html:not(.fd) #schedCalHelp b:nth-of-type(2){color:#92400e!important;}html:not(.fd) #schedCalHelp b:nth-of-type(3){color:#15803d!important;}
+html:not(.fd) #newCallModal .qtype-btn span{opacity:1!important;}
+html:not(.fd) #newCallModal button[onclick^="toggleCommonCalls"]{color:#7a5a10!important;}
+html:not(.fd) #historyModal [style*="color:#d97706;text-transform"]{color:#92400e!important;}
+html:not(.fd) #historyModal [style*="color:#16a34a;text-transform"]{color:#166534!important;}
 </style>
 </head>
 <body>
@@ -3767,10 +3776,10 @@ html.fd #urgentToggleKnob,html.fd #qrCodeWrap{background:#fff!important;}
       <div id="schedCalMonthLabel" style="font-size:15px;font-weight:800;color:var(--text);"></div>
       <button class="btn-sm btn-ghost" onclick="schedCalNavMonth(1)">›</button>
     </div>
-    <div style="font-size:11px;color:rgba(255,255,255,.72);text-align:center;margin-bottom:8px;line-height:1.4;">
+    <div id="schedCalHelp" style="font-size:11px;color:rgba(255,255,255,.72);text-align:center;margin-bottom:8px;line-height:1.4;">
       Each date shows two circles: <b style="color:#ef4444;">left = Primary</b> openings not filled, <b style="color:#f59e0b;">right = Secondary</b> openings not filled. A circle turns <b style="color:var(--green);">green with 0</b> when that role is fully staffed.
     </div>
-    <div style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;font-size:11px;color:rgba(255,255,255,.72);">
+    <div id="schedCalKey" style="display:flex;gap:10px;justify-content:center;margin-bottom:10px;font-size:11px;color:rgba(255,255,255,.72);">
       <span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--red);margin-right:4px;"></span>Opening</span>
       <span><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:rgba(34,197,94,.3);border:1px solid var(--green);margin-right:4px;"></span>Fully covered</span>
     </div>
@@ -4033,11 +4042,11 @@ html.fd #urgentToggleKnob,html.fd #qrCodeWrap{background:#fff!important;}
 // Build stamp — shown at the bottom of the Settings tab. Bump this whenever code
 // changes so the running version is identifiable on each device.
 // Stamped before each publish by handoff/stamp-build.sh (also writes version.json).
-const APP_BUILD_ID = '202701011230';
-const APP_BUILD = 'Build 2027-01-01 12:30';
+const APP_BUILD_ID = '202701011253';
+const APP_BUILD = 'Build 2027-01-01 12:53';
 // ── Changelog: newest first. Shown in Settings → What's New. Add an entry each deploy. ──
 const APP_CHANGELOG = [
-  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.'] },
+  { date:'2027-01-01', notes:['Assigned Units: bigger rows that are easier to tap, and the names now show in the dark look.','Dark look: fixed boxes in other pop-ups that could turn white or hard to read.','When people share a truck, the call card shows the truck once with a thin blue line around them.','The 🔔 bar at the bottom is gone. Your phone already shows the same notification.','New Call: the Draft switch turns off after Clear Call, and when you open an empty New Call.','The short messages that popped up after every tap are gone. You only see one if something did not work or you still need to do something.','Light look: the schedule calendar, New Call and Call History are easier to read.'] },
   { date:'2026-12-31', notes:['Equipment: tap the box in Scan QR or "Add another item" to see every item. The list gets smaller as you type.'] },
   { date:'2026-12-31', notes:['The app now shows a short message at the bottom after you tap something, so you know if it worked.','Scan QR: no sticker? Type the item, like Fan 2, and tap it in the list.'] },
   { date:'2026-12-31', notes:['No signal? A red bar now tells you when something did not go out.','Dispatchers: a call sent with no signal goes out by itself if the signal is back within 1 minute. After that, the app asks you first. Keep the app open.'] },
@@ -9400,7 +9409,12 @@ document.querySelectorAll('.modal-overlay').forEach(o=>{
 //  TOAST
 // ──────────────────────────────────────────────
 let toastTimer;
+// "It worked" messages stay hidden (owner, Jan 1 2027). Shown: something failed, something is missing, or the person has to do something.
+const _TOAST_OK=/^(✅|📍|🗺|✓|💬|🔄|👥|📻|🌐|📞|🚩|🗑|🚐|↩️|👋|📋|🔒|🏠|✍️|☁️|⬇️|🛠|🚫|🆘|📢|❌ BC-|🔕 Notifications turned off|Call (updated|completed|form cleared|→)|Request sent|Response request sent|Your request is cancelled|BC-\S+ (removed|stays|added)|Booking (cancelled|deleted)|Note updated|Number deleted|Member deleted|Flag removed|Caller info updated|Car filled|Address filled|Welcome back|Text size|Deleting|Marking OK|Getting your location|Logging into|Logged |Enabling|Retrying|Preparing|Checking for|On-duty override|Override cleared|Marked Not|Found:|EZ.Spare .*(saved|added)|Not added|Asked |Backup request denied|Completion request denied|Silent call|Notes: |Automatic texts|Reconnecting|Disconnected|Dispatcher chat|Meeting place call completed|Location (added|removed)|Member added|App lock off|Face ID sign-in removed|OK — )/;
+const _TOAST_KEEP=/⚠|not (sent|saved|connected|found)|could ?n.t|could not|can.t|error|fail|no internet|already|nobody|nothing|pick |try again|is off|are off on|now call/i;
+function _toastHide(m){ m=String(m||''); return _TOAST_OK.test(m)&&!_TOAST_KEEP.test(m); }
 function showToast(msg) {
+  if(_toastHide(msg)) return;
   const t=document.getElementById('toast');
   t.textContent=msg; t.classList.add('show');
   t.onclick=null; t.style.pointerEvents=''; t.style.cursor='';
@@ -12993,7 +13007,7 @@ async function _createCallInner() {
       if(_apUnits.length) sendPush({ target:'units', units:_apUnits, title:_apTitle, body:_apBody, url:'/cobc-dispatch/?page=dispatch', urgent:'true', callUrgent:'true', callId:call.id });   // ONE request for all approvers (Dec 1 2026)
     }catch(e){ console.warn('approval push', e); }
   } else if (dontPublish) {
-    showToast('Notes: Call saved as draft');
+    showToast('📝 Saved as draft. Nobody was alerted');
   } else if (_silent) {
     showToast('Silent call'+(call.callNum?' #'+call.callNum:'')+' logged — no alerts sent');
   } else {
